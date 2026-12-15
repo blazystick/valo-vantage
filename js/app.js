@@ -43,16 +43,30 @@
   try{
    const {data:{session}}=await supabaseClient.auth.getSession();
    if(!session?.access_token)throw new Error("NO_SESSION");
-   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90);
-   const storagePath=currentAuthUser.id+"/"+crypto.randomUUID()+"-"+safeName;
-   const {error:uploadError}=await supabaseClient.storage.from("vantage-videos").upload(storagePath,file,{contentType:file.type||"video/mp4",upsert:false});
-   if(uploadError)throw uploadError;
-   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
-    method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},
-    body:JSON.stringify({action:"upload",storagePath,mimeType:file.type||"video/mp4",size:file.size,language:lang}),signal:AbortSignal.timeout(180000)
+   const mimeType=file.type||"video/mp4";
+   const requestHeaders={"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY};
+   const sessionResponse=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
+    method:"POST",headers:requestHeaders,
+    body:JSON.stringify({action:"start",mimeType,size:file.size,language:lang}),signal:AbortSignal.timeout(45000)
    });
-   const uploaded=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(uploaded.error||"Video Gemini'ye yüklenemedi.");
+   const uploadSession=await sessionResponse.json().catch(()=>({}));
+   if(!sessionResponse.ok||!uploadSession.uploadUrl)throw new Error(uploadSession.error||"Gemini yükleme oturumu başlatılamadı.");
+   const geminiUpload=await fetch(uploadSession.uploadUrl,{
+    method:"POST",
+    headers:{"X-Goog-Upload-Offset":"0","X-Goog-Upload-Command":"upload, finalize","Content-Type":mimeType},
+    body:file,
+    signal:AbortSignal.timeout(600000)
+   });
+   const geminiResult=await geminiUpload.json().catch(()=>({}));
+   if(!geminiUpload.ok||!geminiResult?.file?.name||!geminiResult?.file?.uri) {
+    throw new Error("Video doğrudan Gemini'ye yüklenemedi. Bağlantını kontrol edip tekrar dene.");
+   }
+   const finishResponse=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
+    method:"POST",headers:requestHeaders,
+    body:JSON.stringify({action:"finish",fileName:geminiResult.file.name,fileUri:geminiResult.file.uri,mimeType}),signal:AbortSignal.timeout(45000)
+   });
+   const uploaded=await finishResponse.json().catch(()=>({}));
+   if(!finishResponse.ok)throw new Error(uploaded.error||"Gemini yüklemesi kaydedilemedi.");
    if(!uploaded.jobId)throw new Error("Analiz görevi başlatılamadı.");
    $("#analyzeButton").textContent=t("analysisProcessing");$("#setupNote").textContent=t("analysisProcessing");
    let result=null;
