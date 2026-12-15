@@ -54,6 +54,52 @@ Deno.serve(async (req) => {
     const user = await userResponse.json();
     const body = await req.json();
 
+    if (body?.action === "analyze-frames") {
+      const frames = body?.frames;
+      const duration = Number(body?.duration || 0);
+      if (!Array.isArray(frames) || frames.length < 2 || frames.length > 180) return json({ error: "Video kareleri eksik veya sınırı aşıyor. Tekrar dene." }, 400);
+      const parts: Array<Record<string, unknown>> = [{
+        text: `You are VANTAGE, a precise competitive Valorant gameplay analyst. You are receiving sequential screenshots extracted from one match video. Each screenshot is a real frame labelled with its exact timestamp in seconds. Visually inspect EVERY supplied frame in chronological order. Compare player position, crosshair placement, visible enemies, teammates, minimap, utility, spike and round context only when actually visible. Identify only clear, observable mistakes; never invent missing events or claim to see details too small to read. These are sampled frames, so do not infer exact movement between frames. Focus on the three most important actionable mistakes across the recording. For each provide title, seconds, timestamp (MM:SS), explanation (what is visibly wrong and why), and improvement (specific better action). Video duration: ${duration.toFixed(1)} seconds. Return valid JSON only: {"mistakes":[{"title":"...","seconds":0,"timestamp":"00:00","explanation":"...","improvement":"..."}]}. Return fewer than three if fewer than three clear mistakes are visible. Reply in ${body?.language === "en" ? "English" : "Turkish"}.`
+      }];
+      for (const frame of frames) {
+        const seconds = Number(frame?.seconds);
+        const data = String(frame?.data || "");
+        if (!Number.isFinite(seconds) || seconds < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length < 100 || data.length > 180000) return json({ error: "Video karelerinden biri geçersiz. Tekrar dene." }, 400);
+        parts.push({ text: "FRAME TIMESTAMP: " + seconds.toFixed(2) + " seconds" });
+        parts.push({ inline_data: { mime_type: "image/jpeg", data } });
+      }
+      let analysisResponse: Response;
+      try {
+        analysisResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+          body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 1600, responseMimeType: "application/json" } }),
+          signal: AbortSignal.timeout(110000),
+        });
+      } catch (error) {
+        if (error instanceof Error && error.name === "TimeoutError") return json({ error: "Kare analizi 110 saniyeyi aştı. Daha kısa bir video dene." }, 504);
+        throw error;
+      }
+      const result = await analysisResponse.json().catch(() => ({}));
+      if (!analysisResponse.ok) {
+        console.error("Gemini frame analysis failed:", analysisResponse.status, result?.error?.message || "");
+        return json({ error: "Gemini kareleri analiz edemedi (HTTP " + analysisResponse.status + ")." }, 502);
+      }
+      const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
+      if (!rawText) return json({ error: "Gemini karelerden analiz sonucu üretemedi." }, 502);
+      let parsed;
+      try { parsed = JSON.parse(rawText); } catch { return json({ error: "Gemini analiz sonucu okunamadı. Tekrar dene." }, 502); }
+      const mistakes = Array.isArray(parsed?.mistakes) ? parsed.mistakes.slice(0, 3).filter((item: any) =>
+        typeof item?.title === "string" && typeof item?.explanation === "string" && Number.isFinite(Number(item?.seconds)) && typeof item?.timestamp === "string"
+      ).map((item: any) => ({
+        title: item.title.slice(0, 120),
+        seconds: Math.max(0, Math.min(duration, Number(item.seconds))),
+        timestamp: item.timestamp.slice(0, 12),
+        explanation: (item.explanation + (item.improvement ? " " + item.improvement : "")).slice(0, 900),
+      })) : [];
+      return json({ status: "complete", mistakes, framesAnalyzed: frames.length });
+    }
+
     if (body?.action === "start") {
       const mimeType = String(body?.mimeType || "");
       const size = Number(body?.size || 0);
