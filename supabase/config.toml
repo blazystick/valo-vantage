@@ -1,0 +1,4 @@
+project_id = "edrkaqeeqmnohhawtzwo"
+
+[functions.coach-chat]
+verify_jwt = true
