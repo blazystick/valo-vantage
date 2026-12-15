@@ -95,3 +95,31 @@ using (
   bucket_id = 'vantage-videos'
   and (storage.foldername(name))[1] = auth.uid()::text
 );
+
+
+-- Video analysis jobs keep Gemini file references private to their owner.
+create table if not exists public.video_analysis_jobs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  gemini_file_name text not null,
+  gemini_file_uri text not null,
+  mime_type text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.video_analysis_jobs enable row level security;
+
+drop policy if exists "Users can create their own video analysis jobs" on public.video_analysis_jobs;
+create policy "Users can create their own video analysis jobs"
+on public.video_analysis_jobs for insert to authenticated
+with check (auth.uid() = user_id);
+
+drop policy if exists "Users can read their own video analysis jobs" on public.video_analysis_jobs;
+create policy "Users can read their own video analysis jobs"
+on public.video_analysis_jobs for select to authenticated
+using (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own video analysis jobs" on public.video_analysis_jobs;
+create policy "Users can delete their own video analysis jobs"
+on public.video_analysis_jobs for delete to authenticated
+using (auth.uid() = user_id);
