@@ -44,13 +44,15 @@ Deno.serve(async (req) => {
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: task }] }],
         generationConfig: { temperature: 0.45, maxOutputTokens: action === "chat" ? 550 : 650 }
-      })
+      }),
+      signal: AbortSignal.timeout(28000)
     });
 
     const data = await response.json();
     if (!response.ok) {
-      console.error("Gemini API error:", data);
-      return json({ error: "AI service request failed." }, 502);
+      console.error("Gemini API error:", response.status, data);
+      const providerMessage = data?.error?.message || "Google Gemini API isteği reddetti.";
+      return json({ error: "Gemini API (" + response.status + "): " + providerMessage.slice(0, 500) }, 502);
     }
 
     const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
@@ -58,7 +60,8 @@ Deno.serve(async (req) => {
     return json({ text });
   } catch (error) {
     console.error("AI coach function error:", error);
-    return json({ error: "Could not generate an AI coach response." }, 500);
+    const detail = error instanceof Error ? error.message : String(error);
+    return json({ error: "AI coach: " + detail.slice(0, 400) }, 500);
   }
 });
 
