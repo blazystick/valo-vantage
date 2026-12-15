@@ -160,3 +160,11 @@ footer span:last-child{letter-spacing:0}
 .account-form-actions .edit-save{color:#fff;font-weight:700}
 .account-message{font-size:10px;line-height:1.5;color:#ff7777;margin:8px 0 0;overflow-wrap:anywhere}
 @media(max-width:700px){.account-dropdown{right:0}.account-wrap{position:relative}}
+
+/* Koç sohbeti */
+.user-message{justify-content:flex-end;margin-top:14px}
+.user-message .coach-avatar{order:2;background:#33383b;color:#f1f1ee}
+.user-message .message-body{max-width:85%;background:#252a2d;border:1px solid #363d40;border-radius:7px;padding:9px 12px}
+.user-message .message-body p{white-space:pre-wrap;overflow-wrap:anywhere}
+#chatForm button:disabled{opacity:.55;cursor:wait}
+#chatForm input:disabled{opacity:.6}
