@@ -71,16 +71,19 @@
   try{
    const {data:{session}}=await supabaseClient.auth.getSession();
    if(!session?.access_token)throw new Error("NO_SESSION");
+   const recentMessages=chatHistory.slice(-12);
+   while(recentMessages.length&&recentMessages[0].role!=="user")recentMessages.shift();
    const response=await fetch(SUPABASE_URL+"/functions/v1/coach-chat",{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},
-    body:JSON.stringify({messages:chatHistory.slice(-12),language:lang})
+    body:JSON.stringify({messages:recentMessages,language:lang})
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.error||"REQUEST_FAILED");
    pending.textContent=result.reply;
    chatHistory.push({role:"model",text:result.reply});
   }catch(error){
+   if(chatHistory[chatHistory.length-1]?.role==="user")chatHistory.pop();
    pending.textContent=t("chatError");
    console.error("VANTAGE coach error:",error);
   }finally{
