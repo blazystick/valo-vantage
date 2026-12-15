@@ -168,3 +168,15 @@ footer span:last-child{letter-spacing:0}
 .user-message .message-body p{white-space:pre-wrap;overflow-wrap:anywhere}
 #chatForm button:disabled{opacity:.55;cursor:wait}
 #chatForm input:disabled{opacity:.6}
+
+
+/* Video analysis results and timestamp markers */
+.analysis-results{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.analysis-results h3{font-size:14px;margin:0 0 13px;font-weight:600}
+.mistake-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;padding:13px 0;border-bottom:1px solid #2c3033}
+.mistake-card strong{font-size:12px;line-height:1.5}
+.mistake-card p{grid-column:1/-1;color:#a8adaf;font-size:11px;line-height:1.65;margin:0}
+.mistake-time{border:1px solid #514044;border-radius:4px;background:#2b1d20;color:#ff9ba2;padding:4px 8px;font-size:10px}
+.timeline-track{min-height:5px}
+.timeline-pin{position:absolute;top:50%;transform:translate(-50%,-50%);width:11px;height:15px;border:2px solid #ff4655;border-radius:3px;background:#ff4655;padding:0;cursor:pointer}
+#analyzeButton:disabled{opacity:.8;cursor:wait}
