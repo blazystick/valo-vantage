@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       const fileName = String(body?.fileName || "");
       const fileUri = String(body?.fileUri || "");
       const mimeType = String(body?.mimeType || "");
-      if (!/^files\\/[a-z0-9-]{1,80}$/i.test(fileName) ||
+      if (!/^files\/[a-z0-9-]{1,80}$/i.test(fileName) ||
           !fileUri.startsWith("https://generativelanguage.googleapis.com/") ||
           !["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) {
         return json({ error: "Gemini dosya bilgileri geçersiz." }, 400);
