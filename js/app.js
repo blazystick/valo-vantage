@@ -146,6 +146,7 @@
    analysisContext=(result.mistakes||[]).map((m,i)=>(i+1)+". "+m.title+" ("+m.timestamp+") — "+m.explanation).join("\n");
    analysisContext+="\nAnaliz yöntemi: yapay zekâsız, örneklenmiş kareler arası piksel farkı. Kare: "+result.framesAnalyzed+". Ortalama hareket: "+result.metrics.averageMotion+".";
    analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=(lang==="tr"?"Yerel analiz tamamlandı · ":"Local analysis complete · ")+result.framesAnalyzed+" kare";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
+   requestAiEnrichment(result).catch(error=>console.warn("VANTAGE AI enrichment unavailable:",error));
   }catch(error){
    console.error("VANTAGE local analysis error:",error);
    const message=String(error.message||t("analysisFailed"));
@@ -156,6 +157,28 @@
   function setChatEnabled(enabled){
   $("#chatInput").disabled=!enabled;$("#chatForm button").disabled=!enabled;
   $("#chatInput").placeholder=enabled?t("chatPlaceholder"):t("chatLocked");
+ }
+ async function callAiCoach(payload){
+  if(!supabaseClient)throw new Error("Supabase client is unavailable.");
+  const {data,error}=await supabaseClient.functions.invoke("ai-coach",{body:payload});
+  if(error)throw error;
+  if(!data?.text)throw new Error(data?.error||"AI response was empty.");
+  return data.text;
+ }
+ async function requestAiEnrichment(result){
+  const box=$("#analysisResults");
+  const card=document.createElement("article");card.className="ai-coach-card";
+  const heading=document.createElement("h3");heading.textContent=lang==="tr"?"AI koç değerlendirmesi":"AI coach review";
+  const paragraph=document.createElement("p");paragraph.textContent=lang==="tr"?"Yapay zekâ bulguları yorumluyor...":"AI is reviewing the findings...";
+  card.append(heading,paragraph);box.append(card);
+  try{
+   const text=await callAiCoach({action:"enrich",language:lang,findings:result.mistakes||[],metrics:result.metrics||{},context:analysisContext});
+   paragraph.textContent=text;
+   analysisContext+="\nAI koç değerlendirmesi: "+text;
+  }catch(error){
+   paragraph.textContent=lang==="tr"?"AI yorumu şu anda alınamadı. Temel görüntü analizin kullanılabilir.":"The AI comment is unavailable right now. Your visual analysis is still available.";
+   throw error;
+  }
  }
  function renderAnalysis(mistakes){
   const box=$("#analysisResults");box.hidden=false;box.replaceChildren();
@@ -214,8 +237,12 @@
   addChatMessage("user",message);chatHistory.push({role:"user",text:message});
   const pending=addChatMessage("model",lang==="tr"?"Hazır analiz notlarına göre yanıt hazırlanıyor...":"Preparing a reply from the local analysis...");
   try{
-   await new Promise(resolve=>setTimeout(resolve,180));
-   const lower=message.toLocaleLowerCase(lang==="tr"?"tr":"en");
+   let reply;
+   try{
+    reply=await callAiCoach({action:"chat",language:lang,context:analysisContext,question:message});
+   }catch(aiError){
+    console.warn("VANTAGE AI chat unavailable; using local fallback:",aiError);
+
    const items=analysisContext.split("\\n").filter(Boolean);
    let reply;
    if(/crosshair|nişang|aim|hedef|flick|fare|mouse/.test(lower)){
@@ -225,6 +252,8 @@
    }else{
     const pick=items.length?items[Math.abs(message.split("").reduce((n,c)=>n+c.charCodeAt(0),0))%items.length]:"Analiz sonucu bulunamadı.";
     reply=lang==="tr"?"Bu analizdeki hazır notlardan en ilgili olanı: "+pick+"\n\nNot: Bu sistem yalnızca kareler arasındaki görüntü değişimini ölçer; düşmanları, mermileri veya oyun kararlarını doğrudan tanımaz.":"The closest prepared note from this analysis: "+pick+"\n\nNote: This system measures visual changes between frames; it does not directly recognize enemies, bullets, or gameplay decisions.";
+   }
+
    }
    pending.textContent=reply;chatHistory.push({role:"model",text:reply});
   }catch(error){
