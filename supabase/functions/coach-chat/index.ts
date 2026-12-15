@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
-    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
 
     if (!supabaseUrl || !supabaseAnonKey || !geminiApiKey) {
       console.error("Coach function is missing required environment variables.");
