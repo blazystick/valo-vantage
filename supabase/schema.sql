@@ -56,3 +56,42 @@ create trigger on_auth_user_created_vantage
 
 -- The browser must never be able to enumerate all usernames.
 -- The internal Auth email is derived from the normalized username in the app.
+
+
+-- Private video storage. Each user can access only files inside their own UUID folder.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'vantage-videos',
+  'vantage-videos',
+  false,
+  524288000,
+  array['video/mp4', 'video/webm', 'video/quicktime']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = 524288000,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Users can upload their own VANTAGE videos" on storage.objects;
+create policy "Users can upload their own VANTAGE videos"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'vantage-videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Users can read their own VANTAGE videos" on storage.objects;
+create policy "Users can read their own VANTAGE videos"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'vantage-videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Users can delete their own VANTAGE videos" on storage.objects;
+create policy "Users can delete their own VANTAGE videos"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'vantage-videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
