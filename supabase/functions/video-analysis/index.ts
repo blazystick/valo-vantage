@@ -54,23 +54,14 @@ Deno.serve(async (req) => {
     const user = await userResponse.json();
     const body = await req.json();
 
-    if (body?.action === "upload") {
-      const storagePath = String(body?.storagePath || "");
+    if (body?.action === "start") {
       const mimeType = String(body?.mimeType || "");
       const size = Number(body?.size || 0);
-      if (!storagePath.startsWith(user.id + "/") || storagePath.includes("..")) return json({ error: "Video yolu geçersiz." }, 400);
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "MP4, MOV veya WEBM video yüklemelisin." }, 400);
       if (!Number.isFinite(size) || size <= 0 || size > 500 * 1024 * 1024) return json({ error: "Video en fazla 500 MB olabilir." }, 400);
 
-      const encodedPath = storagePath.split("/").map(encodeURIComponent).join("/");
-      const videoResponse = await fetch(supabaseUrl + "/storage/v1/object/vantage-videos/" + encodedPath, {
-        headers: { apikey: supabaseKey, Authorization: authorization },
-      });
-      if (!videoResponse.ok || !videoResponse.body) {
-        await removeStorageObject(storagePath, supabaseUrl, supabaseKey, authorization);
-        return json({ error: "Video depolama alanından okunamadı. Tekrar yükle." }, 400);
-      }
-
+      // Create a short-lived, single-upload Gemini resumable URL.
+      // The Gemini API key stays on the server; only the scoped upload URL reaches the browser.
       const startResponse = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
         method: "POST",
         headers: {
@@ -86,42 +77,32 @@ Deno.serve(async (req) => {
       });
       if (!startResponse.ok) {
         const details = await startResponse.text().catch(() => "");
-        console.error("Gemini upload start failed:", startResponse.status, details.slice(0, 400));
-        await removeStorageObject(storagePath, supabaseUrl, supabaseKey, authorization);
+        console.error("Gemini upload session failed:", startResponse.status, details.slice(0, 400));
         return json({ error: "Gemini yükleme oturumu açamadı (HTTP " + startResponse.status + ")." }, 502);
       }
       const uploadUrl = startResponse.headers.get("x-goog-upload-url");
-      if (!uploadUrl) {
-        await removeStorageObject(storagePath, supabaseUrl, supabaseKey, authorization);
-        return json({ error: "Gemini yükleme adresi göndermedi." }, 502);
+      if (!uploadUrl) return json({ error: "Gemini yükleme adresi göndermedi." }, 502);
+      return json({ uploadUrl, status: "ready" });
+    }
+
+    if (body?.action === "finish") {
+      const fileName = String(body?.fileName || "");
+      const fileUri = String(body?.fileUri || "");
+      const mimeType = String(body?.mimeType || "");
+      if (!/^files\\/[a-z0-9-]{1,80}$/i.test(fileName) ||
+          !fileUri.startsWith("https://generativelanguage.googleapis.com/") ||
+          !["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) {
+        return json({ error: "Gemini dosya bilgileri geçersiz." }, 400);
       }
 
-      const uploadResponse = await fetch(uploadUrl, {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": geminiApiKey,
-          "Content-Length": String(size),
-          "X-Goog-Upload-Offset": "0",
-          "X-Goog-Upload-Command": "upload, finalize",
-          "Content-Type": mimeType,
-        },
-        body: videoResponse.body,
-        signal: AbortSignal.timeout(120000),
+      // Verify the uploaded file with Gemini before associating it with this user.
+      const verifyResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/" + fileName, {
+        headers: { "x-goog-api-key": geminiApiKey },
+        signal: AbortSignal.timeout(20000),
       });
-      if (!uploadResponse.ok) {
-        const details = await uploadResponse.text().catch(() => "");
-        console.error("Gemini video upload failed:", uploadResponse.status, details.slice(0, 400));
-        await removeStorageObject(storagePath, supabaseUrl, supabaseKey, authorization);
-        return json({ error: "Video Gemini'ye yüklenemedi (HTTP " + uploadResponse.status + ")." }, 502);
-      }
-
-      const uploadResult = await uploadResponse.json().catch(() => ({}));
-      const file = uploadResult?.file;
-      if (!file?.name || !file?.uri) {
-        console.error("Gemini upload returned an invalid file response.");
-        await removeStorageObject(storagePath, supabaseUrl, supabaseKey, authorization);
-        return json({ error: "Gemini yükleme yanıtı geçersiz." }, 502);
-      }
+      if (!verifyResponse.ok) return json({ error: "Gemini yüklenen videoyu doğrulayamadı." }, 502);
+      const file = await verifyResponse.json();
+      if (file.uri !== fileUri || file.name !== fileName) return json({ error: "Yüklenen video doğrulanamadı." }, 400);
 
       const jobResponse = await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs", {
         method: "POST",
@@ -138,12 +119,11 @@ Deno.serve(async (req) => {
           mime_type: file.mimeType || mimeType,
         }),
       });
-      await removeStorageObject(storagePath, supabaseUrl, supabaseKey, authorization);
       if (!jobResponse.ok) {
         const details = await jobResponse.text().catch(() => "");
         console.error("Could not save video analysis job:", jobResponse.status, details.slice(0, 300));
         await removeGeminiFile(file.name, geminiApiKey);
-        return json({ error: "Analiz görevi kaydedilemedi. SQL dosyasındaki yeni tabloyu çalıştır." }, 500);
+        return json({ error: "Analiz görevi kaydedilemedi. SQL dosyasındaki video_analysis_jobs tablosunu kontrol et." }, 500);
       }
       const rows = await jobResponse.json();
       return json({ jobId: rows?.[0]?.id, status: "processing" }, 202);
