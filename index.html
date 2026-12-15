@@ -19,7 +19,8 @@
     <select id="languageSelect" aria-label="Dil"><option value="tr">Türkçe</option><option value="en">English</option></select>
     <button class="header-button login-trigger" type="button" data-open-auth="login" data-i18n="login">Giriş yap</button>
     <button class="header-button register-trigger" type="button" data-open-auth="register" data-i18n="register">Kayıt ol</button>
-    <span id="signedInLabel" class="header-button" hidden></span>
+    <button id="signedInLabel" class="header-button account-name" type="button" hidden></button>
+    <button class="header-button" id="accountSettingsButton" type="button" data-i18n="accountSettings" hidden>Hesap ayarları</button>
     <button class="header-button" id="logoutButton" type="button" data-i18n="logout" hidden>Çıkış yap</button>
   </div>
 </header>
@@ -77,6 +78,23 @@
       <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
     </form>
     <p class="auth-note" id="authMessage" data-i18n="authNote">E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.</p>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="settingsModal" hidden>
+  <section class="auth-modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <button class="modal-close" id="closeSettings" type="button" aria-label="Close">×</button>
+    <div class="auth-brand">VANTAGE<span class="red">.</span></div>
+    <h2 id="settingsTitle" data-i18n="accountSettings">Hesap ayarları</h2>
+    <p class="auth-description" data-i18n="settingsDescription">Kullanıcı adını veya şifreni buradan değiştirebilirsin.</p>
+    <form id="settingsForm">
+      <label for="settingsUsername" data-i18n="username">Kullanıcı adı</label>
+      <input id="settingsUsername" type="text" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+">
+      <label for="settingsPassword" data-i18n="newPassword">Yeni şifre</label>
+      <input id="settingsPassword" type="password" autocomplete="new-password" minlength="6" data-i18n-placeholder="passwordOptional" placeholder="Değiştirmek istemiyorsan boş bırak">
+      <button class="auth-submit" id="settingsSubmit" type="submit" data-i18n="saveChanges">Değişiklikleri kaydet</button>
+    </form>
+    <p class="auth-note" id="settingsMessage" data-i18n="settingsHint">Şifre alanını boş bırakırsan şifren değişmez.</p>
   </section>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
