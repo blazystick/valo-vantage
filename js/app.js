@@ -1,49 +1,26 @@
 (() => {
-  const $ = (s, root=document) => root.querySelector(s);
-  const videoInput=$("#videoInput"), uploadZone=$("#uploadZone"), fileRow=$("#fileRow");
-  const modal=$("#authModal"), toast=$("#toast");
-  let objectUrl=null, toastTimer;
-  function notify(message){toast.textContent=message;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),3000)}
-  function selectFile(file){
-    if(!file)return;
-    const valid=["video/mp4","video/webm","video/quicktime"].includes(file.type)||/\.(mp4|webm|mov)$/i.test(file.name);
-    if(!valid){notify("Please choose an MP4, MOV or WEBM video.");videoInput.value="";return}
-    if(file.size>500*1024*1024){notify("The video must be smaller than 500 MB.");videoInput.value="";return}
-    if(objectUrl)URL.revokeObjectURL(objectUrl);
-    objectUrl=URL.createObjectURL(file);
-    $("#fileName").textContent=file.name;
-    $("#uploadTitle").textContent="Video selected";
-    $("#uploadSubtitle").textContent="Choose another video by clicking here.";
-    fileRow.hidden=false;
-    $("#analyzeButton").disabled=false;
-    $("#setupNote").textContent="Your video is only loaded locally. AI analysis is not connected yet.";
-    $("#reviewCard").hidden=false;
-    $("#videoPreview").src=objectUrl;
-    $("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
-  }
-  videoInput.addEventListener("change",()=>selectFile(videoInput.files[0]));
-  ["dragenter","dragover"].forEach(type=>uploadZone.addEventListener(type,e=>{e.preventDefault();uploadZone.classList.add("dragover")}));
-  ["dragleave","drop"].forEach(type=>uploadZone.addEventListener(type,e=>{e.preventDefault();uploadZone.classList.remove("dragover")}));
-  uploadZone.addEventListener("drop",e=>selectFile(e.dataTransfer.files[0]));
-  $("#removeFile").addEventListener("click",()=>{
-    videoInput.value="";fileRow.hidden=true;$("#uploadTitle").textContent="Choose your match video";$("#uploadSubtitle").innerHTML='Drag a file here or <u>browse your computer</u>';
-    $("#analyzeButton").disabled=true;$("#setupNote").textContent="Video analysis will be enabled after the Gemini and Supabase setup.";
-    $("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;
-  });
-  $("#analyzeButton").addEventListener("click",()=>notify("Analysis is not connected yet. We'll enable this after setting up Gemini and Supabase."));
-  $("#chatForm").addEventListener("submit",e=>{e.preventDefault();const input=$("#chatInput");if(!input.value.trim())return;notify("AI chat is not connected yet. Your message has not been sent.");});
-  $("#signInButton").addEventListener("click",()=>{modal.hidden=false;document.body.style.overflow="hidden";$("#emailInput").focus()});
-  function closeModal(){modal.hidden=true;document.body.style.overflow=""}
-  $("#closeModal").addEventListener("click",closeModal);
-  modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closeModal()});
-  $$(".auth-tab").forEach(tab=>tab.addEventListener("click",()=>{
-    $$(".auth-tab").forEach(t=>t.classList.toggle("active",t===tab));
-    const signup=tab.dataset.auth==="signup";
-    $("#authTitle").textContent=signup?"Create your account.":"Welcome back.";
-    $("#authDescription").textContent=signup?"Create an account to keep your reviews in one place.":"Sign in to access your saved reviews.";
-    $("#authSubmit").textContent=signup?"Create account":"Continue";
-    $("#authFeedback").textContent="Account access is not connected yet.";
-  }));
-  $("#authForm").addEventListener("submit",e=>{e.preventDefault();$("#authFeedback").textContent="Supabase authentication will be added in the next setup stage."});
+ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+ const words={
+ tr:{language:"Dil",title:"Maçını analiz et",intro:"Oyun videonu yükle. Analizden sonra önemli anları ve geliştirebileceğin noktaları burada gör.",chooseVideo:"Video seç",dropVideo:'Videoyu buraya sürükle veya <u>bilgisayarından seç</u>',fileTypes:"MP4, MOV veya WEBM · En fazla 500 MB",remove:"Kaldır",analyze:"Videoyu analiz et",setupNote:"Analiz özelliği henüz hazır değil.",videoReview:"Video",analysisPending:"Analiz henüz yapılmadı",importantMoments:"Önemli anlar",momentsEmpty:"Analizden sonra zamanlar burada görünecek.",noPins:"Henüz işaretlenmiş an yok.",reviewNotes:"Video notları",reviewDescription:"Analiz tamamlandığında önemli anlar zaman çizelgesinde işaretlenecek. Bir işarete tıklayarak o ana gidebileceksin.",coachChat:"Yapay zekâ sohbeti",notConnected:"Bağlı değil",coachIntro:"Maçın ve oyunla ilgili sorularını burada sorabileceksin. Sohbet henüz etkin değil.",chatPlaceholder:"Oyunla ilgili bir soru yaz...",send:"Gönder",disclaimer:"Riot Games ile bağlantısı olmayan topluluk projesi.",invalid:"Lütfen MP4, MOV veya WEBM video seç.",tooLarge:"Video 500 MB'dan küçük olmalı.",localOnly:"Video şu anda yalnızca tarayıcında açılıyor.",analysisUnavailable:"Video analizi henüz etkin değil.",chatUnavailable:"Sohbet henüz etkin değil.",chooseAgain:"Başka video seç"},
+ en:{language:"Language",title:"Analyze your match",intro:"Upload your gameplay video. After analysis, you'll see key moments and areas to improve here.",chooseVideo:"Choose a video",dropVideo:'Drag a video here or <u>choose from your computer</u>',fileTypes:"MP4, MOV or WEBM · Up to 500 MB",remove:"Remove",analyze:"Analyze video",setupNote:"Video analysis is not available yet.",videoReview:"Video",analysisPending:"Not analysed yet",importantMoments:"Key moments",momentsEmpty:"Timestamps will appear here after analysis.",noPins:"No moments marked yet.",reviewNotes:"Video notes",reviewDescription:"After analysis, key moments will be marked on the timeline. Select a marker to jump to that moment.",coachChat:"AI chat",notConnected:"Not connected",coachIntro:"You'll be able to ask questions about your match and gameplay here. Chat is not active yet.",chatPlaceholder:"Ask a question about your gameplay...",send:"Send",disclaimer:"Community project, not affiliated with Riot Games.",invalid:"Choose an MP4, MOV or WEBM video.",tooLarge:"The video must be smaller than 500 MB.",localOnly:"The video is currently available only in this browser.",analysisUnavailable:"Video analysis is not active yet.",chatUnavailable:"Chat is not active yet.",chooseAgain:"Choose another video"}
+ };
+ let lang="tr",url=null,timer;
+ const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast");
+ const t=k=>words[lang][k]||k;
+ function notify(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
+ function setLanguage(value){lang=value==="en"?"en":"tr";document.documentElement.lang=lang;document.title=lang==="tr"?"VANTAGE — Maç Analizi":"VANTAGE — Match Review";
+ $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));$$("[data-i18n-html]").forEach(el=>el.innerHTML=t(el.dataset.i18nHtml));$$("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));$("#languageSelect").value=lang;
+ if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
+ }
+ $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
+ function choose(file){if(!file)return;const valid=["video/mp4","video/webm","video/quicktime"].includes(file.type)||/\.(mp4|webm|mov)$/i.test(file.name);if(!valid){notify(t("invalid"));input.value="";return}if(file.size>500*1024*1024){notify(t("tooLarge"));input.value="";return}
+ if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);$("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");$("#fileRow").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("localOnly");$("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"})}
+ input.addEventListener("change",()=>choose(input.files[0]));
+ ["dragenter","dragover"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add("dragover")}));
+ ["dragleave","drop"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.remove("dragover")}));
+ zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
+ $("#removeFile").addEventListener("click",()=>{input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");$("#analyzeButton").disabled=true;$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");if(url)URL.revokeObjectURL(url);url=null});
+ $("#analyzeButton").addEventListener("click",()=>notify(t("analysisUnavailable")));
+ $("#chatForm").addEventListener("submit",e=>{e.preventDefault();const field=$("#chatInput");if(!field.value.trim())return;notify(t("chatUnavailable"));field.value=""});
+ setLanguage("tr");
 })();
