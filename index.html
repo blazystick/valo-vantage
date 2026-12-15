@@ -48,22 +48,23 @@
       <small data-i18n="fileTypes">MP4, MOV veya WEBM · En fazla 500 MB</small>
     </label>
     <div class="file-row" id="fileRow" hidden><div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div><button class="remove-file" id="removeFile" type="button" data-i18n="remove">Kaldır</button></div>
-    <button class="analyze-button" id="analyzeButton" disabled data-i18n="analyze">Analiz et</button>
-    <p class="setup-note" id="setupNote" data-i18n="setupNote">Analiz özelliği henüz hazır değil.</p>
+    <button class="analyze-button" id="analyzeButton" disabled data-i18n="analyze">Video yüklenince analiz başlar</button>
+    <p class="setup-note" id="setupNote" data-i18n="setupNote">Video seçildiğinde analiz otomatik başlar.</p>
   </section>
 
   <section class="review-card" id="reviewCard" hidden>
     <div class="section-heading"><h2 data-i18n="videoReview">Video</h2><span class="coming-label" data-i18n="analysisPending">Analiz henüz yapılmadı</span></div>
     <video id="videoPreview" controls playsinline></video>
     <div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span data-i18n="momentsEmpty">Analiz sonrası zaman damgaları listelenecek.</span></div>
-    <div class="timeline"><div class="timeline-track"><span class="timeline-empty" data-i18n="noPins">İşaretlenmiş an yok.</span></div></div>
+    <div class="timeline"><div class="timeline-track" id="timelineTrack"><span class="timeline-empty" data-i18n="noPins">İşaretlenmiş an yok.</span></div></div>
+    <div class="analysis-results" id="analysisResults" hidden></div>
     <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Önemli anlar, analiz tamamlandığında zaman çizelgesinde işaretlenir.</p></div></div>
   </section>
 
   <section class="chat-card">
     <div class="chat-heading"><h2 data-i18n="coachChat">Özel koçun ile sohbet et</h2><span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Bağlı değil</span></span></div>
-    <div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Valorant hakkında aklına takılanları sorabilirsin.</p></div></div></div>
-    <form class="chat-form" id="chatForm"><input id="chatInput" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Oyunla ilgili bir soru yaz..." autocomplete="off"><button type="submit" data-i18n="send">Gönder</button></form>
+    <div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Önce maç videonu yükle. Analiz tamamlandığında sorularını cevaplayabilirim.</p></div></div></div>
+    <form class="chat-form" id="chatForm"><input id="chatInput" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Önce maç videosunu yükle..." autocomplete="off" disabled><button type="submit" data-i18n="send" disabled>Gönder</button></form>
   </section>
   <footer><span>VANTAGE<span class="red">.</span></span><span data-i18n="disclaimer">Riot Games ile bağlantısı olmayan topluluk projesi.</span></footer>
 </main>
