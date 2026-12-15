@@ -19,6 +19,8 @@
     <select id="languageSelect" aria-label="Dil"><option value="tr">Türkçe</option><option value="en">English</option></select>
     <button class="header-button login-trigger" type="button" data-open-auth="login" data-i18n="login">Giriş yap</button>
     <button class="header-button register-trigger" type="button" data-open-auth="register" data-i18n="register">Kayıt ol</button>
+    <span id="signedInLabel" class="header-button" hidden></span>
+    <button class="header-button" id="logoutButton" type="button" data-i18n="logout" hidden>Çıkış yap</button>
   </div>
 </header>
 
@@ -74,10 +76,11 @@
       <input id="authPassword" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Şifreni gir" required minlength="6">
       <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
     </form>
-    <p class="auth-note" data-i18n="authNote">Hesap işlemleri henüz etkin değil. Supabase bağlantısı daha sonra eklenecek.</p>
+    <p class="auth-note" id="authMessage" data-i18n="authNote">E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.</p>
   </section>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>
