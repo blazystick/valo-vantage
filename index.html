@@ -4,187 +4,82 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101112">
-  <meta name="description" content="A focused Valorant match review workspace. Upload your gameplay, review key rounds, and build better habits.">
+  <meta name="description" content="Review your Valorant matches with Vantage.">
   <title>VANTAGE — Match Review</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="Vantage home">
-        <span class="brand-mark"><span></span><span></span><span></span></span>
-        <span class="brand-name">VANTAGE<span class="brand-period">.</span></span>
-      </a>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Vantage home"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
+    <div class="top-actions"><span class="connection-note"><span class="status-dot"></span> Preview mode</span><button class="sign-in-button" id="signInButton">Sign in</button></div>
+  </header>
 
-      <div class="workspace-label">MENU</div>
-      <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-link active" data-view="overview">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>
-          <span>Overview</span>
-        </button>
-        <button class="nav-link" data-view="analyzer">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5z"/><path d="m10 8 5 4-5 4z"/></svg>
-          <span>Match analyzer</span>
-          <span class="nav-count">01</span>
-        </button>
-        <button class="nav-link" data-view="coach">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-3 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg>
-          <span>Coach room</span>
-        </button>
-        <button class="nav-link" data-view="progress">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg>
-          <span>Progress</span>
-        </button>
-      </nav>
+  <main class="page-wrap">
+    <section class="intro">
+      <p class="eyebrow">VALORANT MATCH REVIEW</p>
+      <h1>Let's look at your game.</h1>
+      <p>Upload a recording, review the important moments, and talk through your decisions with your AI coach.</p>
+    </section>
 
-      <div class="sidebar-divider"></div>
-      <div class="workspace-label">ACCOUNT</div>
-      <nav class="side-nav">
-        <button class="nav-link" data-view="settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1.9-1.5 2.6-1.4-.6a7.8 7.8 0 0 1-1.6.9l-.2 1.5h-3l-.2-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.6-1.5-2.6 1.1-.9a7.5 7.5 0 0 1 0-1.9l-1.1-.9 1.5-2.6 1.4.6a7.8 7.8 0 0 1 1.6-.9l.2-1.5h3l.2 1.5a7.8 7.8 0 0 1 1.6.9l1.4-.6 1.5 2.6-1.1.9a7.5 7.5 0 0 1-.1 1.8Z"/></svg>
-          <span>Settings</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-bottom">
-        
-        <button class="profile-button" id="profileButton">
-          <span class="avatar">VG</span>
-          <span class="profile-copy"><strong>Guest player</strong><small>Free workspace</small></span>
-          <svg class="profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
-        </button>
+    <section class="upload-card" id="uploadCard">
+      <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
+      <label class="upload-zone" id="uploadZone" for="videoInput">
+        <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+        <strong id="uploadTitle">Choose your match video</strong>
+        <span id="uploadSubtitle">Drag a file here or <u>browse your computer</u></span>
+        <small>MP4, MOV or WEBM · Maximum 500 MB</small>
+      </label>
+      <div class="file-row" id="fileRow" hidden>
+        <div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div>
+        <button class="remove-file" id="removeFile" type="button">Remove</button>
       </div>
-    </aside>
+      <button class="analyze-button" id="analyzeButton" disabled>Analyze match <span>→</span></button>
+      <p class="setup-note" id="setupNote">Video analysis will be enabled after the Gemini and Supabase setup.</p>
+    </section>
 
-    <main class="main-content">
-      <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation">
-          <span></span><span></span><span></span>
-        </button>
-        <div class="breadcrumb"><span>Workspace</span><i>/</i><strong id="breadcrumbCurrent">Overview</strong></div>
-        <div class="topbar-actions">
-          <span class="system-status"><span class="status-dot"></span> ALL SYSTEMS NORMAL</span>
-          <button class="icon-button" id="helpButton" aria-label="Help">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.2-1.8 2.7M12 17h.01"/></svg>
-          </button>
-          <button class="sign-in-button" id="signInButton">Sign in <span>↗</span></button>
-        </div>
-      </header>
-
-      <div class="page-wrap">
-        <section class="welcome-row">
-          <div>
-            <div class="eyebrow">YOUR MATCHES</div>
-            <h1>Get better, <span>one round at a time.</span></h1>
-            <p class="welcome-description">Review your gameplay, spot the habits holding you back, and work on what matters.</p>
-          </div>
-
-        </section>
-
-        <section class="stats-grid" aria-label="Player statistics">
-          <article class="stat-card">
-            <div class="stat-heading">MATCHES REVIEWED</div>
-            <div class="stat-value">—<small> /  lifetime</small></div>
-            <div class="stat-foot">Your completed reviews will show up here.</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-heading">FOCUS AREA</div>
-            <div class="stat-value stat-text-value">Not rated</div>
-            <div class="stat-foot">We’ll identify this after your first review.</div>
-          </article>
-          <article class="stat-card stat-card-accent">
-            <div class="stat-heading">NEXT STEP</div>
-            <div class="stat-value stat-text-value">Review a match</div>
-            <div class="stat-foot">Upload a match to get started.</div>
-          </article>
-        </section>
-
-        <section class="content-grid">
-          <div class="primary-column">
-            <section class="panel analyzer-panel" id="analyzerPanel">
-              <div class="panel-header">
-                <div><div class="section-kicker">01 / MATCH ANALYSIS</div><h2>Review a match</h2></div>
-                <span class="panel-index">V-01</span>
-              </div>
-              <p class="panel-description">Choose a full match recording. Seeing the rounds before and after a fight helps make the review more useful.</p>
-              <label class="upload-zone" id="uploadZone" for="videoInput">
-                <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
-                <span class="upload-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg></span>
-                <strong id="uploadTitle">Choose a match recording</strong>
-                <span class="upload-subtitle" id="uploadSubtitle">or <u>browse your files</u></span>
-                <span class="upload-meta">MP4, MOV or WEBM <b>•</b> Up to 500 MB</span>
-              </label>
-              <div class="upload-footer">
-                <span><span class="tiny-lock">⌑</span> Your video is selected on this device for now.</span>
-                <button class="text-button" id="formatButton">What kind of video works? <span>↗</span></button>
-              </div>
-              <div class="selected-file" id="selectedFile" hidden>
-                <div class="file-chip"><span class="file-type">VID</span><span class="file-name" id="fileName"></span><button id="removeFile" aria-label="Remove selected file">×</button></div>
-                <span class="file-note">File selected locally. Account upload will be enabled after sign-in is connected.</span>
-              </div>
-            </section>
-
-            <section class="panel recent-panel">
-              <div class="panel-header recent-header">
-                <div><div class="section-kicker">02 / REVIEW HISTORY</div><h2>Your recent reviews</h2></div>
-                <button class="text-button" data-view="progress">View all <span>→</span></button>
-              </div>
-              <div class="empty-history">
-                <div class="empty-mark"><span></span><span></span><span></span></div>
-                <strong>No reviews yet</strong>
-                <p>Your reviews will appear here after you analyse a match.</p>
-              </div>
-            </section>
-          </div>
-
-          <aside class="secondary-column">
-            <section class="panel focus-panel">
-              <div class="section-kicker">WHAT TO LOOK AT</div>
-              <h2>A good review goes beyond aim.</h2>
-              <p>A few things worth paying attention to in every match.</p>
-              <div class="focus-list">
-                <div><span class="focus-number">01</span><span><strong>Positioning</strong><small>Space, angles & timing</small></span><span class="focus-arrow">↗</span></div>
-                <div><span class="focus-number">02</span><span><strong>Decision making</strong><small>Reads, risks & rotations</small></span><span class="focus-arrow">↗</span></div>
-                <div><span class="focus-number">03</span><span><strong>Mechanics</strong><small>Crosshair & engagements</small></span><span class="focus-arrow">↗</span></div>
-                <div><span class="focus-number">04</span><span><strong>Utility usage</strong><small>Value, setup & teamwork</small></span><span class="focus-arrow">↗</span></div>
-              </div>
-              <div class="focus-bottom"><span class="red-square"></span> LOOK AT THE DECISION, NOT ONLY THE RESULT.</div>
-            </section>
-
-            <section class="quote-panel">
-              <p class="plain-note">Small improvements add up. Start with one habit you can work on in your next game.</p>
-            </section>
-          </aside>
-        </section>
-
-        <footer class="page-footer"><span>VANTAGE<span class="brand-period">.</span> <span class="footer-muted">MATCH REVIEW WORKSPACE</span></span><span>UNOFFICIAL COMMUNITY PROJECT · NOT AFFILIATED WITH RIOT GAMES</span></footer>
+    <section class="review-card" id="reviewCard" hidden>
+      <div class="section-heading"><div><p class="eyebrow">MATCH REVIEW</p><h2>Your video</h2></div><span class="coming-label">AI notes coming soon</span></div>
+      <video id="videoPreview" controls playsinline></video>
+      <div class="timeline-heading"><h3>Key moments</h3><span>AI timestamps and notes will appear here</span></div>
+      <div class="timeline" id="timeline">
+        <div class="timeline-track"><span class="timeline-empty">No moments marked yet</span></div>
       </div>
-    </main>
-  </div>
+      <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong>Review pins</strong><p>After analysis, notes will be pinned to the exact moments in your video. Click a pin to jump to that timestamp and read the coach's explanation.</p></div></div>
+    </section>
+
+    <section class="chat-card">
+      <div class="chat-heading"><div><p class="eyebrow">YOUR COACH</p><h2>Talk about your game</h2></div><span class="chat-status"><span class="status-dot muted"></span> Not connected yet</span></div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage Coach</strong><p>Once the AI connection is set up, you can ask me about your match, positioning, crosshair placement, utility usage, or any of the review notes.</p></div></div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" placeholder="Ask something about your gameplay..." autocomplete="off">
+        <button type="submit" aria-label="Send message">Send <span>↑</span></button>
+      </form>
+      <p class="chat-footnote">Your chat will use your match analysis as context once the AI is connected.</p>
+    </section>
+
+    <footer>VANTAGE <span class="red">.</span><span>Unofficial community project · Not affiliated with Riot Games</span></footer>
+  </main>
 
   <div class="modal-backdrop" id="authModal" hidden>
     <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
       <button class="modal-close" id="closeModal" aria-label="Close">×</button>
-      <div class="modal-brand"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">VANTAGE<span class="brand-period">.</span></span></div>
-      <div class="section-kicker">YOUR ACCOUNT</div>
-      <h2 id="authTitle">Welcome back.</h2>
-      <p class="auth-description" id="authDescription">Sign in to pick up where your last review left off.</p>
+      <a class="brand modal-brand" href="#"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
+      <p class="eyebrow">YOUR ACCOUNT</p><h2 id="authTitle">Welcome back.</h2>
+      <p class="auth-description" id="authDescription">Sign in to save your match reviews and conversations.</p>
       <div class="auth-tabs"><button class="auth-tab active" data-auth="signin">Sign in</button><button class="auth-tab" data-auth="signup">Create account</button></div>
       <form id="authForm">
-        <label class="field-label" for="emailInput">EMAIL ADDRESS</label>
-        <input class="form-input" id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" required>
-        <label class="field-label" for="passwordInput">PASSWORD</label>
-        <div class="password-wrap"><input class="form-input" id="passwordInput" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="8" required><button type="button" id="togglePassword">SHOW</button></div>
-        <button class="auth-submit" type="submit" id="authSubmit">Continue <span>→</span></button>
-        <p class="auth-feedback" id="authFeedback" aria-live="polite">Sign-in is not available yet. Account setup is still in progress.</p>
+        <label for="emailInput">EMAIL</label><input class="form-input" id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" required>
+        <label for="passwordInput">PASSWORD</label><input class="form-input" id="passwordInput" type="password" placeholder="At least 8 characters" minlength="8" required>
+        <button class="auth-submit" type="submit" id="authSubmit">Continue</button>
+        <p class="auth-feedback" id="authFeedback">Account access is not connected yet.</p>
       </form>
-      <div class="auth-legal">By continuing, you agree to use Vantage responsibly.</div>
     </section>
   </div>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="js/app.js" defer></script>
 </body>
