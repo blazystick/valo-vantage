@@ -36,71 +36,123 @@
   $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
   $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
- async function extractVideoFrames(file){
-   const video=document.createElement("video"),objectUrl=URL.createObjectURL(file);
-   video.preload="auto";video.muted=true;video.playsInline=true;video.src=objectUrl;
-   try{
-    await new Promise((resolve,reject)=>{
-     const timeout=setTimeout(()=>reject(new Error("Video bilgileri okunamadı.")),20000);
-     video.onloadedmetadata=()=>{clearTimeout(timeout);resolve();};
-     video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video açılamadı. MP4 veya WEBM formatında tekrar dene."));};
-    });
-    await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return;}const timeout=setTimeout(()=>reject(new Error("Video kareleri yüklenemedi.")),20000);video.onloadeddata=()=>{clearTimeout(timeout);resolve();};video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};});
-    const duration=video.duration;
-    if(!Number.isFinite(duration)||duration<=0)throw new Error("Video süresi okunamadı.");
-    const frameCount=Math.min(180,Math.max(2,Math.ceil(duration*2)));
-    const interval=duration/frameCount,canvas=document.createElement("canvas");
-    const scale=Math.min(1,480/Math.max(video.videoWidth,video.videoHeight));
-    canvas.width=Math.max(2,Math.round(video.videoWidth*scale));canvas.height=Math.max(2,Math.round(video.videoHeight*scale));
-    const context=canvas.getContext("2d",{alpha:false});
-    if(!context)throw new Error("Video kareleri hazırlanamadı.");
-    const frames=[];
-    for(let index=0;index<frameCount;index++){
-     const seconds=Math.min(Math.max(0,duration-0.05),index*interval);
-     if(Math.abs(video.currentTime-seconds)>0.01){
-      await new Promise((resolve,reject)=>{
-       const timeout=setTimeout(()=>reject(new Error("Video kareleri okunurken zaman aşımı oluştu.")),10000);
-       video.onseeked=()=>{clearTimeout(timeout);resolve();};
-       video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};
-       video.currentTime=seconds;
-      });
-     }
-     context.drawImage(video,0,0,canvas.width,canvas.height);
-     const encoded=canvas.toDataURL("image/jpeg",0.48).split(",")[1];
-     if(!encoded)throw new Error("Video karesi dışa aktarılamadı.");
-     frames.push({seconds:Number(seconds.toFixed(2)),data:encoded});
-     if(index%10===0)$("#setupNote").textContent=(lang==="tr"?"Kareler hazırlanıyor: ":"Preparing frames: ")+(index+1)+"/"+frameCount;
+ function buildFeedbackBank(){
+  const openings=["Bu bölümde","Bu zaman aralığında","Kayıtta görünen bu kısımda","Bu görüntü dizisinde","Maç kaydının bu noktasında","İncelenen kesitte","Bu örnekte","Bu sahnede","Bu bölümün genelinde","Buradaki oynanışta"];
+  const causes=["kamera hareketi oldukça sert","görüntü merkezindeki değişim belirgin","nişangâh çevresindeki görüntü sık değişiyor","görüntü hareketi kısa aralıklarla yükseliyor","merkez bölgedeki hareket dış bölgelere göre yoğun","kamera kontrolü tutarlı görünmüyor","görüntüde ani yön değişimleri öne çıkıyor","merkez çevresindeki görsel istikrar düşük","hareket yoğunluğu uzun süre yüksek kalıyor","görüntü geçişleri oldukça keskin"];
+  const actions=["daha kontrollü fare hareketleriyle oyna ve küçük düzeltmeleri tercih et","nişangâhını mümkün olduğunca sabit bir hatta tutmaya çalış","ani büyük dönüşler yerine kontrollü ve kısa düzeltmeler yap","fare hassasiyetini ve el hareketlerinin tutarlılığını gözden geçir","hedef ararken ekranı gereksiz yere taramamaya çalış","önce görüşünü sabitle, ardından küçük düzeltmeler uygula","aynı hassasiyetle kontrollü takip çalışmaları yap","kısa ve düzenli aim antrenmanlarıyla bu hareketi azaltmayı dene","gereksiz kamera hareketlerini azaltıp daha sakin oynamayı dene","bu bölümü tekrar izleyerek fare hareketinin neden hızlandığını kontrol et"];
+  const bank=[];
+  for(const opening of openings) for(const cause of causes) for(const action of actions) for(let n=0;n<3;n++){
+   bank.push({title:["Kamera kontrolü","Nişangâh istikrarı","Ani fare hareketleri"][n],explanation:opening+" "+cause+". Bu tek başına bir oyun hatasını kanıtlamaz; ancak kontrol tutarlılığını geliştirmek için incelenmeye değer. Öneri: "+action+"."});
+  }
+  return bank;
+ }
+ const feedbackBank=buildFeedbackBank();
+ function formatClock(seconds){
+  const s=Math.max(0,Math.floor(seconds));
+  return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+ }
+ async function runLocalVideoAnalysis(file){
+  const video=document.createElement("video"),objectUrl=URL.createObjectURL(file);
+  video.preload="auto";video.muted=true;video.playsInline=true;video.src=objectUrl;
+  try{
+   await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error("Video bilgileri okunamadı.")),25000);
+    video.onloadedmetadata=()=>{clearTimeout(timeout);resolve();};
+    video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video açılamadı. MP4 veya WEBM formatında tekrar dene."));};
+   });
+   const duration=video.duration;
+   if(!Number.isFinite(duration)||duration<=0)throw new Error("Video süresi okunamadı.");
+   await new Promise((resolve,reject)=>{
+    if(video.readyState>=2){resolve();return;}
+    const timeout=setTimeout(()=>reject(new Error("Video ilk karesi yüklenemedi.")),20000);
+    video.onloadeddata=()=>{clearTimeout(timeout);resolve();};
+    video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};
+   });
+   const interval=duration>600?duration/1200:0.5;
+   const frameCount=Math.max(2,Math.min(1200,Math.ceil(duration/interval)));
+   const canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;
+   const ctx=canvas.getContext("2d",{willReadFrequently:true,alpha:false});
+   if(!ctx)throw new Error("Tarayıcı görüntü analizini başlatamadı.");
+   let previous=null,totalMotion=0,totalCenterMotion=0,peakMotion=0,peakCenter=0,highMotionFrames=0;
+   const samples=[];
+   for(let i=0;i<frameCount;i++){
+    const seconds=Math.min(duration-0.02,i*interval);
+    if(Math.abs(video.currentTime-seconds)>0.015){
+     await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(new Error("Video kareleri okunurken zaman aşımı oluştu.")),10000);
+      video.onseeked=()=>{clearTimeout(timeout);resolve();};
+      video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};
+      video.currentTime=seconds;
+     });
     }
-    return {frames,duration};
-   }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
-  }
-  async function startVideoAnalysis(file){
-   if(analysisBusy||analysisReady)return;
-   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");$("#setupNote").textContent=t("chatLogin");$("#analyzeButton").textContent=t("analyze");return;}
-   analysisBusy=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisStarting");$("#analyzeButton").classList.add("is-loading");
-   try{
-    const {data:{session}}=await supabaseClient.auth.getSession();
-    if(!session?.access_token)throw new Error("NO_SESSION");
-    const {frames,duration}=await extractVideoFrames(file);
-    $("#analyzeButton").textContent=lang==="tr"?"Gemini kareleri inceliyor...":"Gemini is analysing frames...";
-    $("#setupNote").textContent=lang==="tr"?"Gemini "+frames.length+" kareyi inceliyor...":"Gemini is analysing "+frames.length+" frames...";
-    const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
-     method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},
-     body:JSON.stringify({action:"analyze-frames",frames,duration,language:lang}),signal:AbortSignal.timeout(135000)
-    });
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"Kare analizi tamamlanamadı (HTTP "+response.status+").");
-    if(result.status!=="complete")throw new Error("Gemini analiz sonucunu tamamlayamadı.");
-    renderAnalysis(result.mistakes||[]);
-    analysisContext=(result.mistakes||[]).map((m,i)=>(i+1)+". "+m.title+" ("+m.timestamp+") — "+m.explanation).join("\\n");
-    analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
-   }catch(error){
-    console.error("VANTAGE frame analysis error:",error);
-    const message=error instanceof TypeError?"Bağlantı koptu. İnternetini kontrol et ve tekrar dene.":String(error.message||t("analysisFailed"));
-    $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");$("#timelineTrack").innerHTML="<span class=\\"timeline-empty\\">"+t("analysisFailed")+"</span>";
-    notify(message);
-   }finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
-  }
+    ctx.drawImage(video,0,0,160,90);
+    const pixels=ctx.getImageData(0,0,160,90).data;
+    if(previous){
+     let all=0,allCount=0,center=0,centerCount=0;
+     for(let y=0;y<90;y+=2)for(let x=0;x<160;x+=2){
+      const p=(y*160+x)*4,delta=(Math.abs(pixels[p]-previous[p])+Math.abs(pixels[p+1]-previous[p+1])+Math.abs(pixels[p+2]-previous[p+2]))/3;
+      all+=delta;allCount++;
+      if(x>=64&&x<96&&y>=29&&y<61){center+=delta;centerCount++;}
+     }
+     const motion=all/allCount,centerMotion=center/Math.max(1,centerCount);
+     totalMotion+=motion;totalCenterMotion+=centerMotion;
+     peakMotion=Math.max(peakMotion,motion);peakCenter=Math.max(peakCenter,centerMotion);
+     if(motion>22)highMotionFrames++;
+     samples.push({seconds,motion,centerMotion});
+    }else samples.push({seconds,motion:0,centerMotion:0});
+    previous=new Uint8ClampedArray(pixels);
+    if(i%Math.max(1,Math.floor(frameCount/40))===0){
+     const progress=Math.min(99,Math.round((i+1)/frameCount*100));
+     $("#setupNote").textContent=(lang==="tr"?"Yapay zekâsız görüntü analizi: ":"AI-free visual analysis: ")+progress+"% · "+(i+1)+"/"+frameCount;
+    }
+   }
+   if(samples.length<2)throw new Error("Analiz için yeterli video karesi bulunamadı.");
+   const avgMotion=totalMotion/Math.max(1,samples.length-1),avgCenter=totalCenterMotion/Math.max(1,samples.length-1);
+   const sorted=[...samples.slice(1)].sort((a,b)=>(b.motion+b.centerMotion*0.7)-(a.motion+a.centerMotion*0.7));
+   const candidates=[];
+   const addCandidate=(type,score,sample)=>{
+    if(score<type.threshold)return;
+    if(candidates.some(c=>Math.abs(c.seconds-sample.seconds)<8))return;
+    const pool=feedbackBank.filter(x=>x.title===type.title);
+    const seed=Math.floor(sample.seconds*7+score*13)%pool.length;
+    const chosen=pool[seed];
+    candidates.push({title:chosen.title,seconds:sample.seconds,timestamp:formatClock(sample.seconds),explanation:chosen.explanation,score});
+   };
+   const maxSample=sorted[0]||samples[0];
+   addCandidate({title:"Kamera kontrolü",threshold:Math.max(18,avgMotion*1.55)},maxSample.motion/maxMotionBase(avgMotion),maxSample);
+   addCandidate({title:"Nişangâh istikrarı",threshold:Math.max(13,avgCenter*1.45)},maxSample.centerMotion/Math.max(1,avgCenter),maxSample);
+   for(const sample of sorted){
+    addCandidate({title:"Ani fare hareketleri",threshold:Math.max(24,avgMotion*1.8)},sample.motion/Math.max(1,avgMotion),sample);
+    addCandidate({title:"Nişangâh istikrarı",threshold:Math.max(18,avgCenter*1.8)},sample.centerMotion/Math.max(1,avgCenter),sample);
+    if(candidates.length>=8)break;
+   }
+   const mistakes=candidates.sort((a,b)=>b.score-a.score).slice(0,3).map(({score,...item})=>item);
+   if(!mistakes.length){
+    const sample=sorted[0]||samples[Math.floor(samples.length/2)];
+    const pool=feedbackBank.filter(x=>x.title==="Kamera kontrolü");
+    const chosen=pool[Math.floor(sample.seconds*11)%pool.length];
+    mistakes.push({title:"Genel görüntü kontrolü",seconds:sample.seconds,timestamp:formatClock(sample.seconds),explanation:"Kayıtta belirgin ve güvenilir bir hata otomatik olarak doğrulanamadı. "+chosen.explanation});
+   }
+   return {mistakes,duration,framesAnalyzed:frameCount,metrics:{averageMotion:Number(avgMotion.toFixed(2)),averageCenterMotion:Number(avgCenter.toFixed(2)),highMotionRatio:Number((highMotionFrames/Math.max(1,samples.length-1)).toFixed(3)),peakMotion:Number(peakMotion.toFixed(2)),peakCenter:Number(peakCenter.toFixed(2))}};
+  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
+ }
+ function maxMotionBase(value){return Math.max(1,value);}
+ async function startVideoAnalysis(file){
+  if(analysisBusy||analysisReady)return;
+  analysisBusy=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=lang==="tr"?"Yerel analiz başlıyor...":"Starting local analysis...";$("#setupNote").textContent=lang==="tr"?"Video tarayıcıda inceleniyor...":"Analysing video in your browser...";$("#analyzeButton").classList.add("is-loading");
+  try{
+   const result=await runLocalVideoAnalysis(file);
+   renderAnalysis(result.mistakes||[]);
+   analysisContext=(result.mistakes||[]).map((m,i)=>(i+1)+". "+m.title+" ("+m.timestamp+") — "+m.explanation).join("\n");
+   analysisContext+="\nAnaliz yöntemi: yapay zekâsız, örneklenmiş kareler arası piksel farkı. Kare: "+result.framesAnalyzed+". Ortalama hareket: "+result.metrics.averageMotion+".";
+   analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=(lang==="tr"?"Yerel analiz tamamlandı · ":"Local analysis complete · ")+result.framesAnalyzed+" kare";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
+  }catch(error){
+   console.error("VANTAGE local analysis error:",error);
+   const message=String(error.message||t("analysisFailed"));
+   $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");$("#timelineTrack").innerHTML="<span class=\\"timeline-empty\\">"+t("analysisFailed")+"</span>";
+   notify(message);
+  }finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
+ }
   function setChatEnabled(enabled){
   $("#chatInput").disabled=!enabled;$("#chatForm button").disabled=!enabled;
   $("#chatInput").placeholder=enabled?t("chatPlaceholder"):t("chatLocked");
