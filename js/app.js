@@ -149,7 +149,7 @@
   }catch(error){
    console.error("VANTAGE local analysis error:",error);
    const message=String(error.message||t("analysisFailed"));
-   $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");$("#timelineTrack").innerHTML="<span class=\\"timeline-empty\\">"+t("analysisFailed")+"</span>";
+    $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analysisFailed")+"</span>";
    notify(message);
   }finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
