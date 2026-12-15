@@ -53,18 +53,27 @@ Deno.serve(async (req) => {
 
     const systemText = `You are Vantage, a personal Valorant coach. Reply in ${language}. Give practical, accurate advice about Valorant mechanics, maps, agents, utility, positioning, decisions, crosshair placement, aim and practice. Be friendly, concise and specific. Ask a short follow-up question when important context is missing. Never claim you watched or analyzed a video unless video content is explicitly provided in the conversation. Do not invent patch details or game facts; say when you are unsure. Keep the answer appropriate for a young audience.`;
 
-    const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemText }] },
-          contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
-        }),
-      },
-    );
+    let geminiResponse: Response;
+    try {
+      geminiResponse = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents,
+            generationConfig: { temperature: 0.5, maxOutputTokens: 500 },
+          }),
+          signal: AbortSignal.timeout(35000),
+        },
+      );
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        return json({ error: "Yanıt 35 saniye içinde gelmedi. Tekrar deneyebilirsin." }, 504);
+      }
+      throw error;
+    }
 
     const result = await geminiResponse.json().catch(() => ({}));
     if (!geminiResponse.ok) {
