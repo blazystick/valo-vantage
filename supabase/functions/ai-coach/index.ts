@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
       ? "Add a short AI coach interpretation to this local video analysis. Mention the strongest pattern, give one practical training suggestion, and add a cautious one-sentence comment for each finding using its timestamp. Keep it concise and grounded only in the supplied data.\nFINDINGS: " + JSON.stringify(findings) + "\nMETRICS: " + JSON.stringify(metrics) + "\nLOCAL ANALYSIS CONTEXT: " + context
       : "Answer the player's question using only the supplied analysis context. Be helpful and specific, but do not pretend the visual metrics prove a tactical mistake. If asked about something not measured, explain the limitation and suggest what evidence would be needed.\nANALYSIS CONTEXT: " + context + "\nPLAYER QUESTION: " + question;
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey), {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(apiKey), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
