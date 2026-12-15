@@ -2,3 +2,6 @@ project_id = "edrkaqeeqmnohhawtzwo"
 
 [functions.coach-chat]
 verify_jwt = true
+
+[functions.video-analysis]
+verify_jwt = true
