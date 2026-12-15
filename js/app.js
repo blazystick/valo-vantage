@@ -50,7 +50,7 @@
    if(uploadError)throw uploadError;
    const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
     method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},
-    body:JSON.stringify({storagePath,mimeType:file.type||"video/mp4",size:file.size}),signal:AbortSignal.timeout(240000)
+    body:JSON.stringify({storagePath,mimeType:file.type||"video/mp4",size:file.size,language:lang}),signal:AbortSignal.timeout(240000)
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.error||"VIDEO_ANALYSIS_FAILED");
