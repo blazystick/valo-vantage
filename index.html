@@ -1,86 +1,25 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101112">
-  <meta name="description" content="Review your Valorant matches with Vantage.">
-  <title>VANTAGE — Match Review</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
-</head>
+<html lang="tr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#101112">
+<meta name="description" content="Valorant maç analizi ve koç sohbeti."><title>VANTAGE — Maç Analizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/styles.css"></head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Vantage home"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
-    <div class="top-actions"><span class="connection-note"><span class="status-dot"></span> Preview mode</span><button class="sign-in-button" id="signInButton">Sign in</button></div>
-  </header>
-
-  <main class="page-wrap">
-    <section class="intro">
-      <p class="eyebrow">VALORANT MATCH REVIEW</p>
-      <h1>Let's look at your game.</h1>
-      <p>Upload a recording, review the important moments, and talk through your decisions with your AI coach.</p>
-    </section>
-
-    <section class="upload-card" id="uploadCard">
-      <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
-      <label class="upload-zone" id="uploadZone" for="videoInput">
-        <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
-        <strong id="uploadTitle">Choose your match video</strong>
-        <span id="uploadSubtitle">Drag a file here or <u>browse your computer</u></span>
-        <small>MP4, MOV or WEBM · Maximum 500 MB</small>
-      </label>
-      <div class="file-row" id="fileRow" hidden>
-        <div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div>
-        <button class="remove-file" id="removeFile" type="button">Remove</button>
-      </div>
-      <button class="analyze-button" id="analyzeButton" disabled>Analyze match <span>→</span></button>
-      <p class="setup-note" id="setupNote">Video analysis will be enabled after the Gemini and Supabase setup.</p>
-    </section>
-
-    <section class="review-card" id="reviewCard" hidden>
-      <div class="section-heading"><div><p class="eyebrow">MATCH REVIEW</p><h2>Your video</h2></div><span class="coming-label">AI notes coming soon</span></div>
-      <video id="videoPreview" controls playsinline></video>
-      <div class="timeline-heading"><h3>Key moments</h3><span>AI timestamps and notes will appear here</span></div>
-      <div class="timeline" id="timeline">
-        <div class="timeline-track"><span class="timeline-empty">No moments marked yet</span></div>
-      </div>
-      <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong>Review pins</strong><p>After analysis, notes will be pinned to the exact moments in your video. Click a pin to jump to that timestamp and read the coach's explanation.</p></div></div>
-    </section>
-
-    <section class="chat-card">
-      <div class="chat-heading"><div><p class="eyebrow">YOUR COACH</p><h2>Talk about your game</h2></div><span class="chat-status"><span class="status-dot muted"></span> Not connected yet</span></div>
-      <div class="chat-messages" id="chatMessages">
-        <div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage Coach</strong><p>Once the AI connection is set up, you can ask me about your match, positioning, crosshair placement, utility usage, or any of the review notes.</p></div></div>
-      </div>
-      <form class="chat-form" id="chatForm">
-        <input id="chatInput" type="text" placeholder="Ask something about your gameplay..." autocomplete="off">
-        <button type="submit" aria-label="Send message">Send <span>↑</span></button>
-      </form>
-      <p class="chat-footnote">Your chat will use your match analysis as context once the AI is connected.</p>
-    </section>
-
-    <footer>VANTAGE <span class="red">.</span><span>Unofficial community project · Not affiliated with Riot Games</span></footer>
-  </main>
-
-  <div class="modal-backdrop" id="authModal" hidden>
-    <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-      <button class="modal-close" id="closeModal" aria-label="Close">×</button>
-      <a class="brand modal-brand" href="#"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
-      <p class="eyebrow">YOUR ACCOUNT</p><h2 id="authTitle">Welcome back.</h2>
-      <p class="auth-description" id="authDescription">Sign in to save your match reviews and conversations.</p>
-      <div class="auth-tabs"><button class="auth-tab active" data-auth="signin">Sign in</button><button class="auth-tab" data-auth="signup">Create account</button></div>
-      <form id="authForm">
-        <label for="emailInput">EMAIL</label><input class="form-input" id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" required>
-        <label for="passwordInput">PASSWORD</label><input class="form-input" id="passwordInput" type="password" placeholder="At least 8 characters" minlength="8" required>
-        <button class="auth-submit" type="submit" id="authSubmit">Continue</button>
-        <p class="auth-feedback" id="authFeedback">Account access is not connected yet.</p>
-      </form>
-    </section>
-  </div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="js/app.js" defer></script>
-</body>
-</html>
+<header class="topbar"><a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
+<div class="top-actions"><label class="language-label" for="languageSelect" data-i18n="language">Dil</label><select id="languageSelect" aria-label="Dil"><option value="tr">Türkçe</option><option value="en">English</option></select></div></header>
+<main class="page-wrap">
+<section class="intro"><h1 data-i18n="title">Maçını analiz et</h1><p data-i18n="intro">Oyun videonu yükle. Analizden sonra önemli anları ve geliştirebileceğin noktaları burada gör.</p></section>
+<section class="upload-card"><input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
+<label class="upload-zone" id="uploadZone" for="videoInput"><span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+<strong id="uploadTitle" data-i18n="chooseVideo">Video seç</strong><span id="uploadSubtitle" data-i18n-html="dropVideo">Videoyu buraya sürükle veya <u>bilgisayarından seç</u></span><small data-i18n="fileTypes">MP4, MOV veya WEBM · En fazla 500 MB</small></label>
+<div class="file-row" id="fileRow" hidden><div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div><button class="remove-file" id="removeFile" type="button" data-i18n="remove">Kaldır</button></div>
+<button class="analyze-button" id="analyzeButton" disabled><span data-i18n="analyze">Videoyu analiz et</span><span aria-hidden="true">→</span></button><p class="setup-note" id="setupNote" data-i18n="setupNote">Analiz özelliği henüz hazır değil.</p></section>
+<section class="review-card" id="reviewCard" hidden><div class="section-heading"><h2 data-i18n="videoReview">Video</h2><span class="coming-label" data-i18n="analysisPending">Analiz bağlantısı bekleniyor</span></div>
+<video id="videoPreview" controls playsinline></video><div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span data-i18n="momentsEmpty">Analizden sonra zaman damgaları burada görünecek.</span></div>
+<div class="timeline"><div class="timeline-track"><span class="timeline-empty" data-i18n="noPins">Henüz işaretlenmiş an yok.</span></div></div>
+<div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Analiz tamamlandığında önemli anlar videonun zaman çizelgesine işaretlenecek. Bir işarete tıklayarak ilgili ana gidebileceksin.</p></div></div></section>
+<section class="chat-card"><div class="chat-heading"><h2 data-i18n="coachChat">Yapay zekâ ile sohbet</h2><span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Bağlı değil</span></span></div>
+<div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Maç analizi ve oyunla ilgili sorularını burada sorabileceksin. Sohbet henüz etkin değil.</p></div></div></div>
+<form class="chat-form" id="chatForm"><input id="chatInput" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Oyunla ilgili bir soru yaz..." autocomplete="off"><button type="submit" data-i18n="send">Gönder</button></form></section>
+<footer><span>VANTAGE<span class="red">.</span></span><span data-i18n="disclaimer">Riot Games ile bağlantısı olmayan topluluk projesi.</span></footer>
+</main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="js/app.js" defer></script></body></html>
