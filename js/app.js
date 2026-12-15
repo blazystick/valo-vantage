@@ -81,7 +81,7 @@
  }
  function updateAuthUI(user){
   const loggedIn=!!user;
-  $(".login-trigger, .register-trigger").forEach(el=>el.hidden=loggedIn);
+  $$(".login-trigger, .register-trigger").forEach(el=>el.hidden=loggedIn);
   $("#signedInLabel").hidden=!loggedIn;
   $("#signedInLabel").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#logoutButton").hidden=!loggedIn;
