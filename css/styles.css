@@ -133,3 +133,10 @@ footer span:last-child{letter-spacing:0}
  .upload-card,.review-card,.chat-card{padding:12px}
  .header-button{padding:0 9px}
 }
+/* Hesap alanı ve ayarlar */
+.account-name{display:inline-flex;align-items:center;justify-content:center;min-width:112px;text-align:center}
+.settings-modal form{display:flex;flex-direction:column;gap:9px}
+.settings-modal form label{font-size:11px;color:#c4c9ca;margin-top:5px}
+.settings-modal form input{height:43px;width:100%;background:#111314;border:1px solid #343a3d;border-radius:5px;padding:0 12px;font-size:12px;outline:none}
+.settings-modal form input:focus{border-color:#a44952}
+.settings-modal form input::placeholder{color:#697174}
