@@ -159,11 +159,22 @@
   $("#chatInput").placeholder=enabled?t("chatPlaceholder"):t("chatLocked");
  }
  async function callAiCoach(payload){
-  if(!supabaseClient)throw new Error("Supabase client is unavailable.");
-  const {data,error}=await supabaseClient.functions.invoke("ai-coach",{body:payload});
-  if(error)throw error;
-  if(!data?.text)throw new Error(data?.error||"AI response was empty.");
-  return data.text;
+  if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
+  const invoke=supabaseClient.functions.invoke("ai-coach",{body:payload});
+  let timer;
+  try{
+   const result=await Promise.race([invoke,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği 35 saniyede yanıt vermedi. Edge Function dağıtımını ve Gemini API bağlantısını kontrol et.")),35000);})]);
+   const {data,error}=result;
+   if(error){
+    let detail=error.message||"Bilinmeyen Edge Function hatası.";
+    if(error.context&&typeof error.context.json==="function"){
+     try{const body=await error.context.json();detail=body.error||body.message||detail;}catch{}
+    }
+    throw new Error(detail);
+   }
+   if(!data?.text)throw new Error(data?.error||"Gemini boş yanıt döndürdü.");
+   return data.text;
+  }finally{clearTimeout(timer);}
  }
  function startAiEnrichment(result){
   if(!currentAuthUser||aiEnrichmentStarted||!result)return;
@@ -180,8 +191,9 @@
    paragraph.textContent=text;
    analysisContext+="\nAI koç değerlendirmesi: "+text;
   }catch(error){
-   paragraph.textContent=lang==="tr"?"AI yorumu şu anda alınamadı. Temel görüntü analizin kullanılabilir.":"The AI comment is unavailable right now. Your visual analysis is still available.";
-   throw error;
+   const detail=String(error?.message||error||"Unknown error").slice(0,260);
+   paragraph.textContent=(lang==="tr"?"AI yanıtı alınamadı: ":"AI response failed: ")+detail;
+   console.error("VANTAGE AI enrichment error:",error);
   }
  }
  function renderAnalysis(mistakes){
