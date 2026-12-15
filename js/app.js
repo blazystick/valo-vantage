@@ -12,7 +12,7 @@
  const SUPABASE_URL="https://edrkaqeeqmnohhawtzwo.supabase.co";
  const SUPABASE_PUBLISHABLE_KEY="sb_publishable_V66d-kux5iX-Og9gbOKZwg_uUTi77QC";
  const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false;
+ let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,latestAnalysisResult=null,aiEnrichmentStarted=false;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
  function notify(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
@@ -34,7 +34,7 @@
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
   $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
-  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;aiEnrichmentStarted=false;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
  function buildFeedbackBank(){
   const openings=["Bu bölümde","Bu zaman aralığında","Kayıtta görünen bu kısımda","Bu görüntü dizisinde","Maç kaydının bu noktasında","İncelenen kesitte","Bu örnekte","Bu sahnede","Bu bölümün genelinde","Buradaki oynanışta"];
@@ -146,7 +146,7 @@
    analysisContext=(result.mistakes||[]).map((m,i)=>(i+1)+". "+m.title+" ("+m.timestamp+") — "+m.explanation).join("\n");
    analysisContext+="\nAnaliz yöntemi: yapay zekâsız, örneklenmiş kareler arası piksel farkı. Kare: "+result.framesAnalyzed+". Ortalama hareket: "+result.metrics.averageMotion+".";
    analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=(lang==="tr"?"Yerel analiz tamamlandı · ":"Local analysis complete · ")+result.framesAnalyzed+" kare";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
-   requestAiEnrichment(result).catch(error=>console.warn("VANTAGE AI enrichment unavailable:",error));
+   latestAnalysisResult=result;startAiEnrichment(result);
   }catch(error){
    console.error("VANTAGE local analysis error:",error);
    const message=String(error.message||t("analysisFailed"));
@@ -164,6 +164,10 @@
   if(error)throw error;
   if(!data?.text)throw new Error(data?.error||"AI response was empty.");
   return data.text;
+ }
+ function startAiEnrichment(result){
+  if(!currentAuthUser||aiEnrichmentStarted||!result)return;
+  aiEnrichmentStarted=true;requestAiEnrichment(result).catch(error=>console.warn("VANTAGE AI enrichment unavailable:",error));
  }
  async function requestAiEnrichment(result){
   const box=$("#analysisResults");
@@ -209,7 +213,7 @@
  zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
  $("#removeFile").addEventListener("click",()=>{
   input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");
-  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;setChatEnabled(false);chatHistory.length=0;
+  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;aiEnrichmentStarted=false;setChatEnabled(false);chatHistory.length=0;
   if(url)URL.revokeObjectURL(url);url=null;
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
@@ -304,6 +308,7 @@
   $("#signedInLabel").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#accountUsernameValue").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   if(!loggedIn){closeAccountDropdown();setChatEnabled(false);}
+  else if(analysisReady&&latestAnalysisResult)startAiEnrichment(latestAnalysisResult);
   $("#logoutButton").hidden=!loggedIn;
  }
 
