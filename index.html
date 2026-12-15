@@ -68,8 +68,8 @@
       <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="register">Kayıt ol</button>
     </div>
     <form id="authForm">
-      <label for="authEmail" data-i18n="email">E-posta</label>
-      <input id="authEmail" type="email" autocomplete="email" placeholder="ornek@mail.com" required>
+      <label for="authUsername" data-i18n="username">Kullanıcı adı</label>
+      <input id="authUsername" type="text" autocomplete="username" data-i18n-placeholder="usernamePlaceholder" placeholder="Kullanıcı adını gir" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="3-20 karakter; harf, rakam ve alt çizgi kullanabilirsin.">
       <label for="authPassword" data-i18n="password">Şifre</label>
       <input id="authPassword" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Şifreni gir" required minlength="6">
       <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
