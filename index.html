@@ -1,25 +1,83 @@
 <!doctype html>
-<html lang="tr"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#101112">
-<meta name="description" content="Valorant maç analizi ve koç sohbeti."><title>VANTAGE — Maç Analizi</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/styles.css"></head>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101112">
+<meta name="description" content="Valorant maç analizi ve koç sohbeti.">
+<title>VANTAGE — Maç Analizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
 <body>
-<header class="topbar"><a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
-<div class="top-actions"><label class="language-label" for="languageSelect" data-i18n="language">Dil</label><select id="languageSelect" aria-label="Dil"><option value="tr">Türkçe</option><option value="en">English</option></select></div></header>
+<header class="topbar">
+  <a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
+  <div class="top-actions">
+    <label class="language-label" for="languageSelect" data-i18n="language">Dil</label>
+    <select id="languageSelect" aria-label="Dil"><option value="tr">Türkçe</option><option value="en">English</option></select>
+    <button class="header-button login-trigger" type="button" data-open-auth="login" data-i18n="login">Giriş yap</button>
+    <button class="header-button register-trigger" type="button" data-open-auth="register" data-i18n="register">Kayıt ol</button>
+  </div>
+</header>
+
 <main class="page-wrap">
-<section class="intro"><h1 data-i18n="title">Maçını analiz et</h1><p data-i18n="intro">Oyun videonu yükle. Analizden sonra önemli anları ve geliştirebileceğin noktaları burada gör.</p></section>
-<section class="upload-card"><input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
-<label class="upload-zone" id="uploadZone" for="videoInput"><span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
-<strong id="uploadTitle" data-i18n="chooseVideo">Video seç</strong><span id="uploadSubtitle" data-i18n-html="dropVideo">Videoyu buraya sürükle veya <u>bilgisayarından seç</u></span><small data-i18n="fileTypes">MP4, MOV veya WEBM · En fazla 500 MB</small></label>
-<div class="file-row" id="fileRow" hidden><div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div><button class="remove-file" id="removeFile" type="button" data-i18n="remove">Kaldır</button></div>
-<button class="analyze-button" id="analyzeButton" disabled><span data-i18n="analyze">Videoyu analiz et</span><span aria-hidden="true">→</span></button><p class="setup-note" id="setupNote" data-i18n="setupNote">Analiz özelliği henüz hazır değil.</p></section>
-<section class="review-card" id="reviewCard" hidden><div class="section-heading"><h2 data-i18n="videoReview">Video</h2><span class="coming-label" data-i18n="analysisPending">Analiz bağlantısı bekleniyor</span></div>
-<video id="videoPreview" controls playsinline></video><div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span data-i18n="momentsEmpty">Analizden sonra zaman damgaları burada görünecek.</span></div>
-<div class="timeline"><div class="timeline-track"><span class="timeline-empty" data-i18n="noPins">Henüz işaretlenmiş an yok.</span></div></div>
-<div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Analiz tamamlandığında önemli anlar videonun zaman çizelgesine işaretlenecek. Bir işarete tıklayarak ilgili ana gidebileceksin.</p></div></div></section>
-<section class="chat-card"><div class="chat-heading"><h2 data-i18n="coachChat">Yapay zekâ ile sohbet</h2><span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Bağlı değil</span></span></div>
-<div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Maç analizi ve oyunla ilgili sorularını burada sorabileceksin. Sohbet henüz etkin değil.</p></div></div></div>
-<form class="chat-form" id="chatForm"><input id="chatInput" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Oyunla ilgili bir soru yaz..." autocomplete="off"><button type="submit" data-i18n="send">Gönder</button></form></section>
-<footer><span>VANTAGE<span class="red">.</span></span><span data-i18n="disclaimer">Riot Games ile bağlantısı olmayan topluluk projesi.</span></footer>
-</main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="js/app.js" defer></script></body></html>
+  <section class="intro">
+    <h1 data-i18n="title">Maçını analiz et</h1>
+    <p data-i18n="intro">Oyun videonu yükle. Analizden sonra önemli anları ve geliştirebileceğin noktaları burada gör.</p>
+  </section>
+
+  <section class="upload-card">
+    <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
+    <label class="upload-zone" id="uploadZone" for="videoInput">
+      <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+      <strong id="uploadTitle" data-i18n="chooseVideo">Video seç</strong>
+      <span id="uploadSubtitle" data-i18n-html="dropVideo">Videoyu buraya sürükle veya <u>bilgisayarından seç</u></span>
+      <small data-i18n="fileTypes">MP4, MOV veya WEBM · En fazla 500 MB</small>
+    </label>
+    <div class="file-row" id="fileRow" hidden><div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div><button class="remove-file" id="removeFile" type="button" data-i18n="remove">Kaldır</button></div>
+    <button class="analyze-button" id="analyzeButton" disabled data-i18n="analyze">Analiz et</button>
+    <p class="setup-note" id="setupNote" data-i18n="setupNote">Analiz özelliği henüz hazır değil.</p>
+  </section>
+
+  <section class="review-card" id="reviewCard" hidden>
+    <div class="section-heading"><h2 data-i18n="videoReview">Video</h2><span class="coming-label" data-i18n="analysisPending">Analiz henüz yapılmadı</span></div>
+    <video id="videoPreview" controls playsinline></video>
+    <div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span data-i18n="momentsEmpty">Analizden sonra zamanlar burada görünecek.</span></div>
+    <div class="timeline"><div class="timeline-track"><span class="timeline-empty" data-i18n="noPins">Henüz işaretlenmiş an yok.</span></div></div>
+    <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Analiz tamamlandığında önemli anlar zaman çizelgesinde işaretlenecek. Bir işarete tıklayarak o ana gidebileceksin.</p></div></div>
+  </section>
+
+  <section class="chat-card">
+    <div class="chat-heading"><h2 data-i18n="coachChat">Yapay zekâ sohbeti</h2><span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Bağlı değil</span></span></div>
+    <div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Maçın ve oyunla ilgili sorularını burada sorabileceksin. Sohbet henüz etkin değil.</p></div></div></div>
+    <form class="chat-form" id="chatForm"><input id="chatInput" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Oyunla ilgili bir soru yaz..." autocomplete="off"><button type="submit" data-i18n="send">Gönder</button></form>
+  </section>
+  <footer><span>VANTAGE<span class="red">.</span></span><span data-i18n="disclaimer">Riot Games ile bağlantısı olmayan topluluk projesi.</span></footer>
+</main>
+
+<div class="modal-backdrop" id="authModal" hidden>
+  <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="modal-close" id="closeAuth" type="button" aria-label="Close">×</button>
+    <div class="auth-brand">VANTAGE<span class="red">.</span></div>
+    <h2 id="authTitle" data-i18n="loginTitle">Hesabına giriş yap</h2>
+    <p class="auth-description" id="authDescription" data-i18n="loginDescription">Devam etmek için bilgilerini gir.</p>
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" data-auth-tab="login" data-i18n="login">Giriş yap</button>
+      <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="register">Kayıt ol</button>
+    </div>
+    <form id="authForm">
+      <label for="authEmail" data-i18n="email">E-posta</label>
+      <input id="authEmail" type="email" autocomplete="email" placeholder="ornek@mail.com" required>
+      <label for="authPassword" data-i18n="password">Şifre</label>
+      <input id="authPassword" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Şifreni gir" required minlength="6">
+      <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
+    </form>
+    <p class="auth-note" data-i18n="authNote">Hesap işlemleri henüz etkin değil. Supabase bağlantısı daha sonra eklenecek.</p>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="js/app.js" defer></script>
+</body>
+</html>
