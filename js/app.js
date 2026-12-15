@@ -71,6 +71,14 @@
  function showAuthMessage(message,isError=false){
   const el=$("#authMessage");el.textContent=message;el.style.color=isError?"#ff7777":"";
  }
+ function readableAuthError(error){
+  const raw=String(error?.message||error?.error_description||error||"Unknown error");
+  console.error("VANTAGE auth error:",error);
+  if(/already|registered|duplicate|unique/i.test(raw))return t("usernameTaken");
+  if(/invalid.*email|email.*invalid/i.test(raw))return lang==="tr"?"Supabase dahili giriş adresini kabul etmedi. Giriş ayarlarını kontrol et.":"Supabase rejected the internal sign-in address. Check Auth settings.";
+  if(/password.*(short|weak)|weak.*password/i.test(raw))return lang==="tr"?"Şifre çok kısa veya güvenlik koşullarını karşılamıyor.":"Password is too short or does not meet security requirements.";
+  return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
+ }
  function updateAuthUI(user){
   const loggedIn=!!user;
   $(".login-trigger, .register-trigger").forEach(el=>el.hidden=loggedIn);
@@ -96,7 +104,7 @@
     });
     if(result.error){
      const msg=result.error.message||"";
-     showAuthMessage(/already|unique|duplicate/i.test(msg)?t("usernameTaken"):t("authError"),true);
+     showAuthMessage(readableAuthError(result.error),true);
      return;
     }
     if(result.data.session){
@@ -106,10 +114,10 @@
     }
    }else{
     result=await supabaseClient.auth.signInWithPassword({email:internalAuthEmail(username),password});
-    if(result.error){showAuthMessage(t("invalidCredentials"),true);return}
+    if(result.error){showAuthMessage(/invalid.*login|invalid.*credentials|user not found/i.test(result.error.message||"")?t("invalidCredentials"):readableAuthError(result.error),true);return}
     updateAuthUI(result.data.user);closeAuth();notify(t("loginSuccess"));
    }
-  }catch(error){showAuthMessage(t("authError"),true)}
+  }catch(error){showAuthMessage(readableAuthError(error),true)}
   finally{setAuthBusy(false)}
  }
  $("#authForm").addEventListener("submit",handleAuthSubmit);
