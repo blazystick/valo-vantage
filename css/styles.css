@@ -179,4 +179,4 @@ footer span:last-child{letter-spacing:0}
 .mistake-time{border:1px solid #514044;border-radius:4px;background:#2b1d20;color:#ff9ba2;padding:4px 8px;font-size:10px}
 .timeline-track{min-height:5px}
 .timeline-pin{position:absolute;top:50%;transform:translate(-50%,-50%);width:11px;height:15px;border:2px solid #ff4655;border-radius:3px;background:#ff4655;padding:0;cursor:pointer}
-#analyzeButton:disabled{opacity:.8;cursor:wait}
+#analyzeButton:disabled{opacity:.8;cursor:pointer}#analyzeButton.is-loading{cursor:pointer}#analyzeButton:disabled:hover{cursor:pointer}
