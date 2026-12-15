@@ -35,8 +35,8 @@
 
 <main class="page-wrap">
   <section class="intro">
-    <h1 data-i18n="title">Maçını analiz et</h1>
-    <p data-i18n="intro">Oyun videonu yükle. Analizden sonra önemli anları ve geliştirebileceğin noktaları burada gör.</p>
+    <h1 data-i18n="title">Maç analizi</h1>
+    <p data-i18n="intro">Maç kaydını yükle, analizini başlat.</p>
   </section>
 
   <section class="upload-card">
@@ -55,14 +55,14 @@
   <section class="review-card" id="reviewCard" hidden>
     <div class="section-heading"><h2 data-i18n="videoReview">Video</h2><span class="coming-label" data-i18n="analysisPending">Analiz henüz yapılmadı</span></div>
     <video id="videoPreview" controls playsinline></video>
-    <div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span data-i18n="momentsEmpty">Analizden sonra zamanlar burada görünecek.</span></div>
-    <div class="timeline"><div class="timeline-track"><span class="timeline-empty" data-i18n="noPins">Henüz işaretlenmiş an yok.</span></div></div>
-    <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Analiz tamamlandığında önemli anlar zaman çizelgesinde işaretlenecek. Bir işarete tıklayarak o ana gidebileceksin.</p></div></div>
+    <div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span data-i18n="momentsEmpty">Analiz sonrası zaman damgaları listelenecek.</span></div>
+    <div class="timeline"><div class="timeline-track"><span class="timeline-empty" data-i18n="noPins">İşaretlenmiş an yok.</span></div></div>
+    <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Önemli anlar, analiz tamamlandığında zaman çizelgesinde işaretlenir.</p></div></div>
   </section>
 
   <section class="chat-card">
-    <div class="chat-heading"><h2 data-i18n="coachChat">Yapay zekâ sohbeti</h2><span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Bağlı değil</span></span></div>
-    <div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Maçın ve oyunla ilgili sorularını burada sorabileceksin. Sohbet henüz etkin değil.</p></div></div></div>
+    <div class="chat-heading"><h2 data-i18n="coachChat">Koç</h2><span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Bağlı değil</span></span></div>
+    <div class="chat-messages" id="chatMessages"><div class="coach-message"><div class="coach-avatar">V</div><div class="message-body"><strong>Vantage</strong><p data-i18n="coachIntro">Sohbet şu anda kullanılamıyor.</p></div></div></div>
     <form class="chat-form" id="chatForm"><input id="chatInput" type="text" data-i18n-placeholder="chatPlaceholder" placeholder="Oyunla ilgili bir soru yaz..." autocomplete="off"><button type="submit" data-i18n="send">Gönder</button></form>
   </section>
   <footer><span>VANTAGE<span class="red">.</span></span><span data-i18n="disclaimer">Riot Games ile bağlantısı olmayan topluluk projesi.</span></footer>
@@ -73,7 +73,7 @@
     <button class="modal-close" id="closeAuth" type="button" aria-label="Close">×</button>
     <div class="auth-brand">VANTAGE<span class="red">.</span></div>
     <h2 id="authTitle" data-i18n="loginTitle">Hesabına giriş yap</h2>
-    <p class="auth-description" id="authDescription" data-i18n="loginDescription">Devam etmek için bilgilerini gir.</p>
+    <p class="auth-description" id="authDescription" data-i18n="loginDescription">Kullanıcı adı ve şifreni gir.</p>
     <div class="auth-tabs">
       <button type="button" class="auth-tab active" data-auth-tab="login" data-i18n="login">Giriş yap</button>
       <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="register">Kayıt ol</button>
