@@ -180,3 +180,9 @@ footer span:last-child{letter-spacing:0}
 .timeline-track{min-height:5px}
 .timeline-pin{position:absolute;top:50%;transform:translate(-50%,-50%);width:11px;height:15px;border:2px solid #ff4655;border-radius:3px;background:#ff4655;padding:0;cursor:pointer}
 #analyzeButton:disabled{opacity:.8;cursor:pointer}#analyzeButton.is-loading{cursor:pointer}#analyzeButton:disabled:hover{cursor:pointer}
+
+/* AI coach notes */
+.ai-coach-card{margin-top:18px;padding:15px 16px;border:1px solid #514044;border-left:3px solid #ff4655;border-radius:6px;background:linear-gradient(120deg,rgba(255,70,85,.075),rgba(255,255,255,.015))}
+.ai-coach-card h3{display:flex;align-items:center;gap:8px;color:#ff9ba2}
+.ai-coach-card h3:before{content:"✦";font-size:13px}
+.ai-coach-card p{white-space:pre-wrap;color:#d0d4d5;font-size:12px;line-height:1.75;margin:0}
