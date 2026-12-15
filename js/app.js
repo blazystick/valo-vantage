@@ -45,9 +45,10 @@
      video.onloadedmetadata=()=>{clearTimeout(timeout);resolve();};
      video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video açılamadı. MP4 veya WEBM formatında tekrar dene."));};
     });
+    await new Promise((resolve,reject)=>{if(video.readyState>=2){resolve();return;}const timeout=setTimeout(()=>reject(new Error("Video kareleri yüklenemedi.")),20000);video.onloadeddata=()=>{clearTimeout(timeout);resolve();};video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};});
     const duration=video.duration;
     if(!Number.isFinite(duration)||duration<=0)throw new Error("Video süresi okunamadı.");
-    const frameCount=Math.min(180,Math.max(2,Math.ceil(duration)));
+    const frameCount=Math.min(180,Math.max(2,Math.ceil(duration*2)));
     const interval=duration/frameCount,canvas=document.createElement("canvas");
     const scale=Math.min(1,480/Math.max(video.videoWidth,video.videoHeight));
     canvas.width=Math.max(2,Math.round(video.videoWidth*scale));canvas.height=Math.max(2,Math.round(video.videoHeight*scale));
