@@ -171,7 +171,16 @@
    const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin";pin.style.left=Math.max(0,Math.min(100,(Number(mistake.seconds)/Math.max(1,$("#videoPreview").duration||1))*100))+"%";pin.title=mistake.timestamp+" — "+mistake.title;pin.addEventListener("click",()=>{$("#videoPreview").currentTime=Number(mistake.seconds)||0;$("#videoPreview").play().catch(()=>{});});track.append(pin);
   });
  }
- input.addEventListener("change",()=>choose(input.files[0]));
+ input.addEventListener("change",event=>{
+  const file=event.currentTarget.files&&event.currentTarget.files[0];
+  if(!file)return;
+  try{choose(file)}catch(error){
+   console.error("VANTAGE file selection error:",error);
+   notify(lang==="tr"?"Video seçilirken hata oluştu: "+(error.message||"Bilinmeyen hata"):"Could not select video: "+(error.message||"Unknown error"));
+  }
+ });
+ input.addEventListener("cancel",()=>{if(!input.files?.length)$("#setupNote").textContent=t("setupNote")});
+
  ["dragenter","dragover"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add("dragover")}));
  ["dragleave","drop"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.remove("dragover")}));
  zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
