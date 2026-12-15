@@ -2,17 +2,17 @@
  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
  const words={
  tr:{
-  language:"Dil",title:"Maç analizi",intro:"Maç kaydını yükle, analizini başlat.",chooseVideo:"Video seç",dropVideo:'Videoyu buraya sürükle veya <u>bilgisayarından seç</u>',fileTypes:"MP4, MOV veya WEBM · En fazla 500 MB",remove:"Kaldır",analyze:"Analiz et",setupNote:"Video analizi şu anda kullanılamıyor.",videoReview:"Video",analysisPending:"Analiz yapılmadı",importantMoments:"Önemli anlar",momentsEmpty:"Analiz sonrası zaman damgaları listelenecek.",noPins:"İşaretlenmiş an yok.",reviewNotes:"Video notları",reviewDescription:"Önemli anlar, analiz tamamlandığında zaman çizelgesinde işaretlenir.",coachChat:"Özel koçun ile sohbet et",notConnected:"Gemini",coachIntro:"Valorant hakkında aklına takılanları sorabilirsin.",chatSending:"Yanıt hazırlanıyor...",chatLogin:"Sohbet için önce giriş yap.",chatError:"Mesaj gönderilemedi. Biraz sonra tekrar dene.",chatEmpty:"Bir mesaj yaz.",chatPlaceholder:"Oyunla ilgili bir soru yaz...",send:"Gönder",disclaimer:"Riot Games ile bağlantısı olmayan topluluk projesi.",invalid:"Lütfen MP4, MOV veya WEBM video seç.",tooLarge:"Video 500 MB'dan küçük olmalı.",localOnly:"Video şu anda yalnızca tarayıcında açılıyor.",analysisUnavailable:"Video analizi henüz etkin değil.",chatUnavailable:"Sohbet henüz etkin değil.",chooseAgain:"Başka video seç",login:"Giriş yap",register:"Kayıt ol",loginTitle:"Hesabına giriş yap",registerTitle:"Yeni hesap oluştur",loginDescription:"Kullanıcı adı ve şifreni gir.",registerDescription:"Yeni hesabını oluştur.",username:"Kullanıcı adı",usernamePlaceholder:"Kullanıcı adını gir",password:"Şifre",passwordPlaceholder:"Şifreni gir",authNote:"E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.",authUnavailable:"Giriş veya kayıt başarısız oldu.",logout:"Çıkış yap",welcome:"Hoş geldin",usernameInvalid:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",usernameTaken:"Bu kullanıcı adı alınmış. Başka bir kullanıcı adı dene.",invalidCredentials:"Kullanıcı adı veya şifre hatalı.",signupSuccess:"Hesabın oluşturuldu.",loginSuccess:"Giriş yaptın.",logoutSuccess:"Çıkış yaptın.",authError:"İşlem tamamlanamadı. Bilgilerini kontrol edip tekrar dene.",accountSettings:"Hesap ayarları",settingsDescription:"Kullanıcı adını veya şifreni buradan değiştirebilirsin.",edit:"Düzenle",newUsername:"Yeni kullanıcı adı",oldPassword:"Eski şifre",repeatPassword:"Yeni şifre tekrarı",cancel:"İptal",save:"Kaydet",newPassword:"Yeni şifre",passwordOptional:"Değiştirmek istemiyorsan boş bırak",saveChanges:"Değişiklikleri kaydet",settingsHint:"Şifre alanını boş bırakırsan şifren değişmez.",settingsSaved:"Hesap bilgilerin güncellendi.",settingsNoChanges:"Değiştirmek istediğin bir bilgi gir.",settingsUsernameError:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",settingsEmailConfirm:"Kullanıcı adı değişikliği Supabase tarafında onay bekliyor. E-posta değişikliği onayını kapatman gerekiyor."
+  language:"Dil",title:"Maç analizi",intro:"Maç kaydını yükle, analizini başlat.",chooseVideo:"Video seç",dropVideo:'Videoyu buraya sürükle veya <u>bilgisayarından seç</u>',fileTypes:"MP4, MOV veya WEBM · En fazla 500 MB",remove:"Kaldır",analyze:"Analiz et",setupNote:"Video analizi şu anda kullanılamıyor.",videoReview:"Video",analysisPending:"Analiz yapılmadı",importantMoments:"Önemli anlar",momentsEmpty:"Analiz sonrası zaman damgaları listelenecek.",noPins:"İşaretlenmiş an yok.",reviewNotes:"Video notları",reviewDescription:"Önemli anlar, analiz tamamlandığında zaman çizelgesinde işaretlenir.",coachChat:"Özel koçun ile sohbet et",notConnected:"Gemini",coachIntro:"Önce maç videonu yükle. Analiz tamamlandığında sorularını cevaplayabilirim.",analyzing:"Video yükleniyor ve analiz ediliyor...",analysisDone:"Analiz tamamlandı.",analysisFailed:"Video analiz edilemedi. Videoyu kontrol edip tekrar dene.",analysisTitle:"En önemli 3 hata",chatLocked:"Sohbet için önce bir maç videosu yükleyip analiz etmelisin.",chatTimeout:"Yanıt zaman aşımına uğradı. Tekrar deneyebilirsin.",chatSending:"Yanıt hazırlanıyor...",chatLogin:"Sohbet için önce giriş yap.",chatError:"Mesaj gönderilemedi. Biraz sonra tekrar dene.",chatEmpty:"Bir mesaj yaz.",chatPlaceholder:"Oyunla ilgili bir soru yaz...",send:"Gönder",disclaimer:"Riot Games ile bağlantısı olmayan topluluk projesi.",invalid:"Lütfen MP4, MOV veya WEBM video seç.",tooLarge:"Video 500 MB'dan küçük olmalı.",localOnly:"Video şu anda yalnızca tarayıcında açılıyor.",analysisUnavailable:"Video analizi henüz etkin değil.",chatUnavailable:"Sohbet henüz etkin değil.",chooseAgain:"Başka video seç",login:"Giriş yap",register:"Kayıt ol",loginTitle:"Hesabına giriş yap",registerTitle:"Yeni hesap oluştur",loginDescription:"Kullanıcı adı ve şifreni gir.",registerDescription:"Yeni hesabını oluştur.",username:"Kullanıcı adı",usernamePlaceholder:"Kullanıcı adını gir",password:"Şifre",passwordPlaceholder:"Şifreni gir",authNote:"E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.",authUnavailable:"Giriş veya kayıt başarısız oldu.",logout:"Çıkış yap",welcome:"Hoş geldin",usernameInvalid:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",usernameTaken:"Bu kullanıcı adı alınmış. Başka bir kullanıcı adı dene.",invalidCredentials:"Kullanıcı adı veya şifre hatalı.",signupSuccess:"Hesabın oluşturuldu.",loginSuccess:"Giriş yaptın.",logoutSuccess:"Çıkış yaptın.",authError:"İşlem tamamlanamadı. Bilgilerini kontrol edip tekrar dene.",accountSettings:"Hesap ayarları",settingsDescription:"Kullanıcı adını veya şifreni buradan değiştirebilirsin.",edit:"Düzenle",newUsername:"Yeni kullanıcı adı",oldPassword:"Eski şifre",repeatPassword:"Yeni şifre tekrarı",cancel:"İptal",save:"Kaydet",newPassword:"Yeni şifre",passwordOptional:"Değiştirmek istemiyorsan boş bırak",saveChanges:"Değişiklikleri kaydet",settingsHint:"Şifre alanını boş bırakırsan şifren değişmez.",settingsSaved:"Hesap bilgilerin güncellendi.",settingsNoChanges:"Değiştirmek istediğin bir bilgi gir.",settingsUsernameError:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",settingsEmailConfirm:"Kullanıcı adı değişikliği Supabase tarafında onay bekliyor. E-posta değişikliği onayını kapatman gerekiyor."
  },
  en:{
-  language:"Language",title:"Analyze your match",intro:"Upload your gameplay video. After analysis, you'll see key moments and areas to improve here.",chooseVideo:"Choose a video",dropVideo:'Drag a video here or <u>choose from your computer</u>',fileTypes:"MP4, MOV or WEBM · Up to 500 MB",remove:"Remove",analyze:"Analyze",setupNote:"Video analysis is currently unavailable.",videoReview:"Video",analysisPending:"Not analysed",importantMoments:"Key moments",momentsEmpty:"Timestamps will be listed after analysis.",noPins:"No marked moments.",reviewNotes:"Video notes",reviewDescription:"Key moments will be marked on the timeline after analysis.",coachChat:"Chat with your personal coach",notConnected:"Gemini",coachIntro:"Ask anything about Valorant and your gameplay.",chatSending:"Preparing a reply...",chatLogin:"Log in to use the chat.",chatError:"Your message could not be sent. Try again shortly.",chatEmpty:"Write a message.",chatPlaceholder:"Ask a question about your gameplay...",send:"Send",disclaimer:"Community project, not affiliated with Riot Games.",invalid:"Choose an MP4, MOV or WEBM video.",tooLarge:"The video must be smaller than 500 MB.",localOnly:"The video is currently available only in this browser.",analysisUnavailable:"Video analysis is currently unavailable.",chatUnavailable:"Chat is currently unavailable.",chooseAgain:"Choose another video",login:"Log in",register:"Sign up",loginTitle:"Log in to your account",registerTitle:"Create a new account",loginDescription:"Enter your username and password.",registerDescription:"Create your account.",username:"Username",usernamePlaceholder:"Enter your username",password:"Password",passwordPlaceholder:"Enter your password",authNote:"No email address is needed. Continue with a username and password.",authUnavailable:"Login or sign-up failed.",logout:"Log out",welcome:"Welcome",usernameInvalid:"Username must be 3-20 characters using letters, numbers or underscores.",usernameTaken:"That username is already taken. Choose another.",invalidCredentials:"Username or password is incorrect.",signupSuccess:"Your account has been created.",loginSuccess:"You are logged in.",logoutSuccess:"You are logged out.",authError:"Could not complete the request. Check your details and try again.",accountSettings:"Account settings",settingsDescription:"Change your username or password here.",edit:"Edit",newUsername:"New username",oldPassword:"Current password",repeatPassword:"Repeat new password",cancel:"Cancel",save:"Save",newPassword:"New password",passwordOptional:"Leave blank to keep your current password",saveChanges:"Save changes",settingsHint:"Leave the password field blank to keep your current password.",settingsSaved:"Your account details have been updated.",settingsNoChanges:"Enter at least one change.",settingsUsernameError:"Username must be 3-20 characters using letters, numbers or underscores.",settingsEmailConfirm:"The username change is awaiting Supabase confirmation. Email-change confirmation must be disabled."
+  language:"Language",title:"Analyze your match",intro:"Upload your gameplay video. After analysis, you'll see key moments and areas to improve here.",chooseVideo:"Choose a video",dropVideo:'Drag a video here or <u>choose from your computer</u>',fileTypes:"MP4, MOV or WEBM · Up to 500 MB",remove:"Remove",analyze:"Analyze",setupNote:"Video analysis is currently unavailable.",videoReview:"Video",analysisPending:"Not analysed",importantMoments:"Key moments",momentsEmpty:"Timestamps will be listed after analysis.",noPins:"No marked moments.",reviewNotes:"Video notes",reviewDescription:"Key moments will be marked on the timeline after analysis.",coachChat:"Chat with your personal coach",notConnected:"Gemini",coachIntro:"Upload your match video first. Once the analysis is complete, I can answer your questions.",analyzing:"Uploading and analysing the video...",analysisDone:"Analysis complete.",analysisFailed:"The video could not be analysed. Check the video and try again.",analysisTitle:"Your 3 biggest mistakes",chatLocked:"Upload and analyse a match video before using the chat.",chatTimeout:"The request timed out. Please try again.",chatSending:"Preparing a reply...",chatLogin:"Log in to use the chat.",chatError:"Your message could not be sent. Try again shortly.",chatEmpty:"Write a message.",chatPlaceholder:"Ask a question about your gameplay...",send:"Send",disclaimer:"Community project, not affiliated with Riot Games.",invalid:"Choose an MP4, MOV or WEBM video.",tooLarge:"The video must be smaller than 500 MB.",localOnly:"The video is currently available only in this browser.",analysisUnavailable:"Video analysis is currently unavailable.",chatUnavailable:"Chat is currently unavailable.",chooseAgain:"Choose another video",login:"Log in",register:"Sign up",loginTitle:"Log in to your account",registerTitle:"Create a new account",loginDescription:"Enter your username and password.",registerDescription:"Create your account.",username:"Username",usernamePlaceholder:"Enter your username",password:"Password",passwordPlaceholder:"Enter your password",authNote:"No email address is needed. Continue with a username and password.",authUnavailable:"Login or sign-up failed.",logout:"Log out",welcome:"Welcome",usernameInvalid:"Username must be 3-20 characters using letters, numbers or underscores.",usernameTaken:"That username is already taken. Choose another.",invalidCredentials:"Username or password is incorrect.",signupSuccess:"Your account has been created.",loginSuccess:"You are logged in.",logoutSuccess:"You are logged out.",authError:"Could not complete the request. Check your details and try again.",accountSettings:"Account settings",settingsDescription:"Change your username or password here.",edit:"Edit",newUsername:"New username",oldPassword:"Current password",repeatPassword:"Repeat new password",cancel:"Cancel",save:"Save",newPassword:"New password",passwordOptional:"Leave blank to keep your current password",saveChanges:"Save changes",settingsHint:"Leave the password field blank to keep your current password.",settingsSaved:"Your account details have been updated.",settingsNoChanges:"Enter at least one change.",settingsUsernameError:"Username must be 3-20 characters using letters, numbers or underscores.",settingsEmailConfirm:"The username change is awaiting Supabase confirmation. Email-change confirmation must be disabled."
  }
  };
  let lang="tr",url=null,timer,authMode="login";
  const SUPABASE_URL="https://edrkaqeeqmnohhawtzwo.supabase.co";
  const SUPABASE_PUBLISHABLE_KEY="sb_publishable_V66d-kux5iX-Og9gbOKZwg_uUTi77QC";
  const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- let authBusy=false,currentAuthUser=null;
+ let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
  function notify(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
@@ -33,8 +33,53 @@
   if(file.size>500*1024*1024){notify(t("tooLarge"));input.value="";return}
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
-  $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("localOnly");
-  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#fileRow").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyzing");$("#setupNote").textContent=t("analyzing");
+  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  startVideoAnalysis(file);
+ }
+ async function startVideoAnalysis(file){
+  if(analysisBusy)return;
+  if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");$("#setupNote").textContent=t("chatLogin");$("#analyzeButton").textContent=t("analyze");return;}
+  analysisBusy=true;
+  try{
+   const {data:{session}}=await supabaseClient.auth.getSession();
+   if(!session?.access_token)throw new Error("NO_SESSION");
+   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90);
+   const storagePath=currentAuthUser.id+"/"+crypto.randomUUID()+"-"+safeName;
+   const {error:uploadError}=await supabaseClient.storage.from("vantage-videos").upload(storagePath,file,{contentType:file.type||"video/mp4",upsert:false});
+   if(uploadError)throw uploadError;
+   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
+    method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},
+    body:JSON.stringify({storagePath,mimeType:file.type||"video/mp4",size:file.size}),signal:AbortSignal.timeout(240000)
+   });
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"VIDEO_ANALYSIS_FAILED");
+   renderAnalysis(result.mistakes||[]);
+   analysisContext=(result.mistakes||[]).map((m,i)=>(i+1)+". "+m.title+" ("+m.timestamp+") — "+m.explanation).join("\\n");
+   analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
+  }catch(error){
+   console.error("VANTAGE video analysis error:",error);
+   $("#setupNote").textContent=t("analysisFailed");$("#analyzeButton").textContent=t("analysisFailed");$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analysisFailed")+"</span>";
+   notify(error.name==="TimeoutError"?t("analysisFailed"):String(error.message||t("analysisFailed")));
+  }finally{analysisBusy=false;$("#analyzeButton").disabled=false;}
+ }
+ function setChatEnabled(enabled){
+  $("#chatInput").disabled=!enabled;$("#chatForm button").disabled=!enabled;
+  $("#chatInput").placeholder=enabled?t("chatPlaceholder"):t("chatLocked");
+ }
+ function renderAnalysis(mistakes){
+  const box=$("#analysisResults");box.hidden=false;box.replaceChildren();
+  const heading=document.createElement("h3");heading.textContent=t("analysisTitle");box.append(heading);
+  const track=$("#timelineTrack");track.replaceChildren();
+  if(!mistakes.length){const empty=document.createElement("p");empty.textContent=t("analysisFailed");box.append(empty);return;}
+  mistakes.slice(0,3).forEach((mistake,index)=>{
+   const card=document.createElement("article");card.className="mistake-card";
+   const title=document.createElement("strong");title.textContent=(index+1)+". "+mistake.title;
+   const time=document.createElement("button");time.type="button";time.className="mistake-time";time.textContent=mistake.timestamp;time.addEventListener("click",()=>{const seconds=Number(mistake.seconds)||0;$("#videoPreview").currentTime=seconds;$("#videoPreview").play().catch(()=>{});});
+   const reason=document.createElement("p");reason.textContent=mistake.explanation;
+   card.append(title,time,reason);box.append(card);
+   const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin";pin.style.left=Math.max(0,Math.min(100,(Number(mistake.seconds)/Math.max(1,$("#videoPreview").duration||1))*100))+"%";pin.title=mistake.timestamp+" — "+mistake.title;pin.addEventListener("click",()=>{$("#videoPreview").currentTime=Number(mistake.seconds)||0;$("#videoPreview").play().catch(()=>{});});track.append(pin);
+  });
  }
  input.addEventListener("change",()=>choose(input.files[0]));
  ["dragenter","dragover"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add("dragover")}));
@@ -42,10 +87,10 @@
  zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
  $("#removeFile").addEventListener("click",()=>{
   input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");
-  $("#analyzeButton").disabled=true;$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");
+  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;setChatEnabled(false);chatHistory.length=0;
   if(url)URL.revokeObjectURL(url);url=null;
  });
- $("#analyzeButton").addEventListener("click",()=>notify(t("analysisUnavailable")));
+ $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
  const chatHistory=[];
  let chatBusy=false;
  function addChatMessage(role,message){
@@ -64,6 +109,7 @@
   const field=$("#chatInput"),message=field.value.trim();
   if(!message){notify(t("chatEmpty"));return}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return}
+  if(!analysisReady){notify(t("chatLocked"));return}
   if(chatBusy)return;
   chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;
   addChatMessage("user",message);chatHistory.push({role:"user",text:message});
@@ -76,7 +122,7 @@
    const response=await fetch(SUPABASE_URL+"/functions/v1/coach-chat",{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},
-    body:JSON.stringify({messages:recentMessages,language:lang})
+    body:JSON.stringify({messages:recentMessages,language:lang,analysis:analysisContext}),signal:AbortSignal.timeout(45000)
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.error||"REQUEST_FAILED");
@@ -84,7 +130,7 @@
    chatHistory.push({role:"model",text:result.reply});
   }catch(error){
    if(chatHistory[chatHistory.length-1]?.role==="user")chatHistory.pop();
-   pending.textContent=t("chatError");
+   pending.textContent=error.name==="TimeoutError"?t("chatTimeout"):t("chatError");
    console.error("VANTAGE coach error:",error);
   }finally{
    chatBusy=false;field.disabled=false;$("#chatForm button").disabled=false;field.focus();
@@ -130,7 +176,7 @@
   $("#accountWrap").hidden=!loggedIn;
   $("#signedInLabel").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#accountUsernameValue").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
-  if(!loggedIn)closeAccountDropdown();
+  if(!loggedIn){closeAccountDropdown();setChatEnabled(false);}
   $("#logoutButton").hidden=!loggedIn;
  }
 
@@ -223,7 +269,7 @@
    }else{
     result=await supabaseClient.auth.signInWithPassword({email:internalAuthEmail(username),password});
     if(result.error){showAuthMessage(/invalid.*login|invalid.*credentials|user not found/i.test(result.error.message||"")?t("invalidCredentials"):readableAuthError(result.error),true);return}
-    updateAuthUI(result.data.user);closeAuth();notify(t("loginSuccess"));
+    updateAuthUI(result.data.user);closeAuth();notify(t("loginSuccess"));if(input.files[0]&&!analysisReady&&!analysisBusy)startVideoAnalysis(input.files[0]);
    }
   }catch(error){showAuthMessage(readableAuthError(error),true)}
   finally{setAuthBusy(false)}
