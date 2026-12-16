@@ -75,16 +75,45 @@ Deno.serve(async (req) => {
       const requestBody = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig });
       let response: Response | null = null;
       let data: any = {};
-      for (let attempt = 0; attempt < 2; attempt++) {
-        if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 1500));
-        response = await fetch(API + "/v1beta/models/" + MODEL + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(130000) });
-        data = await response.json().catch(() => ({}));
-        if (response.ok) break;
-        const retryable = response.status === 429 || response.status === 500 || response.status === 502 || response.status === 503 || response.status === 504;
-        if (!retryable || attempt === 1) break;
-        console.warn("Gemini temporarily unavailable; retrying the same fast model.", response.status);
+      let selectedModel = MODEL;
+      const configuredFallbacks = (Deno.env.get("GEMINI_FALLBACK_MODELS") || "gemini-3.1-flash-lite,gemini-2.5-flash").split(",").map(value => value.trim()).filter(Boolean);
+      const models = [...new Set([MODEL, ...configuredFallbacks])];
+      let lastError = "";
+      modelLoop: for (const model of models) {
+        selectedModel = model;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt > 0) {
+            const delay = 1200 * Math.pow(2, attempt - 1);
+            console.warn("[VANTAGE][Gemini] " + model + " geçici hata verdi; " + delay + "ms sonra tekrar denenecek. Deneme " + (attempt + 1) + "/3");
+            await new Promise(resolve => setTimeout(resolve, delay));
+          }
+          const startedAt = Date.now();
+          try {
+            response = await fetch(API + "/v1beta/models/" + model + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(130000) });
+            data = await response.json().catch(() => ({}));
+          } catch (networkError) {
+            lastError = networkError instanceof Error ? networkError.message : String(networkError);
+            console.error("[VANTAGE][Gemini] " + model + " ağ/zaman aşımı hatası:", lastError);
+            if (attempt < 2) continue;
+            break;
+          }
+          console.info("[VANTAGE][Gemini] model=" + model + " status=" + response.status + " süre=" + (Date.now() - startedAt) + "ms");
+          if (response.ok) {
+            console.info("[VANTAGE][Gemini] Yanıt başarılı. Kullanılan model: " + model);
+            break modelLoop;
+          }
+          lastError = data?.error?.message || "HTTP " + response.status;
+          const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+          if (!retryable) break;
+          if (attempt === 2) console.warn("[VANTAGE][Gemini] " + model + " için yeniden deneme hakkı bitti. Sonraki modele geçilecek. HTTP " + response.status + ": " + lastError);
+        }
+        if (response?.ok) break;
+        console.warn("[VANTAGE][Gemini] " + model + " kullanılamadı; sıradaki yedek model deneniyor.");
       }
-      if (!response?.ok) { console.error("Gemini video API error:", response?.status, data); return json({ error: "Gemini API (" + response?.status + "): " + (data?.error?.message || "Request failed").slice(0, 700) }, 502); }
+      if (!response?.ok) {
+        console.error("[VANTAGE][Gemini] Tüm modeller başarısız. Son model=" + selectedModel + " HTTP=" + response?.status + " hata=" + lastError, data);
+        return json({ error: "Gemini modellerinin hiçbiri şu anda yanıt vermedi. Son denenen model: " + selectedModel + ". HTTP " + (response?.status || "NETWORK") + ": " + (lastError || "Bilinmeyen hata") + ". Biraz sonra tekrar deneyin." }, 502);
+      }
       const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
       if (!text) return json({ error: "Gemini returned an empty response." }, 502);
       if (action === "chat") return json({ text });
