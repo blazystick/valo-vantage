@@ -803,3 +803,61 @@ body .account-dropdown:not([hidden]) {
   margin:0 0 12px 0!important;
   flex-basis:100%!important;
 }
+
+
+/* Responsive layout refinements */
+img,video,canvas,svg{max-width:100%}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid #ff6673;outline-offset:3px}
+@media(max-width:760px){
+  .topbar{padding:12px 18px;min-height:64px;gap:12px;flex-wrap:wrap}
+  .brand{font-size:18px}
+  .top-actions{gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .header-button{height:34px;padding:0 10px;font-size:10px}
+  .language-label{display:none}
+  #languageSelect{padding:8px 7px;max-width:105px}
+  .page-wrap{width:min(100% - 32px,900px);padding:34px 0 24px}
+  .upload-card,.review-card,.chat-card{padding:17px}
+  .chat-workspace{grid-template-columns:minmax(0,1fr)!important}
+  .chat-sidebar{max-height:170px;overflow:auto}
+  .chat-history-list{display:flex;gap:8px;overflow-x:auto}
+  .chat-history-list>*{min-width:150px}
+  .chat-topline{align-items:flex-start;flex-direction:column;gap:12px}
+  .coach-personality-switch{max-width:100%}
+  .admin-panel{margin:20px auto 45px}
+  .admin-head{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:520px){
+  .topbar{align-items:flex-start}
+  .brand{margin-top:7px}
+  .top-actions{flex:1;max-width:100%}
+  .header-button{padding:0 8px}
+  .page-wrap{width:calc(100% - 24px);padding-top:27px}
+  .intro h1{font-size:28px}
+  .upload-card,.review-card,.chat-card{padding:13px;border-radius:7px}
+  .upload-zone{min-height:175px;padding:16px}
+  .section-heading,.timeline-heading{align-items:flex-start;flex-direction:column}
+  .chat-card{overflow:hidden}
+  .chat-workspace{min-width:0}
+  .chat-main{min-width:0}
+  .chat-messages{min-width:0}
+  .chat-form{gap:6px}
+  .chat-form textarea{min-width:0}
+  .admin-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .admin-stats>div{min-width:0;padding:10px 8px}
+  .admin-stats span{font-size:9px;overflow-wrap:anywhere}
+  .admin-stats strong{font-size:18px}
+  .admin-view-tabs{gap:5px}
+  .admin-view-tabs button{font-size:10px}
+  footer{gap:8px;align-items:flex-start;flex-direction:column}
+}
+@media(max-width:360px){
+  .top-actions{justify-content:flex-start}
+  .header-button{font-size:9px;padding:0 6px}
+  #languageSelect{font-size:10px}
+  .admin-stats strong{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
