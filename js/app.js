@@ -143,7 +143,7 @@
   const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
   const conversion=await mb.Conversion.init({
    input,output,trim:{start,end},tracks:"primary",
-   video:async track=>({codec:"avc",width:Math.min(await track.getDisplayWidth(),1280),quality:new mb.Quality("medium"),hardwareAcceleration:"prefer-hardware"}),
+   video:async track=>({codec:"avc",width:Math.min(await track.getDisplayWidth(),1920),quality:new mb.Quality("medium"),hardwareAcceleration:"prefer-hardware"}),
    audio:{codec:"aac",quality:new mb.Quality("medium"),sampleRate:48000,numberOfChannels:2}
   });
   if(!conversion.isValid)throw new Error("Video segmenti "+index+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
