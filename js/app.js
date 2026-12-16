@@ -64,9 +64,9 @@
   frameCanvas.width=Math.max(2,Math.round(video.videoWidth*scale));frameCanvas.height=Math.max(2,Math.round(video.videoHeight*scale));
   const frameCtx=frameCanvas.getContext("2d",{alpha:false});
   if(!scanCtx||!frameCtx)throw new Error("Video kareleri hazırlanamadı.");
-  const candidates=[];let previous=null;video.pause();
   const totalSeconds=Math.max(1,Math.ceil(duration));
   const bucketCount=Math.min(48,totalSeconds);
+  const bestByBucket=Array(bucketCount).fill(null);let previous=null;video.pause();
   try{
    for(let second=0;second<totalSeconds;second++){
     const seconds=Math.min(Math.max(0,duration-0.04),second);
@@ -85,21 +85,15 @@
     if(isPeriodic||difference>=0.105){
      frameCtx.drawImage(video,0,0,frameCanvas.width,frameCanvas.height);
      const data=frameCanvas.toDataURL("image/jpeg",0.42).split(",")[1];
-     if(data)candidates.push({seconds:Number(seconds.toFixed(2)),data,score:difference+(isPeriodic?0.025:0)});
+     if(data){const bucket=Math.min(bucketCount-1,Math.floor(seconds/duration*bucketCount));const candidate={seconds:Number(seconds.toFixed(2)),data,score:difference+(isPeriodic?0.025:0)};if(!bestByBucket[bucket]||candidate.score>bestByBucket[bucket].score)bestByBucket[bucket]=candidate;}
     }
     const stamp=formatClock(seconds)+" / "+formatClock(duration);
     $("#setupNote").textContent=(lang==="tr"?"Video tamamen taranıyor: ":"Scanning full video: ")+stamp+" ("+(second+1)+"/"+totalSeconds+")";
     $("#analyzeButton").textContent=(lang==="tr"?"Taranıyor ":"Scanning ")+stamp;
    }
-   if(!candidates.length)throw new Error("Videodan analiz karesi çıkarılamadı.");
-   // Divide the entire recording into up to 48 time windows and keep the strongest visual-change frame in each.
-   const selected=[];
-   for(let bucket=0;bucket<bucketCount;bucket++){
-    const from=duration*bucket/bucketCount,to=duration*(bucket+1)/bucketCount;
-    const inBucket=candidates.filter(frame=>frame.seconds>=from&&(bucket===bucketCount-1?frame.seconds<=to:frame.seconds<to));
-    if(inBucket.length)selected.push(inBucket.reduce((best,frame)=>frame.score>best.score?frame:best));
-   }
-   if(selected.length<2)selected.push(candidates[candidates.length-1]);
+   const selected=bestByBucket.filter(Boolean);
+   if(!selected.length)throw new Error("Videodan analiz karesi çıkarılamadı.");
+   if(selected.length<2){const last=bestByBucket.filter(Boolean).at(-1);if(last&&last.seconds!==selected[0].seconds)selected.push(last);}
    selected.sort((x,y)=>x.seconds-y.seconds);
    return {frames:selected.map(({seconds,data})=>({seconds,data})),duration,scannedFrames:totalSeconds};
   }finally{video.onseeked=null;video.onerror=null;try{video.currentTime=originalTime;}catch{}}
