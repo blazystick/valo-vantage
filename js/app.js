@@ -47,11 +47,10 @@
  }
  async function uploadVideoToGemini(file){
   const init=await callAiCoach({action:"init-upload",fileName:file.name,fileSize:file.size,mimeType:file.type||"video/mp4"},45000);if(!init.uploadUrl)throw new Error("Gemini yükleme oturumu başlatılamadı.");
-  const {data,error}=await supabaseClient.auth.getSession();if(error||!data?.session?.access_token)throw new Error("Video analizi için hesabına giriş yapmalısın.");
-  const token=data.session.access_token,chunkSize=8*1024*1024;let finalFile=null;
+  const chunkSize=8*1024*1024;let finalFile=null;
   for(let offset=0;offset<file.size;offset+=chunkSize){const end=Math.min(file.size,offset+chunkSize),last=end>=file.size;
-   const response=await fetch(SUPABASE_URL+"/functions/v1/ai-coach?action=upload-chunk",{method:"POST",headers:{"apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+token,"Content-Type":"application/octet-stream","x-upload-session":init.uploadUrl,"x-upload-offset":String(offset),"x-upload-command":last?"upload, finalize":"upload"},body:file.slice(offset,end)});
-   const data=await response.json().catch(()=>({}));if(!response.ok||data.error)throw new Error(data.error||("Video yüklenemedi (HTTP "+response.status+")."));if(last)finalFile=data.file||data;
+   const response=await fetch(init.uploadUrl,{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Goog-Upload-Offset":String(offset),"X-Goog-Upload-Command":last?"upload, finalize":"upload"},body:file.slice(offset,end)});
+   const data=await response.json().catch(()=>({}));if(!response.ok||data.error)throw new Error(data.error?.message||data.error||("Gemini yükleme hatası (HTTP "+response.status+")."));if(last)finalFile=data.file||data;
    $("#setupNote").textContent=(lang==="tr"?"Gemini'ye video yükleniyor: ":"Uploading video to Gemini: ")+Math.min(100,Math.round(end/file.size*100))+"%";
   }
   const name=finalFile?.name;if(!name)throw new Error("Gemini dosya kimliği döndürmedi.");let active=finalFile;$("#setupNote").textContent=lang==="tr"?"Gemini videoyu işliyor...":"Gemini is processing the video...";
