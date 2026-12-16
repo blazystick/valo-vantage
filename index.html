@@ -50,6 +50,7 @@
     <div class="file-row" id="fileRow" hidden><div class="file-info"><span class="file-badge">VIDEO</span><span id="fileName"></span></div><button class="remove-file" id="removeFile" type="button" data-i18n="remove">Kaldır</button></div>
     <button class="analyze-button" id="analyzeButton" disabled data-i18n="analyze">Analizi başlat</button>
     <p class="setup-note" id="setupNote" data-i18n="setupNote">Videoyu seçtikten sonra analizi başlat.</p>
+    <section class="capacity-meter" aria-live="polite"><div class="capacity-heading"><span class="capacity-indicator"></span><strong data-i18n="capacityTitle">Canlı analiz kapasitesi</strong><span id="capacityUpdated"></span></div><p id="capacityText" data-i18n="capacityLoading">Kota bilgisi alınıyor...</p><small data-i18n="capacityFootnote">Tahmin, VANTAGE üzerinden kullanılan istekleri sayar. Harici API kullanımı ve token sınırı gerçek kapasiteyi azaltabilir.</small></section>
   </section>
 
   <section class="review-card" id="reviewCard" hidden>
@@ -108,6 +109,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=local-event-pov-11" defer></script>
+<script src="js/app.js?v=live-capacity-12" defer></script>
 </body>
 </html>
