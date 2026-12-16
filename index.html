@@ -66,7 +66,7 @@
       <aside class="chat-sidebar">
         <a class="chat-side-brand" href="#" aria-label="VANTAGE"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
         <button type="button" class="new-chat-button" id="newChatButton"><span>＋</span><span data-i18n="newChatLabel">Yeni sohbet</span></button>
-        <div class="history-heading"><span data-i18n="chatHistoryTitle">SOHBET GEÇMİŞİ</span></div>
+        <div class="history-heading"><span data-i18n="chatHistoryTitle">Sohbetler</span></div>
         <div class="chat-history-list" id="chatHistoryList"></div>
         <div class="sidebar-bottom"><span class="sidebar-coach-mark">V.</span><div><strong>VANTAGE AI</strong><small data-i18n="coachSubtitle">VALORANT OYUN KOÇUN</small></div></div>
       </aside>
@@ -79,9 +79,8 @@
         <div class="chat-compose-area">
           <form class="chat-form" id="chatForm">
             <textarea id="chatInput" rows="1" data-i18n-placeholder="chatLocked" placeholder="Önce videonun analiz edilmesini bekle..." autocomplete="off" disabled></textarea>
-            <button type="submit" aria-label="Gönder" data-i18n="send" disabled><span>↑</span></button>
+            <button type="submit" id="sendChatButton" aria-label="Mesajı gönder" disabled><span aria-hidden="true">↑</span></button>
           </form>
-          <p class="chat-footnote" data-i18n="chatFootnote">VANTAGE yanıtlarını analiz ettiğin videoya göre oluşturur.</p>
         </div>
       </div>
     </div>
