@@ -377,3 +377,5 @@ footer span:last-child{letter-spacing:0}
 .history-row:hover .history-delete,.history-row:focus-within .history-delete{opacity:1}
 .history-delete:hover{background:#402126;border-color:#61343b;color:#ff929b}
 @media(max-width:760px){.history-delete{opacity:1;flex-basis:25px;width:25px;height:29px}.history-row{width:auto;flex:0 0 auto}.history-row .history-item{max-width:150px}}
+
+.new-chat-button[hidden],.history-heading[hidden],.chat-history-list[hidden]{display:none!important}
