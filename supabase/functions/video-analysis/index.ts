@@ -78,7 +78,6 @@ Deno.serve(async (req) => {
         return response as Response;
       };
 
-      // Pass 1: classify every sampled frame. Ambiguous frames are deliberately excluded.
       const classifyParts: Array<Record<string, unknown>> = [{
         text: "You are a strict VALORANT POV classifier. For every attached screenshot, classify the frame independently. PLAYER_POV means the camera is clearly the recorded player's own first-person view and the player's own HUD/weapon/crosshair is visible. SPECTATOR means observer/free camera, player-follow broadcast camera, multi-player broadcast panels, or a camera clearly following another player. UNKNOWN means the POV cannot be proven from the screenshot. A map view alone is NEVER enough to call PLAYER_POV. When unsure, choose UNKNOWN, not PLAYER_POV. Do not infer the camera from neighboring frames. Also inspect visible HUD only when the frame is PLAYER_POV. Record clearly visible HUD events from this set: ROUND_START, ROUND_END, KILL_FEED, SPIKE_PLANTED, SPIKE_CARRIED, SPIKE_DROPPED, LOW_HEALTH, ABILITY_USE, SCORE_CHANGE. Do not infer an event from a visual change alone; use an empty array when none is clearly visible. Return JSON only in this exact shape: {\"frames\":[{\"timestampSeconds\":1.25,\"classification\":\"PLAYER_POV|SPECTATOR|UNKNOWN\",\"confidence\":\"high|medium|low\",\"evidence\":\"short visible reason\",\"hudEvents\":[\"KILL_FEED\"],\"hudEvidence\":\"brief visible HUD text or detail\"}]}. Include one classification for every supplied timestamp, with no omissions. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
       }];
@@ -131,7 +130,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Pass 2: only verified player-POV frames are sent to gameplay analysis.
       const analysisParts: Array<Record<string, unknown>> = [{
         text: "You are VANTAGE, an expert Valorant gameplay analyst. Every attached frame has already passed a separate POV classifier as PLAYER_POV with high or medium confidence. Analyze ONLY these verified player POV frames. Never infer anything from spectator footage; spectator and unknown frames were removed before this request and must not be reconstructed or guessed. Use only visible evidence. The frames are sparse keyframes sampled across the full recording, prioritizing visual transitions and periodic context. Do not claim to have seen events between frames. Evaluate only clearly visible player decisions, positioning, crosshair placement, aim, peeking, utility, combat timing and awareness. Infer round boundaries only when supported by visible player POV evidence. Return timestamps in seconds from video start and use only supplied frame timestamps for mistakes. If a mistake is not clearly supported, omit it. Return JSON only: {\"summary\":\"brief overall review\",\"spectator\":{\"mode\":\"player\",\"confidence\":\"high\",\"evidence\":\"frames independently classified as player POV\"},\"rounds\":[{\"number\":1,\"startSeconds\":0,\"endSeconds\":90,\"result\":\"won|lost|unknown\",\"summary\":\"brief\"}],\"mistakes\":[{\"title\":\"brief\",\"timestampSeconds\":12.5,\"evidence\":\"what is visibly happening\",\"whyItMatters\":\"impact\",\"correction\":\"actionable fix\",\"confidence\":\"high|medium\"}],\"limitations\":\"uncertainties\"}. Include up to 3 impactful mistakes, ordered by impact. Video duration: " + duration.toFixed(1) + " seconds. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
       }];
@@ -174,8 +172,6 @@ Deno.serve(async (req) => {
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "MP4, MOV veya WEBM video yüklemelisin." }, 400);
       if (!Number.isFinite(size) || size <= 0 || size > 500 * 1024 * 1024) return json({ error: "Video en fazla 500 MB olabilir." }, 400);
 
-      // Create a short-lived, single-upload Gemini resumable URL.
-      // The Gemini API key stays on the server; only the scoped upload URL reaches the browser.
       const startResponse = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
         method: "POST",
         headers: {
@@ -209,7 +205,6 @@ Deno.serve(async (req) => {
         return json({ error: "Gemini dosya bilgileri geçersiz." }, 400);
       }
 
-      // Verify the uploaded file with Gemini before associating it with this user.
       const verifyResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/" + fileName, {
         headers: { "x-goog-api-key": geminiApiKey },
         signal: AbortSignal.timeout(20000),

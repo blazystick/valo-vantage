@@ -20,7 +20,7 @@ async function hashIp(ip: string, secret: string): Promise<string> {
 function requestIp(req: Request): string {
   const cloudflareIp = req.headers.get("cf-connecting-ip")?.trim();
   const forwardedChain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
-  // Prefer the edge provider's client-IP header; otherwise use the last proxy-added address.
+
   const candidate = cloudflareIp || forwardedChain?.at(-1) || req.headers.get("x-real-ip") || "";
   return candidate.trim().toLowerCase();
 }
@@ -52,7 +52,6 @@ Deno.serve(async (req) => {
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-    // An IP ever recorded for an admin is exempt from IP bans.
     let adminSharedIp = false;
     if (ipHash) {
       const { data: adminIds, error: adminIdsError } = await admin.from("admin_users").select("user_id");

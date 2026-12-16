@@ -1,6 +1,3 @@
--- VANTAGE IP-ban history. Run in Supabase SQL Editor.
--- IPs are stored only as keyed HMAC hashes, never as plaintext.
-
 create table if not exists public.account_ip_history (
   user_id uuid not null references auth.users(id) on delete cascade,
   ip_hash text not null,

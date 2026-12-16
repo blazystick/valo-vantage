@@ -26,7 +26,6 @@ Deno.serve(async (req) => {
       return json({ error: "Missing configuration or session." }, 401);
     }
 
-    // Verify the caller's access token independently of the request body.
     const authClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false },
@@ -34,7 +33,6 @@ Deno.serve(async (req) => {
     const { data: authData, error: authError } = await authClient.auth.getUser();
     if (authError || !authData.user) return json({ error: "Your session is invalid. Please log in again." }, 401);
 
-    // The service-role client is only used inside this function. It is never returned to the browser.
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -78,7 +76,6 @@ Deno.serve(async (req) => {
       const banReasonMap = new Map<string, string>();
       for (const entry of banLogs || []) if (entry.target_user_id && !banReasonMap.has(entry.target_user_id)) banReasonMap.set(entry.target_user_id, entry.reason || "");
 
-      // Only account IDs and keyed hashes are compared; plaintext IP addresses are never exposed.
       const { data: ipRows, error: ipRowsError } = await adminClient
         .from("account_ip_history").select("user_id, ip_hash");
       if (ipRowsError) return json({ error: "Account network history could not be loaded." }, 500);
@@ -187,7 +184,6 @@ Deno.serve(async (req) => {
         : await adminClient.from("admin_audit_logs").insert(logPayload);
       if (logResult.error) return json({ error: "Ban details could not be saved: " + logResult.error.message }, 500);
 
-      // Keep IP-ban records in sync, without changing the field the admin left untouched.
       if (hasDuration) {
         const { error: ipDurationError } = await adminClient.from("ip_bans")
           .update({ banned_until: bannedUntil }).eq("source_user_id", targetUserId);

@@ -1,6 +1,3 @@
--- VANTAGE username/password authentication
--- Run this entire file in Supabase Dashboard > SQL Editor > New query.
-
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text not null,
@@ -54,11 +51,6 @@ create trigger on_auth_user_created_vantage
   after insert on auth.users
   for each row execute procedure public.handle_new_vantage_user();
 
--- The browser must never be able to enumerate all usernames.
--- The internal Auth email is derived from the normalized username in the app.
-
-
--- Private video storage. Each user can access only files inside their own UUID folder.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'vantage-videos',
@@ -96,8 +88,6 @@ using (
   and (storage.foldername(name))[1] = auth.uid()::text
 );
 
-
--- Video analysis jobs keep Gemini file references private to their owner.
 create table if not exists public.video_analysis_jobs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -124,8 +114,6 @@ create policy "Users can delete their own video analysis jobs"
 on public.video_analysis_jobs for delete to authenticated
 using (auth.uid() = user_id);
 
-
--- Persistent video analysis activity logs. Users can append only their own records.
 create table if not exists public.analysis_logs (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,

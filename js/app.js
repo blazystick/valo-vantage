@@ -42,7 +42,7 @@
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
   if(analysisBusy){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
-  
+
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
  function choose(file){
@@ -116,7 +116,7 @@
       const percent=Math.min(100,Math.floor(sent/total*100));
       if(percent!==lastLoggedPercent){
        lastLoggedPercent=percent;
-       // Upload progress is displayed on the button; keep the analysis-duration note visible.
+
        $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
       }
      });
@@ -203,8 +203,7 @@
    const bounds=getSegmentBounds(i);
    return shouldCompress?createCompressedVideoSegment(file,bounds.start,bounds.end,i+1,count,mb,targetHeight):Promise.resolve(file);
   };
-  // Prepare the first segment, then keep compression of the next segment running
-  // while the current compressed segment is uploaded and processed by Gemini.
+
   let preparedSegment=compressSegment(0).then(value=>({value}),error=>({error}));
   for(let i=0;i<count;i++){
    const prepared=await preparedSegment;
@@ -862,5 +861,5 @@
   supabaseClient.auth.onAuthStateChange((_event,session)=>updateAuthUI(session?.user||null));
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
- 
+
 })();
