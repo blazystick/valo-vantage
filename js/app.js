@@ -146,7 +146,7 @@
   [...chatSessions].reverse().forEach(session=>{const button=document.createElement("button");button.type="button";button.className="history-item"+(session.id===activeChatId?" active":"");button.textContent=session.title||"Sohbet";button.title=button.textContent;button.addEventListener("click",()=>{activeChatId=session.id;renderChatHistory();renderActiveChat();setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);});list.append(button);});
  }
  let currentVideoChatId=null;
- $("#newChatButton").addEventListener("click",()=>{createChatSession(lang==="tr"?"Yeni sohbet":"New chat");currentVideoChatId=null;setChatEnabled(false);});
+ $("#newChatButton").addEventListener("click",()=>{createChatSession(lang==="tr"?"Yeni sohbet":"New chat");currentVideoChatId=activeChatId;setChatEnabled(analysisReady&&!!geminiVideoFile);});
  loadChatSessions();activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;renderChatHistory();renderActiveChat();
  async function sendCoachMessage(e){
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
