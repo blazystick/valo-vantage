@@ -3,7 +3,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-upload-session, x-upload-offset, x-upload-command",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const MODEL = "gemini-3.8-flash";
+const MODEL = "gemini-3.5-flash-lite";
 const API = "https://generativelanguage.googleapis.com";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -52,29 +52,29 @@ Deno.serve(async (req) => {
       const question = String(body.question || "").slice(0, 1800);
       const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
       const system = [
-        "You are an expert Valorant VOD analyst. Inspect the uploaded video itself; never invent unseen events.",
-        "Classify player POV vs spectator using visible HUD/camera evidence; return confidence.",
-        "Find every reliably visible round start/end from buy phase, round timer, transitions, result screens and spike UI. Give timestamps in seconds; mark uncertain boundaries rather than guessing.",
-        "Return the three most impactful visible mistakes with timestamp, evidence, impact and practical correction. Prefer fewer certain findings.",
-        "Reply in " + language + ". Keep all text concise."
+        "You are VANTAGE, an expert Valorant VOD analyst and coach.",
+        "You are given the actual uploaded gameplay video as a video file part. Inspect the visual frames and audio directly; do not claim details that are not visible.",
+        "Identify whether the footage is player POV or spectator/observer mode. Spectator indicators can include observer HUD, free-camera movement, player-follow camera, multi-player HUD or broadcast overlays. Return confidence and cite visual evidence. If uncertain, say unknown.",
+        "Detect round boundaries using visible buy phase, round timer, round transition, victory/defeat screens, scoreboard and spike/round UI. Return timestamps in seconds. Do not invent exact boundaries if unclear.",
+        "Find the three most impactful actionable mistakes visible in the footage. Each must include a timestamp in seconds, what is visibly happening, why it is a mistake, its impact, and a concrete correction. Do not fabricate crosshair/enemy/ability details.",
+        "Distinguish confirmed observations from hypotheses. Prefer fewer reliable mistakes over invented ones. Reply in " + language + "."
       ].join(" ");
       const task = action === "analyze-video"
-        ? ["Review the FULL video. Return only JSON:",'{"summary":"brief","spectator":{"mode":"spectator|player|unknown","confidence":"high|medium|low","evidence":"brief"},"rounds":[{"number":1,"startSeconds":0,"endSeconds":90,"result":"won|lost|unknown","summary":"brief"}],"mistakes":[{"title":"brief","timestampSeconds":12.5,"evidence":"visible event","whyItMatters":"impact","correction":"action","confidence":"high|medium|low"}],"limitations":"brief"}',"Include all reliably detected rounds and up to 3 mistakes. All timestamps are seconds from video start. Do not guess. No markdown fences."].join("\n")
-        : "Answer using the actual video and analysis. Inspect the video for moments not described in the analysis. Never invent timestamps.\nANALYSIS: " + JSON.stringify(analysis) + "\nRECENT CHAT: " + JSON.stringify(history) + "\nPLAYER QUESTION: " + question;
-      const parts = [{ text: system + "\n" + task }, { file_data: { mime_type: mimeType, file_uri: fileUri }, videoMetadata: { fps: 1.0 } }];
-      const generationConfig = action === "analyze-video" ? { temperature: 0.1, maxOutputTokens: 3800, responseMimeType: "application/json" } : { temperature: 0.35, maxOutputTokens: 1000 };
+        ? ["Analyze this entire Valorant gameplay video, not just a text summary.","Return ONLY valid JSON with this exact shape:",'{"summary":"short overall review","spectator":{"mode":"spectator|player|unknown","confidence":"high|medium|low","evidence":"visible evidence"},"rounds":[{"number":1,"startSeconds":0,"endSeconds":90,"result":"won|lost|unknown","summary":"brief"}],"mistakes":[{"title":"short mistake","timestampSeconds":12.5,"evidence":"what is visible","whyItMatters":"impact","correction":"what to do instead","confidence":"high|medium|low"}],"limitations":"uncertainties"}',"Return up to 3 mistakes, ordered by impact. Include all reliably detected rounds. Timestamps must be numeric seconds from the start of the uploaded video. For unknown spectator status use mode unknown. Do not use markdown fences."].join("\\n")
+        : "Answer the player's question about the actual uploaded video and the structured analysis below. You may refer to visual moments and timestamps only when supported by the video. If the question asks for a moment not yet described, inspect the video to answer.\\nANALYSIS: " + JSON.stringify(analysis) + "\\nRECENT CHAT: " + JSON.stringify(history) + "\\nPLAYER QUESTION: " + question;
+      const parts = [{ text: system + "\\n" + task }, { file_data: { mime_type: mimeType, file_uri: fileUri } }];
+      const generationConfig = action === "analyze-video" ? { temperature: 0.2, maxOutputTokens: 6500, responseMimeType: "application/json" } : { temperature: 0.45, maxOutputTokens: 1200 };
       const requestBody = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig });
-      const models = action === "analyze-video" ? [MODEL, MODEL, "gemini-3.5-flash-lite"] : [MODEL, MODEL];
       let response: Response | null = null;
       let data: any = {};
-      for (let attempt = 0; attempt < models.length; attempt++) {
-        if (attempt > 0) await new Promise(resolve => setTimeout(resolve, attempt === 1 ? 1800 : 3200));
-        response = await fetch(API + "/v1beta/models/" + models[attempt] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(95000) });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 1500));
+        response = await fetch(API + "/v1beta/models/" + MODEL + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(130000) });
         data = await response.json().catch(() => ({}));
         if (response.ok) break;
         const retryable = response.status === 429 || response.status === 500 || response.status === 502 || response.status === 503 || response.status === 504;
-        if (!retryable || attempt === models.length - 1) break;
-        console.warn("Gemini temporarily unavailable; retrying with", models[attempt + 1], response.status);
+        if (!retryable || attempt === 1) break;
+        console.warn("Gemini temporarily unavailable; retrying the same fast model.", response.status);
       }
       if (!response?.ok) { console.error("Gemini video API error:", response?.status, data); return json({ error: "Gemini API (" + response?.status + "): " + (data?.error?.message || "Request failed").slice(0, 700) }, 502); }
       const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
