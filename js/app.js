@@ -497,7 +497,7 @@
   if(showVideoSource&&role==="model"){const session=activeChat();if(session?.videoName){const source=document.createElement("a");source.className="chat-video-source-link";source.href="#reviewCard";source.textContent=(lang==="tr"?"VİDEO: ":"VIDEO: ")+session.videoName;source.title=lang==="tr"?"Bu sohbetin bağlı olduğu videoya git":"Jump to the video linked to this chat";source.addEventListener("click",event=>{event.preventDefault();openArchivedVideo(session.id);});row.append(source);}}
   const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"C";
   const body=document.createElement("div");body.className="message-body";
-  const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Clutch";
+  const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage Coach AI";
   const content=document.createElement("div");content.className="rich-message";content.innerHTML=animate?"":renderMarkdown(message);
   body.append(name,content);row.append(avatar,body);$("#chatMessages").append(row);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
   if(save){const session=activeChat();if(session){session.messages.push({role,text:message,at:new Date().toISOString()});saveChatSessions();}}
@@ -536,7 +536,7 @@
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
   chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
-  const pending=addChatMessage("model",lang==="tr"?"Clutch yanıt hazırlıyor...":"Clutch is preparing a reply...",false);
+  const pending=addChatMessage("model",lang==="tr"?"Vantage Coach AI yanıt hazırlıyor...":"Vantage Coach AI is preparing a reply...",false);
   try{
    debugLog("info","Koç sohbet isteği gönderiliyor",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
    const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message},140000);
