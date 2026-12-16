@@ -689,3 +689,20 @@ body .account-dropdown:not([hidden]) {
 @media (prefers-reduced-motion: reduce) {
   body .account-dropdown:not([hidden]) { animation: none !important; }
 }
+
+
+/* First-run tone choice: contained within the conversation, with a soft backdrop. */
+.chat-card{position:relative}
+.personality-setup-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:24px;border-radius:inherit;background:rgba(12,15,16,.68);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.personality-setup-panel{width:min(100%,440px);padding:28px;border:1px solid #41494d;border-radius:10px;background:#202528;box-shadow:0 16px 48px rgba(0,0,0,.28)}
+.personality-setup-panel h3{margin:0;color:var(--text);font-size:20px;font-weight:600;letter-spacing:-.35px}
+.personality-setup-panel>p{margin:9px 0 22px;color:#aeb6b9;font-size:13px;line-height:1.6}
+.personality-setup-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.personality-setup-choices button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:104px;padding:15px;border:1px solid #485257;border-radius:7px;background:#292f32;color:var(--text);text-align:left}
+.personality-setup-choices button:hover:not(:disabled){border-color:#89969b;background:#30383c}
+.personality-setup-choices button strong{font-size:14px;font-weight:600}
+.personality-setup-choices button span{color:#aab3b6;font-size:11px;line-height:1.5}
+.personality-setup-choices button:disabled{opacity:.55;cursor:wait}
+@media(max-width:520px){.personality-setup-overlay{padding:14px}.personality-setup-panel{padding:21px}.personality-setup-choices{grid-template-columns:1fr}.personality-setup-choices button{min-height:76px}}
+/* Remove decorative motion and typewriter-like effects throughout the site. */
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
