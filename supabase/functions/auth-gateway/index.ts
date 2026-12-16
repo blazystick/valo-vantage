@@ -53,13 +53,15 @@ Deno.serve(async (req) => {
     // An IP ever recorded for an admin is exempt from IP bans.
     let adminSharedIp = false;
     if (ipHash) {
-      const { data: adminRows, error: adminLookupError } = await admin
-        .from("account_ip_history")
-        .select("ip_hash, admin_users!inner(user_id)")
-        .eq("ip_hash", ipHash)
-        .limit(1);
-      if (adminLookupError) return json({ error: "IP access could not be checked." }, 500);
-      adminSharedIp = !!adminRows?.length;
+      const { data: adminIds, error: adminIdsError } = await admin.from("admin_users").select("user_id");
+      if (adminIdsError) return json({ error: "Admin IP exemptions could not be checked." }, 500);
+      const ids = (adminIds || []).map((row) => row.user_id);
+      if (ids.length) {
+        const { data: adminRows, error: adminLookupError } = await admin
+          .from("account_ip_history").select("user_id").eq("ip_hash", ipHash).in("user_id", ids).limit(1);
+        if (adminLookupError) return json({ error: "IP access could not be checked." }, 500);
+        adminSharedIp = !!adminRows?.length;
+      }
     }
 
     if (ipHash && !adminSharedIp) {
