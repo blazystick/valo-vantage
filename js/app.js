@@ -273,7 +273,7 @@
    currentVideoChatId=createChatSession((lang==="tr"?"Maç analizi · ":"Match review · ")+file.name.slice(0,42));
    if(file.size<=450*1024*1024){try{await saveVideoArchive(currentVideoChatId,file,result.analysis);}catch(storageError){debugLog("warn","Video cihaz depolamasına kaydedilemedi",{message:storageError?.message||String(storageError)});notify(lang==="tr"?"Analiz kaydedildi ancak video cihazına kaydedilemedi.":"Analysis saved, but the video could not be stored on this device.");}}else{debugLog("warn","Büyük video cihaz arşivine alınmadı; sıkıştırılmış parça arşivi sonraki aşamada eklenecek",{sizeMB:Number((file.size/1048576).toFixed(2))});notify(t("largeVideoArchiveSkipped"));}
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
-   addChatMessage("model",coachMessage,true,true);
+   addChatMessage("model",coachMessage,true,true,true);
    renderChatHistory();setChatEnabled(true);
    $("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
   }catch(error){
@@ -503,7 +503,7 @@
    const result=await callAiCoach({action:"chat",language:lang,analysis:latestAnalysisResult,fileUri:geminiVideoFile?.uri||"",mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message},140000);
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
    debugLog("info","Koç yanıtı alındı",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
-   pending.innerHTML=renderMarkdown(reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
+   await animateCoachText(pending,reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
   }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");debugLog("error","Koç sohbet hatası",describeError(error));}
   finally{chatBusy=false;setChatEnabled(analysisReady&&!!latestAnalysisResult&&activeChatId===currentVideoChatId);field.focus();}
  }
