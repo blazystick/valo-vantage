@@ -194,16 +194,35 @@
   const mb=shouldCompress?await import("https://esm.sh/mediabunny@1.66.7"):null;
   const uploads=[];
   let firstUploadedFile=null;
+  const getSegmentBounds=i=>({
+   start:shouldSegment?Math.max(0,i*(SEGMENT_SECONDS-OVERLAP_SECONDS)):0,
+   end:shouldSegment?Math.min(duration,Math.max(0,i*(SEGMENT_SECONDS-OVERLAP_SECONDS))+SEGMENT_SECONDS):duration
+  });
+  const compressSegment=i=>{
+   const bounds=getSegmentBounds(i);
+   return shouldCompress?createCompressedVideoSegment(file,bounds.start,bounds.end,i+1,count,mb,targetHeight):Promise.resolve(file);
+  };
+  // Prepare the first segment, then keep compression of the next segment running
+  // while the current compressed segment is uploaded and processed by Gemini.
+  let preparedSegment=compressSegment(0).then(value=>({value}),error=>({error}));
   for(let i=0;i<count;i++){
-   const start=shouldSegment?Math.max(0,i*(SEGMENT_SECONDS-OVERLAP_SECONDS)):0;
-   const end=shouldSegment?Math.min(duration,start+SEGMENT_SECONDS):duration;
-   const sourceFile=shouldCompress?await createCompressedVideoSegment(file,start,end,i+1,count,mb,targetHeight):file;
-   $("#analyzeButton").textContent=count>1?(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count:(shouldCompress?(lang==="tr"?"Sıkıştırılmış video yükleniyor...":"Uploading compressed video..."):(lang==="tr"?"Video yükleniyor...":"Uploading video..."));
-   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,compressed:shouldCompress,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4"});
+   const prepared=await preparedSegment;
+   if(prepared.error)throw prepared.error;
+   const sourceFile=prepared.value;
+   const {start,end}=getSegmentBounds(i);
+   const nextPreparedSegment=i+1<count
+    ?compressSegment(i+1).then(value=>({value}),error=>({error}))
+    :null;
+   $("#analyzeButton").textContent=count>1
+    ?(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count
+    :(shouldCompress?(lang==="tr"?"Sıkıştırılmış video yükleniyor...":"Uploading compressed video..."):(lang==="tr"?"Video yükleniyor...":"Uploading video..."));
+   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,compressed:shouldCompress,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4",nextSegmentCompressionStarted:Boolean(nextPreparedSegment)});
    let uploaded=await uploadVideoToGemini(sourceFile);
    uploaded=await waitForGeminiVideo(uploaded);
    if(!firstUploadedFile)firstUploadedFile=uploaded;
    uploads.push({file:uploaded,offset:start,index:i+1});
+   if(nextPreparedSegment)preparedSegment=nextPreparedSegment;
+   debugLog("info","Parça yükleme ve hazırlık aşaması tamamlandı",{segment:i+1,total:count,nextSegmentCompressing:Boolean(nextPreparedSegment)});
   }
   const analyzed=[];
   for(let batchStart=0;batchStart<uploads.length;batchStart+=2){
