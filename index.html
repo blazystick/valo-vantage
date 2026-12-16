@@ -61,23 +61,28 @@
     <div class="notes-empty"><span class="pin-icon">⌖</span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Önemli anlar, analiz tamamlandığında zaman çizelgesinde işaretlenir.</p></div></div>
   </section>
 
-  <section class="chat-card">
-    <div class="chat-heading">
-      <div><span class="chat-eyebrow">VANTAGE AI COACH</span><h2 data-i18n="coachChat">Özel koçun ile sohbet et</h2></div>
-      <span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Analiz bekleniyor</span></span>
-    </div>
+  <section class="chat-card" aria-label="VANTAGE sohbet">
     <div class="chat-workspace">
       <aside class="chat-sidebar">
-        <div class="history-heading"><span data-i18n="chatHistoryTitle">SOHBET GEÇMİŞİ</span><button type="button" id="newChatButton" aria-label="Yeni sohbet" title="Yeni sohbet">+</button></div>
+        <a class="chat-side-brand" href="#" aria-label="VANTAGE"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
+        <button type="button" class="new-chat-button" id="newChatButton"><span>＋</span><span data-i18n="newChatLabel">Yeni sohbet</span></button>
+        <div class="history-heading"><span data-i18n="chatHistoryTitle">SOHBET GEÇMİŞİ</span></div>
         <div class="chat-history-list" id="chatHistoryList"></div>
+        <div class="sidebar-bottom"><span class="sidebar-coach-mark">V.</span><div><strong>VANTAGE AI</strong><small data-i18n="coachSubtitle">VALORANT OYUN KOÇUN</small></div></div>
       </aside>
       <div class="chat-main">
+        <div class="chat-topline">
+          <div><span class="chat-eyebrow">VANTAGE / AI COACH</span><h2 data-i18n="coachChat">Oyun koçunla sohbet et</h2></div>
+          <span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Analiz bekleniyor</span></span>
+        </div>
         <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-        <form class="chat-form" id="chatForm">
-          <textarea id="chatInput" rows="2" data-i18n-placeholder="chatLocked" placeholder="Önce videonun analiz edilmesini bekle..." autocomplete="off" disabled></textarea>
-          <button type="submit" data-i18n="send" disabled><span>↑</span></button>
-        </form>
-        <p class="chat-footnote" data-i18n="chatFootnote">VANTAGE yanıtlarını analiz ettiğin videoya göre oluşturur.</p>
+        <div class="chat-compose-area">
+          <form class="chat-form" id="chatForm">
+            <textarea id="chatInput" rows="1" data-i18n-placeholder="chatLocked" placeholder="Önce videonun analiz edilmesini bekle..." autocomplete="off" disabled></textarea>
+            <button type="submit" aria-label="Gönder" data-i18n="send" disabled><span>↑</span></button>
+          </form>
+          <p class="chat-footnote" data-i18n="chatFootnote">VANTAGE yanıtlarını analiz ettiğin videoya göre oluşturur.</p>
+        </div>
       </div>
     </div>
   </section>
