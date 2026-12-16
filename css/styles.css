@@ -659,3 +659,17 @@ body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none
 #chatMessages>.coach-message.user-message .message-body{
   text-align:left;
 }
+
+
+/* Improve readability of bold emphasis in coach reports */
+.chat-messages .rich-message strong{
+  font-size:1.12em!important;
+  font-weight:750!important;
+  line-height:1.5!important;
+  color:#fff!important;
+}
+.chat-messages .rich-message h3,
+.chat-messages .rich-message h4,
+.chat-messages .rich-message h5{
+  font-weight:750;
+}
