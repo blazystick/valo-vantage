@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://blazystick.github.io/valo-vantage/sitemap.xml
