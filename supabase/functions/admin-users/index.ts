@@ -77,6 +77,20 @@ Deno.serve(async (req) => {
       if (banLogsError) return json({ error: "Ban reasons could not be loaded." }, 500);
       const banReasonMap = new Map<string, string>();
       for (const entry of banLogs || []) if (entry.target_user_id && !banReasonMap.has(entry.target_user_id)) banReasonMap.set(entry.target_user_id, entry.reason || "");
+
+      // Only account IDs and keyed hashes are compared; plaintext IP addresses are never exposed.
+      const { data: ipRows, error: ipRowsError } = await adminClient
+        .from("account_ip_history").select("user_id, ip_hash");
+      if (ipRowsError) return json({ error: "Account network history could not be loaded." }, 500);
+      const usersByHash = new Map<string, Set<string>>();
+      for (const row of ipRows || []) {
+        if (!usersByHash.has(row.ip_hash)) usersByHash.set(row.ip_hash, new Set());
+        usersByHash.get(row.ip_hash)!.add(row.user_id);
+      }
+      const multiAccountIds = new Set<string>();
+      for (const row of ipRows || []) {
+        if ((usersByHash.get(row.ip_hash)?.size || 0) > 1) multiAccountIds.add(row.user_id);
+      }
       return json({
         users: users.map((user) => ({
           id: user.id,
@@ -86,6 +100,7 @@ Deno.serve(async (req) => {
           banned_until: user.banned_until || null,
           ban_reason: banReasonMap.get(user.id) || "",
           is_admin: adminIds.has(user.id),
+          is_multi_account: multiAccountIds.has(user.id),
         })),
         page,
         perPage,
@@ -141,27 +156,57 @@ Deno.serve(async (req) => {
       });
       if (error) return json({ error: error.message }, 400);
 
+      // Apply IP bans only to addresses that are not recorded for ANY admin account.
+      const { data: targetIps, error: targetIpsError } = await adminClient
+        .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
+      if (targetIpsError) return json({ error: "Account was banned, but its IP history could not be loaded: " + targetIpsError.message }, 500);
+      const { data: admins, error: adminsError } = await adminClient.from("admin_users").select("user_id");
+      if (adminsError) return json({ error: "Account was banned, but admin IP exemptions could not be checked." }, 500);
+      const adminIds = (admins || []).map((row) => row.user_id);
+      let adminHashes = new Set<string>();
+      if (adminIds.length) {
+        const { data: rows, error: hashesError } = await adminClient
+          .from("account_ip_history").select("ip_hash").in("user_id", adminIds);
+        if (hashesError) return json({ error: "Account was banned, but admin IP exemptions could not be checked." }, 500);
+        adminHashes = new Set((rows || []).map((row) => row.ip_hash));
+      }
+      const bannedUntil = updated.user?.banned_until || new Date(Date.now() + Math.floor(hours) * 3600000).toISOString();
+      const eligibleIps = [...new Set((targetIps || []).map((row) => row.ip_hash))]
+        .filter((hash) => !adminHashes.has(hash));
+      if (eligibleIps.length) {
+        const { error: ipBanError } = await adminClient.from("ip_bans").upsert(
+          eligibleIps.map((ip_hash) => ({
+            ip_hash, source_user_id: targetUserId, banned_until: bannedUntil, reason,
+          })),
+          { onConflict: "ip_hash,source_user_id" },
+        );
+        if (ipBanError) return json({ error: "Account was banned, but IP bans could not be saved: " + ipBanError.message }, 500);
+      }
+
       const { error: logError } = await adminClient.from("admin_audit_logs").insert({
         admin_id: authData.user.id,
         target_user_id: targetUserId,
         action: "ban",
         reason,
-        details: { duration_hours: Math.floor(hours), banned_until: updated.user?.banned_until || null },
+        details: { duration_hours: Math.floor(hours), banned_until: bannedUntil, ip_bans_created: eligibleIps.length },
       });
       if (logError) return json({ error: "Ban applied, but audit logging failed: " + logError.message }, 500);
-      return json({ success: true, banned_until: updated.user?.banned_until || null });
+      return json({ success: true, banned_until: bannedUntil, ip_bans_created: eligibleIps.length });
     }
 
     if (action === "unban") {
       const { error } = await adminClient.auth.admin.updateUserById(targetUserId, { ban_duration: "none" });
       if (error) return json({ error: error.message }, 400);
 
+      const { error: ipUnbanError } = await adminClient.from("ip_bans").delete().eq("source_user_id", targetUserId);
+      if (ipUnbanError) return json({ error: "Account ban removed, but IP bans could not be removed: " + ipUnbanError.message }, 500);
+
       const { error: logError } = await adminClient.from("admin_audit_logs").insert({
         admin_id: authData.user.id,
         target_user_id: targetUserId,
         action: "unban",
         reason,
-        details: {},
+        details: { ip_bans_removed: true },
       });
       if (logError) return json({ error: "Ban removed, but audit logging failed: " + logError.message }, 500);
       return json({ success: true });
