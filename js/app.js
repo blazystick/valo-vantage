@@ -44,7 +44,7 @@
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
   $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
-  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=createChatSession(file.name);setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
  function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
  let geminiVideoFile=null;
@@ -140,7 +140,7 @@
    renderAnalysis(latestAnalysisResult);analysisReady=true;
    currentVideoChatId=createChatSession((lang==="tr"?"Maç analizi · ":"Match review · ")+file.name.slice(0,42));
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
-   addChatMessage("model",coachMessage,true);
+   addChatMessage("model",coachMessage,true,true);
    renderChatHistory();setChatEnabled(true);
    $("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
   }catch(error){
@@ -208,7 +208,7 @@
  function createChatSession(title){
   if(!currentAuthUser)return null;
   const id="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
-  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),createdAt:new Date().toISOString(),messages:[]});
+  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),videoName:String(title||"").replace(/^(Maç analizi · |Match review · )/,""),createdAt:new Date().toISOString(),messages:[]});
   activeChatId=id;saveChatSessions();renderChatHistory();renderActiveChat();return id;
  }
  function deleteChatSession(id){
@@ -231,8 +231,9 @@
   out=out.replace(/(?:^|\n)([-*] .+(?:\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
   return out.replace(/\n/g,"<br>");
  }
- function addChatMessage(role,message,save=true){
+ function addChatMessage(role,message,save=true,showVideoSource=false){
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
+  if(showVideoSource&&role==="model"){const session=activeChat();if(session?.videoName){const source=document.createElement("a");source.className="chat-video-source-link";source.href="#reviewCard";source.textContent=(lang==="tr"?"VİDEO: ":"VIDEO: ")+session.videoName;source.title=lang==="tr"?"Bu sohbetin bağlı olduğu videoya git":"Jump to the video linked to this chat";source.addEventListener("click",event=>{event.preventDefault();const card=$("#reviewCard");if(card&&!card.hidden)card.scrollIntoView({behavior:"smooth",block:"center"});});row.append(source);}}
   const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
   const body=document.createElement("div");body.className="message-body";
   const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
@@ -245,7 +246,7 @@
   const box=$("#chatMessages");box.replaceChildren();const session=activeChat();
   if(!session){const empty=document.createElement("div");empty.className="chat-empty";empty.textContent=lang==="tr"?"Sohbet geçmişinden bir konuşma seç veya yeni sohbet başlat.":"Choose a conversation or start a new chat.";box.append(empty);return;}
   if(!session.messages.length){const empty=document.createElement("div");empty.className="chat-empty";empty.innerHTML="<span class='chat-empty-mark'>V.</span><strong>VANTAGE</strong><p>"+(lang==="tr"?"Maçını analiz ettikten sonra oyun hakkında istediğin her şeyi sorabilirsin.":"Analyse your match, then ask anything about your gameplay.")+"</p>";box.append(empty);return;}
-  session.messages.forEach(m=>addChatMessage(m.role,m.text,false));
+  session.messages.forEach((m,index)=>addChatMessage(m.role,m.text,false,index===0&&m.role==="model"&&!!session.videoName));
  }
  function renderChatHistory(){
   const list=$("#chatHistoryList");if(!list)return;list.replaceChildren();
