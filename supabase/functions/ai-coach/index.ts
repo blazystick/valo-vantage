@@ -17,6 +17,7 @@ Deno.serve(async (req) => {
     if (!authorization.startsWith("Bearer ") || !supabaseUrl || !supabaseAnonKey) return json({ error: "Please log in first." }, 401);
     const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseAnonKey, Authorization: authorization } });
     if (!userResponse.ok) return json({ error: "Your session is invalid. Please log in again." }, 401);
+    const user = await userResponse.json();
     const url = new URL(req.url);
     const body = await req.json();
     const action = String(body.action || "");
@@ -37,6 +38,10 @@ Deno.serve(async (req) => {
     if (action === "file-status") {
       const name = String(body.name || "");
       if (!/^files\/[a-zA-Z0-9-]+$/.test(name)) return json({ error: "Invalid Gemini file ID." }, 400);
+      const ownershipResponse = await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs?select=id&user_id=eq." + encodeURIComponent(user.id) + "&gemini_file_name=eq." + encodeURIComponent(name) + "&limit=1", { headers: { apikey: supabaseAnonKey, Authorization: authorization }, signal: AbortSignal.timeout(10000) });
+      if (!ownershipResponse.ok) return json({ error: "Video ownership could not be verified." }, 500);
+      const ownedJobs = await ownershipResponse.json();
+      if (!Array.isArray(ownedJobs) || ownedJobs.length === 0) return json({ error: "This video does not belong to your account." }, 403);
       const response = await fetch(API + "/v1beta/" + name, { headers: { "x-goog-api-key": apiKey }, signal: AbortSignal.timeout(20000) });
       const data = await response.json();
       if (!response.ok) return json({ error: "Gemini file status (" + response.status + "): " + (data?.error?.message || "Unknown error") }, 502);
@@ -46,6 +51,12 @@ Deno.serve(async (req) => {
       const fileUri = String(body.fileUri || ""), mimeType = String(body.mimeType || "video/mp4");
       if ((action === "analyze-video" || action === "classify-video") && !fileUri.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "A valid Gemini video file is required." }, 400);
       if (action === "chat" && fileUri && !fileUri.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "Invalid video reference." }, 400);
+      if ((action === "analyze-video" || action === "classify-video" || action === "chat") && fileUri) {
+        const ownershipResponse = await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs?select=id&user_id=eq." + encodeURIComponent(user.id) + "&gemini_file_uri=eq." + encodeURIComponent(fileUri) + "&limit=1", { headers: { apikey: supabaseAnonKey, Authorization: authorization }, signal: AbortSignal.timeout(10000) });
+        if (!ownershipResponse.ok) return json({ error: "Video ownership could not be verified." }, 500);
+        const ownedJobs = await ownershipResponse.json();
+        if (!Array.isArray(ownedJobs) || ownedJobs.length === 0) return json({ error: "This video does not belong to your account." }, 403);
+      }
       const analysis = body.analysis && typeof body.analysis === "object" ? body.analysis : {};
       const question = String(body.question || "").slice(0, 1800);
       const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
