@@ -186,3 +186,32 @@ footer span:last-child{letter-spacing:0}
 .ai-coach-card h3{display:flex;align-items:center;gap:8px;color:#ff9ba2}
 .ai-coach-card h3:before{content:"✦";font-size:13px}
 .ai-coach-card p{white-space:pre-wrap;color:#d0d4d5;font-size:12px;line-height:1.75;margin:0}
+
+/* Gemini video analysis and rich coach chat */
+.analysis-summary{color:#c5cbcd;font-size:12px;line-height:1.75;margin:0 0 14px}
+.spectator-result{padding:12px 14px;margin:12px 0 18px;border:1px solid #3b4144;border-radius:6px;background:#141719}
+.spectator-result strong{font-size:12px}.spectator-result span{color:#ff9ba2;font-weight:700;margin-left:5px}
+.spectator-result p,.analysis-limitations{font-size:10px;color:#9da5a8;line-height:1.6;margin:6px 0 0}
+.analysis-results h4{font-size:12px;margin:18px 0 9px}
+.round-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:10px 0 16px}
+.round-item{padding:11px 12px;background:#141719;border:1px solid #303639;border-radius:5px;display:grid;grid-template-columns:1fr auto;gap:5px 8px}
+.round-item strong{font-size:11px}.round-item span{font-size:10px;color:#ff9ba2}.round-item p{grid-column:1/-1;margin:0;color:#aab1b3;font-size:10px;line-height:1.5}
+.round-pin{background:#e5b45d;border-color:#e5b45d;width:8px;height:11px}
+.chat-toolbar{display:flex;align-items:center;gap:6px;margin-top:13px;padding:7px 8px;background:#141617;border:1px solid #343a3d;border-bottom:0;border-radius:5px 5px 0 0}
+.chat-toolbar button{width:29px;height:27px;border:1px solid #394044;border-radius:4px;background:#202426;color:#e7ebec;font-size:12px}
+.chat-toolbar button:hover{border-color:var(--red)}
+.chat-toolbar select{height:27px;max-width:150px;margin-left:auto;background:#202426;border:1px solid #394044;border-radius:4px;padding:0 7px;font-size:10px}
+.chat-form{margin-top:0}
+.chat-form textarea{height:62px;min-height:62px;resize:vertical;min-width:0;flex:1;background:#121415;border:1px solid #343a3d;border-radius:0 0 0 5px;padding:11px 13px;font:12px/1.5 var(--font);outline:none}
+.chat-form textarea:focus{border-color:#9b454d}
+.chat-form textarea::placeholder{color:#70777a}
+.chat-form button{border-radius:0 0 5px 0}
+.chat-form textarea:disabled{opacity:.6}
+.rich-message{font-size:12px;color:#c6ccce;line-height:1.75;margin-top:6px;overflow-wrap:anywhere}
+.rich-message p{margin:6px 0}.rich-message h3,.rich-message h4,.rich-message h5{color:#f1f1ee;line-height:1.4;margin:12px 0 5px}
+.rich-message h3{font-size:19px}.rich-message h4{font-size:16px}.rich-message h5{font-size:14px}
+.rich-message strong{color:#fff;font-weight:800}.rich-message em{color:#e2e5e6}
+.rich-message ul{padding-left:20px;margin:6px 0}.rich-message li{margin:3px 0}
+.rich-message blockquote{margin:8px 0;padding:7px 11px;border-left:2px solid var(--red);background:#202426;color:#d5d9da}
+.rich-message pre{white-space:pre-wrap;overflow:auto;padding:10px;background:#0d0f10;border:1px solid #303639;border-radius:4px}
+.rich-message code{font-family:Consolas,monospace;color:#ffb2b8}
