@@ -144,63 +144,61 @@ Deno.serve(async (req) => {
     if (targetRoleError) return json({ error: "Target account permissions could not be checked." }, 500);
     if (targetAdmin) return json({ error: "Admin accounts cannot be banned or deleted from this panel." }, 403);
 
-    const reason = String(body.reason || "").trim().slice(0, 500);
-
     if (action === "ban") {
-      const hours = Number(body.durationHours);
-      if (!Number.isFinite(hours) || hours < 1 || hours > 876000) {
-        return json({ error: "Ban duration must be between 1 hour and 100 years." }, 400);
-      }
-      const { data: updated, error } = await adminClient.auth.admin.updateUserById(targetUserId, {
-        ban_duration: `${Math.floor(hours)}h`,
-      });
-      if (error) return json({ error: error.message }, 400);
-
-      // Apply IP bans only to addresses that are not recorded for ANY admin account.
-      const { data: targetIps, error: targetIpsError } = await adminClient
-        .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
-      if (targetIpsError) return json({ error: "Account was banned, but its IP history could not be loaded: " + targetIpsError.message }, 500);
-      const { data: admins, error: adminsError } = await adminClient.from("admin_users").select("user_id");
-      if (adminsError) return json({ error: "Account was banned, but admin IP exemptions could not be checked." }, 500);
-      const adminIds = (admins || []).map((row) => row.user_id);
-      let adminHashes = new Set<string>();
-      if (adminIds.length) {
-        const { data: rows, error: hashesError } = await adminClient
-          .from("account_ip_history").select("ip_hash").in("user_id", adminIds);
-        if (hashesError) return json({ error: "Account was banned, but admin IP exemptions could not be checked." }, 500);
-        adminHashes = new Set((rows || []).map((row) => row.ip_hash));
-      }
-      const bannedUntil = updated.user?.banned_until || new Date(Date.now() + Math.floor(hours) * 3600000).toISOString();
-      const eligibleIps = [...new Set((targetIps || []).map((row) => row.ip_hash))]
-        .filter((hash) => !adminHashes.has(hash));
-      if (eligibleIps.length) {
-        const { error: ipBanError } = await adminClient.from("ip_bans").upsert(
-          eligibleIps.map((ip_hash) => ({
-            ip_hash, source_user_id: targetUserId, banned_until: bannedUntil, reason,
-          })),
-          { onConflict: "ip_hash,source_user_id" },
-        );
-        if (ipBanError) return json({ error: "Account was banned, but IP bans could not be saved: " + ipBanError.message }, 500);
+      const hasDuration = body.durationHours !== undefined && body.durationHours !== null;
+      const hasReason = body.reason !== undefined;
+      if (!hasDuration && !hasReason) return json({ error: "Choose whether to change the ban duration or reason." }, 400);
+      const reason = hasReason ? String(body.reason || "").trim().slice(0, 500) : null;
+      let bannedUntil: string | null = null;
+      if (hasDuration) {
+        const hours = Number(body.durationHours);
+        if (!Number.isFinite(hours) || hours < 1 || hours > 876000) {
+          return json({ error: "Ban duration must be between 1 hour and 100 years." }, 400);
+        }
+        const { data: updated, error } = await adminClient.auth.admin.updateUserById(targetUserId, {
+          ban_duration: `${Math.floor(hours)}h`,
+        });
+        if (error) return json({ error: error.message }, 400);
+        bannedUntil = updated.user?.banned_until || new Date(Date.now() + Math.floor(hours) * 3600000).toISOString();
+      } else {
+        const { data: current, error } = await adminClient.auth.admin.getUserById(targetUserId);
+        if (error) return json({ error: error.message }, 400);
+        bannedUntil = current.user?.banned_until || null;
       }
 
-      // If this account is already banned, update its latest ban record instead of
-      // creating a second record. The login screen and admin list both read this row.
       const { data: latestAction, error: latestActionError } = await adminClient
-        .from("admin_audit_logs").select("id, action").eq("target_user_id", targetUserId)
+        .from("admin_audit_logs").select("id, action, reason, details").eq("target_user_id", targetUserId)
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (latestActionError) return json({ error: "Ban was applied, but the previous ban reason could not be checked: " + latestActionError.message }, 500);
+      if (latestActionError) return json({ error: "Previous ban details could not be checked: " + latestActionError.message }, 500);
+      const finalReason = hasReason ? reason! : (latestAction?.action === "ban" ? (latestAction.reason || "") : "");
       const logPayload = {
         admin_id: authData.user.id,
         target_user_id: targetUserId,
         action: "ban",
-        reason,
-        details: { duration_hours: Math.floor(hours), banned_until: bannedUntil, ip_bans_created: eligibleIps.length },
+        reason: finalReason,
+        details: {
+          ...(latestAction?.action === "ban" && latestAction.details && typeof latestAction.details === "object" ? latestAction.details : {}),
+          ...(hasDuration ? { duration_hours: Math.floor(Number(body.durationHours)) } : {}),
+          banned_until: bannedUntil,
+        },
       };
       const logResult = latestAction?.action === "ban"
         ? await adminClient.from("admin_audit_logs").update(logPayload).eq("id", latestAction.id)
         : await adminClient.from("admin_audit_logs").insert(logPayload);
-      if (logResult.error) return json({ error: "Ban applied, but audit logging failed: " + logResult.error.message }, 500);
-      return json({ success: true, banned_until: bannedUntil, ip_bans_created: eligibleIps.length });
+      if (logResult.error) return json({ error: "Ban details could not be saved: " + logResult.error.message }, 500);
+
+      // Keep IP-ban records in sync, without changing the field the admin left untouched.
+      if (hasDuration) {
+        const { error: ipDurationError } = await adminClient.from("ip_bans")
+          .update({ banned_until: bannedUntil }).eq("source_user_id", targetUserId);
+        if (ipDurationError) return json({ error: "Ban updated, but IP-ban duration could not be synced: " + ipDurationError.message }, 500);
+      }
+      if (hasReason) {
+        const { error: ipReasonError } = await adminClient.from("ip_bans")
+          .update({ reason: finalReason }).eq("source_user_id", targetUserId);
+        if (ipReasonError) return json({ error: "Ban updated, but IP-ban reason could not be synced: " + ipReasonError.message }, 500);
+      }
+      return json({ success: true, banned_until: bannedUntil });
     }
 
     if (action === "unban") {
