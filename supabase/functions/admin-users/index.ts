@@ -48,6 +48,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+    const reason = String(body.reason || "").trim().slice(0, 500);
 
     if (action === "list") {
       const page = Math.max(1, Math.min(1000, Number(body.page) || 1));
