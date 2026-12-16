@@ -71,6 +71,12 @@ Deno.serve(async (req) => {
 
       const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile]));
       const adminIds = new Set((adminRows || []).map((row) => row.user_id));
+      const { data: banLogs, error: banLogsError } = ids.length
+        ? await adminClient.from("admin_audit_logs").select("target_user_id, reason, created_at").eq("action", "ban").in("target_user_id", ids).order("created_at", { ascending: false })
+        : { data: [], error: null };
+      if (banLogsError) return json({ error: "Ban reasons could not be loaded." }, 500);
+      const banReasonMap = new Map<string, string>();
+      for (const entry of banLogs || []) if (entry.target_user_id && !banReasonMap.has(entry.target_user_id)) banReasonMap.set(entry.target_user_id, entry.reason || "");
       return json({
         users: users.map((user) => ({
           id: user.id,
@@ -78,12 +84,33 @@ Deno.serve(async (req) => {
           created_at: user.created_at,
           last_sign_in_at: user.last_sign_in_at,
           banned_until: user.banned_until || null,
+          ban_reason: banReasonMap.get(user.id) || "",
           is_admin: adminIds.has(user.id),
         })),
         page,
         perPage,
         total: data.total ?? null,
       });
+    }
+
+    if (action === "analysis-logs") {
+      const limit = Math.max(1, Math.min(200, Number(body.limit) || 100));
+      const { data: logs, error: logsError } = await adminClient
+        .from("analysis_logs")
+        .select("id, user_id, file_name, file_size_bytes, video_duration_seconds, status, duration_seconds, error_message, details, created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (logsError) return json({ error: "Analysis logs could not be loaded: " + logsError.message }, 500);
+      const ids = [...new Set((logs || []).map((log) => log.user_id))];
+      const { data: profiles, error: profileError } = ids.length
+        ? await adminClient.from("profiles").select("id, username").in("id", ids)
+        : { data: [], error: null };
+      if (profileError) return json({ error: "Log usernames could not be loaded." }, 500);
+      const names = new Map((profiles || []).map((profile) => [profile.id, profile.username]));
+      return json({ logs: (logs || []).map((log) => ({
+        ...log,
+        username: names.get(log.user_id) || "Unknown",
+      })) });
     }
 
     const targetUserId = String(body.userId || "");
