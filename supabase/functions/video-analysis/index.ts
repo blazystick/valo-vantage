@@ -40,12 +40,13 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY") || "";
   const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
 
   try {
     if (!authorization.startsWith("Bearer ")) return json({ error: "Önce hesabına giriş yap." }, 401);
-    if (!supabaseUrl || !supabaseKey || !geminiApiKey) return json({ error: "Video analizi yapılandırılmamış." }, 503);
+    if (!supabaseUrl || !supabaseKey || !serviceRoleKey || !geminiApiKey) return json({ error: "Video analizi yapılandırılmamış." }, 503);
 
     const userResponse = await fetch(supabaseUrl + "/auth/v1/user", {
       headers: { apikey: supabaseKey, Authorization: authorization },
@@ -67,6 +68,15 @@ Deno.serve(async (req) => {
       const generateWithRetry = async (parts: Array<Record<string, unknown>>, generationConfig: Record<string, unknown>): Promise<Response> => {
         let response: Response | null = null;
         for (let attempt = 0; attempt < 2; attempt++) {
+          const quotaResponse = await fetch(supabaseUrl + "/rest/v1/rpc/vantage_record_gemini_request", {
+            method: "POST",
+            headers: { apikey: serviceRoleKey, Authorization: "Bearer " + serviceRoleKey, "Content-Type": "application/json" },
+            body: "{}",
+          });
+          const quota = await quotaResponse.json().catch(() => ({}));
+          if (!quotaResponse.ok || quota?.allowed !== true) {
+            return new Response(JSON.stringify({ error: { message: "VANTAGE Gemini istek kotası doldu. Kota yenilendiğinde tekrar deneyebilirsin." } }), { status: 429, headers: { "Content-Type": "application/json" } });
+          }
           response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
             method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
             body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
