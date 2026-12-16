@@ -196,7 +196,7 @@
    row.append(button,remove);list.append(row);
   });
  }
- $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;setChatEnabled(analysisReady&&!!geminiVideoFile);}});
+ $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;setChatEnabled(analysisReady&&!!latestAnalysisResult);}});
  renderChatHistory();renderActiveChat();
  async function sendCoachMessage(e){
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
@@ -211,7 +211,7 @@
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
    pending.innerHTML=renderMarkdown(reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
   }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");console.error("VANTAGE Gemini chat error:",error);}
-  finally{chatBusy=false;setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);field.focus();}
+  finally{chatBusy=false;setChatEnabled(analysisReady&&!!latestAnalysisResult&&activeChatId===currentVideoChatId);field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
 
