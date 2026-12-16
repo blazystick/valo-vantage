@@ -1,109 +1,64 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/blazystick/valo-vantage/main/Vantage-Logo.png" alt="VANTAGE logo" width="180">
+
 # VANTAGE
 
-**A Valorant gameplay analysis and coaching platform.**
+### Your gameplay. Your mistakes. Your next level.
 
-VANTAGE helps players review their gameplay, understand recurring mistakes, and improve their decision-making with AI-assisted feedback.
+A clean, dark-themed VALORANT coaching platform designed to help players understand their gameplay, review important moments, and make smarter decisions.
 
-## Features
+</div>
 
-- **Video analysis:** Upload match recordings in MP4, MOV, or WEBM format and receive gameplay feedback.
-- **AI coach:** Chat with a coaching assistant about gameplay, decisions, and improvement.
-- **Timestamped feedback:** Review important moments from an analysis and jump to the related point in the video.
-- **Account system:** Username-based registration and login powered by Supabase Auth.
-- **Account settings:** Manage account details from the user interface.
-- **Admin panel:** Manage accounts, review account activity, and apply or remove account restrictions.
-- **Abuse controls:** Optional IP-based restrictions using keyed IP hashes rather than storing raw IP addresses.
-- **Localization:** Turkish and English interface options.
+---
 
-## Tech stack
+## What is VANTAGE?
+
+VANTAGE is a gameplay analysis and coaching website for VALORANT players. Instead of simply showing statistics, it helps players look back at their matches, understand what happened, and think about how to improve.
+
+The interface uses a dark visual style with focused red accents, clear panels, and a simple layout that keeps the important tools easy to reach.
+
+## Inside the website
+
+### Gameplay video analysis
+Upload a match recording and let VANTAGE analyze it. Review feedback linked to moments in the video, so you can revisit situations and understand what could have been done differently.
+
+### Your in-game coach
+Talk with the VANTAGE coach about your gameplay, decisions, and improvement. Choose a relaxed, teammate-like conversation style or a more direct, professional coaching style.
+
+### Video review
+Watch your recording, explore marked moments on the timeline, and read the analysis alongside the footage.
+
+### Accounts and personal settings
+Create an account, sign in, and manage your account details from the website.
+
+### Administration
+A dedicated admin area provides account management, moderation tools, and analysis logs.
+
+### Turkish and English
+Switch between Turkish and English through the language selector.
+
+## Design
+
+VANTAGE is built around a minimal, dark interface inspired by competitive gaming tools. The goal is to keep the experience readable and focused: video review, coaching, and account tools are organized into distinct sections without unnecessary clutter.
+
+## Built with
 
 - HTML, CSS, and JavaScript
-- Supabase Auth, Database, Storage, and Edge Functions
-- Deno and TypeScript for server-side functions
-- Google Gemini API for AI-powered analysis and coaching
+- Supabase for authentication, database, storage, and server-side functions
+- Deno and TypeScript for backend functions
+- Google Gemini API for AI-powered coaching and analysis
 
-## Project structure
+## Project
 
-```text
-.
-├── index.html
-├── css/
-│   └── styles.css
-├── js/
-│   └── app.js
-└── supabase/
-    ├── config.toml
-    ├── schema.sql
-    ├── ip-ban.sql
-    └── functions/
-        ├── admin-users/
-        ├── ai-coach/
-        ├── auth-gateway/
-        ├── coach-chat/
-        └── video-analysis/
-```
+**Repository:** [github.com/blazystick/valo-vantage](https://github.com/blazystick/valo-vantage)
 
-## Getting started
+---
 
-### Requirements
+<div align="center">
 
-- A Supabase project
-- A Google Gemini API key
-- Node.js and the Supabase CLI for deploying Edge Functions
-- A static web host or a local development server
+**VANTAGE** · Improve with every round.
 
-### 1. Configure Supabase
+*An independent community project. Not affiliated with, endorsed by, or sponsored by Riot Games. VALORANT and related marks are trademarks of Riot Games, Inc.*
 
-```bash
-npx supabase login
-npx supabase link --project-ref YOUR_SUPABASE_PROJECT_REF
-```
-
-Run these files in the Supabase Dashboard under **SQL Editor**:
-
-1. `supabase/schema.sql` creates the application tables, policies, storage bucket, and triggers.
-2. `supabase/ip-ban.sql` creates the IP history and IP-ban tables.
-
-### 2. Configure server secrets
-
-Set the Gemini API key:
-
-```bash
-npx supabase secrets set GEMINI_API_KEY=YOUR_GEMINI_API_KEY
-```
-
-The authentication gateway also requires a strong random `IP_HASH_SECRET`:
-
-```bash
-npx supabase secrets set IP_HASH_SECRET=YOUR_RANDOM_SECRET
-```
-
-Never commit API keys, service-role keys, or generated secrets to this repository. Supabase provides the project URL and API keys to Edge Functions through its runtime environment. Optional settings include `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS`, and `VANTAGE_ALLOWED_ORIGINS`.
-
-### 3. Deploy Edge Functions
-
-```bash
-npx supabase functions deploy admin-users --no-verify-jwt
-npx supabase functions deploy ai-coach --no-verify-jwt
-npx supabase functions deploy auth-gateway --no-verify-jwt
-npx supabase functions deploy coach-chat --no-verify-jwt
-npx supabase functions deploy video-analysis --no-verify-jwt
-```
-
-The functions perform their own authentication and authorization checks where required. Keep the Supabase service-role key server-side only.
-
-### 4. Run the frontend
-
-Open `index.html` in a browser, or use a local static server such as VS Code Live Server. For production, publish the frontend through a static hosting provider and configure the Supabase project and allowed origins for the deployed site.
-
-## Security
-
-- Never expose the Supabase service-role key or Gemini API key in frontend code.
-- Keep Row Level Security enabled and review database policies before deployment.
-- The IP-ban feature stores keyed hashes, not plaintext IP addresses.
-- IP-based restrictions depend on the address observed by the server; they are not device identification.
-- Rotating `IP_HASH_SECRET` makes existing IP hashes incompatible with newly generated hashes.
-
-## Disclaimer
-
-VANTAGE is an independent community project and is not affiliated with, endorsed by, or sponsored by Riot Games. VALORANT and related marks are trademarks of Riot Games, Inc.
+</div>
