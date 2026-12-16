@@ -138,13 +138,17 @@
   }
   throw new Error("Gemini doğrudan yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
  }
- async function createCompressedVideoSegment(file,start,end,index,total,mb){
+ async function createCompressedVideoSegment(file,start,end,index,total,mb,targetHeight){
   const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
   const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
   const conversion=await mb.Conversion.init({
    input,output,trim:{start,end},tracks:"primary",
-   video:async track=>({codec:"avc",width:Math.min(await track.getDisplayWidth(),1920),quality:new mb.Quality("medium"),hardwareAcceleration:"prefer-hardware"}),
-   audio:{codec:"aac",quality:new mb.Quality("medium"),sampleRate:48000,numberOfChannels:2}
+   video:async track=>{
+    const sourceWidth=await track.getDisplayWidth(),sourceHeight=await track.getDisplayHeight();
+    const scale=Math.min(1,targetHeight/sourceHeight);
+    return {codec:"avc",width:Math.max(2,Math.floor(sourceWidth*scale/2)*2),height:Math.max(2,Math.floor(sourceHeight*scale/2)*2),quality:new mb.Quality(targetHeight<=480?"low":"medium"),hardwareAcceleration:"prefer-hardware"};
+   },
+   audio:{codec:"aac",quality:new mb.Quality("low"),sampleRate:32000,numberOfChannels:2}
   });
   if(!conversion.isValid)throw new Error("Video segmenti "+index+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
   conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Sıkıştırılıyor ":"Compressing ")+index+"/"+total+" · "+Math.round(progress*100)+"%";};
@@ -152,9 +156,15 @@
   const buffer=output.target.buffer;
   if(!buffer||!buffer.byteLength)throw new Error("Sıkıştırılmış video segmenti boş döndü ("+index+").");
   const blob=new Blob([buffer],{type:"video/mp4"});
-  const segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
-  debugLog("info","Video segmenti sıkıştırıldı",{segment:index,total,startSeconds:start,endSeconds:end,compressedMB:Number((blob.size/1048576).toFixed(1))});
+  const segmentFile=new File([blob],file.name.replace(/\\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
+  debugLog("info","Video sıkıştırıldı ve yeniden boyutlandırıldı",{segment:index,total,startSeconds:start,endSeconds:end,targetHeight,compressedMB:Number((blob.size/1048576).toFixed(1))});
   return segmentFile;
+ }
+ function chooseCompressionHeight(file,duration){
+  const mb=file.size/1048576,minutes=Math.max(1,duration/60),rate=mb/minutes;
+  const height=rate>=30?480:rate>=15?720:1080;
+  debugLog("info","Uyarlamalı video kalitesi seçildi",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
+  return height;
  }
  function mergeSegmentAnalyses(items){
   const merged={summary:"",videoType:"full_gameplay",editSegments:[],coachMessage:"",spectator:{mode:"unknown",confidence:"low",evidence:""},playerPovSegments:[],rounds:[],combatEncounters:[],mistakes:[],limitations:""};
@@ -176,27 +186,40 @@
   return merged;
  }
  async function uploadAndAnalyzeVideoSegments(file){
-  const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5,duration=selectedVideoDuration;
-  const count=duration<=SEGMENT_SECONDS?1:1+Math.ceil((duration-SEGMENT_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS));
-  debugLog("info","10 dakikalık parçalı analiz başlıyor",{durationSeconds:duration,segmentCount:count,overlapSeconds:OVERLAP_SECONDS,sourceSizeMB:Number((file.size/1048576).toFixed(1))});
-  if(!("VideoEncoder" in window)||!("VideoDecoder" in window))throw new Error("Bu tarayıcı video sıkıştırma için gerekli WebCodecs desteğini sunmuyor. Güncel Chrome veya Edge kullan.");
-  const mb=await import("https://esm.sh/mediabunny@1.66.7"),analyzed=[];
+  const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5,duration=selectedVideoDuration,mbSize=file.size/1048576;
+  const shouldSegment=duration>30*60||file.size>450*1048576;
+  const shouldCompress=shouldSegment||file.size>150*1048576;
+  const count=shouldSegment?Math.max(2,Math.ceil((duration-OVERLAP_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS))):1;
+  const targetHeight=shouldCompress?chooseCompressionHeight(file,duration):null;
+  debugLog("info","Uyarlamalı analiz akışı başladı",{durationSeconds:duration,sourceSizeMB:Number(mbSize.toFixed(1)),shouldCompress,shouldSegment,segmentCount:count,targetHeight,analysisConcurrency:2});
+  const mb=shouldCompress?await import("https://esm.sh/mediabunny@1.66.7"):null;
+  const uploads=[];
   let firstUploadedFile=null;
   for(let i=0;i<count;i++){
-   const start=Math.max(0,i*(SEGMENT_SECONDS-OVERLAP_SECONDS)),end=Math.min(duration,start+SEGMENT_SECONDS);
-   const segmentFile=await createCompressedVideoSegment(file,start,end,i+1,count,mb);
-   $("#analyzeButton").textContent=(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count;
-   debugLog("info","Sıkıştırılmış segment Gemini'ye aktarılıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,sizeBytes:segmentFile.size});
-   let uploaded=await uploadVideoToGemini(segmentFile);
+   const start=shouldSegment?Math.max(0,i*(SEGMENT_SECONDS-OVERLAP_SECONDS)):0;
+   const end=shouldSegment?Math.min(duration,start+SEGMENT_SECONDS):duration;
+   const sourceFile=shouldCompress?await createCompressedVideoSegment(file,start,end,i+1,count,mb,targetHeight):file;
+   $("#analyzeButton").textContent=count>1?(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count:(shouldCompress?(lang==="tr"?"Sıkıştırılmış video yükleniyor...":"Uploading compressed video..."):(lang==="tr"?"Video yükleniyor...":"Uploading video..."));
+   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,compressed:shouldCompress,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4"});
+   let uploaded=await uploadVideoToGemini(sourceFile);
    uploaded=await waitForGeminiVideo(uploaded);
    if(!firstUploadedFile)firstUploadedFile=uploaded;
-   $("#analyzeButton").textContent=(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(i+1)+"/"+count;
-   const result=await callAiCoach({action:"analyze-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},140000);
-   if(!result?.analysis)throw new Error("Gemini "+(i+1)+". segment için analiz sonucu döndürmedi.");
-   analyzed.push({analysis:result.analysis,offset:start,index:i+1});
-   debugLog("info","Segment analizi tamamlandı",{segment:i+1,total:count,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
+   uploads.push({file:uploaded,offset:start,index:i+1});
   }
-  geminiVideoFile={name:firstUploadedFile.name,uri:firstUploadedFile.uri,mimeType:"video/mp4"};
+  const analyzed=[];
+  for(let batchStart=0;batchStart<uploads.length;batchStart+=2){
+   const batch=uploads.slice(batchStart,batchStart+2);
+   $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölümler paralel analiz ediliyor ":"Analysing segments in parallel ")+(batchStart+1)+"-"+(batchStart+batch.length)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
+   const batchResults=await Promise.all(batch.map(async item=>{
+    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang},140000);
+    if(!result?.analysis)throw new Error("Gemini "+item.index+". segment için analiz sonucu döndürmedi.");
+    debugLog("info","Segment analizi tamamlandı",{segment:item.index,total:uploads.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
+    return {analysis:result.analysis,offset:item.offset,index:item.index};
+   }));
+   analyzed.push(...batchResults);
+  }
+  analyzed.sort((a,b)=>a.index-b.index);
+  geminiVideoFile={name:firstUploadedFile.name,uri:firstUploadedFile.uri,mimeType:firstUploadedFile.mimeType||"video/mp4"};
   return {analysis:mergeSegmentAnalyses(analyzed)};
  }
  async function waitForGeminiVideo(file){
