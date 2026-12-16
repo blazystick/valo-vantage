@@ -183,14 +183,23 @@ Deno.serve(async (req) => {
         if (ipBanError) return json({ error: "Account was banned, but IP bans could not be saved: " + ipBanError.message }, 500);
       }
 
-      const { error: logError } = await adminClient.from("admin_audit_logs").insert({
+      // If this account is already banned, update its latest ban record instead of
+      // creating a second record. The login screen and admin list both read this row.
+      const { data: latestAction, error: latestActionError } = await adminClient
+        .from("admin_audit_logs").select("id, action").eq("target_user_id", targetUserId)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (latestActionError) return json({ error: "Ban was applied, but the previous ban reason could not be checked: " + latestActionError.message }, 500);
+      const logPayload = {
         admin_id: authData.user.id,
         target_user_id: targetUserId,
         action: "ban",
         reason,
         details: { duration_hours: Math.floor(hours), banned_until: bannedUntil, ip_bans_created: eligibleIps.length },
-      });
-      if (logError) return json({ error: "Ban applied, but audit logging failed: " + logError.message }, 500);
+      };
+      const logResult = latestAction?.action === "ban"
+        ? await adminClient.from("admin_audit_logs").update(logPayload).eq("id", latestAction.id)
+        : await adminClient.from("admin_audit_logs").insert(logPayload);
+      if (logResult.error) return json({ error: "Ban applied, but audit logging failed: " + logResult.error.message }, 500);
       return json({ success: true, banned_until: bannedUntil, ip_bans_created: eligibleIps.length });
     }
 
