@@ -640,6 +640,27 @@
  function showAuthMessage(message,isError=false){
   const el=$("#authMessage");el.textContent=message;el.style.color=isError?"#ff7777":"";
  }
+ function showAccountBannedScreen(details){
+  let screen=$("#accountBannedScreen");
+  if(!screen){
+   screen=document.createElement("div");screen.id="accountBannedScreen";
+   screen.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(5,7,12,.96);display:grid;place-items:center;padding:24px;backdrop-filter:blur(14px)";
+   const style=document.createElement("style");style.textContent="#accountBannedScreen .ban-card{width:min(100%,520px);padding:34px;border:1px solid rgba(255,90,90,.28);border-radius:22px;background:linear-gradient(145deg,#171a22,#0d1017);box-shadow:0 30px 100px #0009;color:#f5f5f7;font-family:inherit}#accountBannedScreen .ban-kicker{color:#ff7777;font-size:11px;letter-spacing:.18em;font-weight:700}#accountBannedScreen h2{font-size:28px;margin:12px 0 8px}#accountBannedScreen .ban-desc{color:#a9adba;margin:0 0 24px;line-height:1.6}#accountBannedScreen .ban-row{padding:14px 0;border-top:1px solid #ffffff12}#accountBannedScreen .ban-label{display:block;color:#9298a8;font-size:11px;margin-bottom:6px}#accountBannedScreen .ban-value{overflow-wrap:anywhere;font-size:14px}#accountBannedScreen button{margin-top:24px;width:100%;padding:13px 18px;border:0;border-radius:11px;background:#f2f3f5;color:#11131a;font-weight:700;cursor:pointer}";
+   document.head.append(style);document.body.append(screen);
+  }
+  screen.replaceChildren();
+  const card=document.createElement("section");card.className="ban-card";
+  const kicker=document.createElement("div");kicker.className="ban-kicker";kicker.textContent=lang==="tr"?"HESAP ERİŞİMİ KISITLANDI":"ACCOUNT ACCESS RESTRICTED";
+  const title=document.createElement("h2");title.textContent=lang==="tr"?"Bu hesap banlandı":"This account is banned";
+  const desc=document.createElement("p");desc.className="ban-desc";desc.textContent=lang==="tr"?"Bu hesaba erişim şu anda engellenmiş durumda. Aşağıda ban bilgilerini görebilirsin.":"Access to this account is currently restricted. Ban details are shown below.";
+  const addRow=(label,value)=>{const row=document.createElement("div");row.className="ban-row";const l=document.createElement("span");l.className="ban-label";l.textContent=label;const v=document.createElement("div");v.className="ban-value";v.textContent=value;row.append(l,v);card.append(row);};
+  addRow(lang==="tr"?"Kullanıcı adı":"Username",details.username||$("#authUsername").value.trim()||"—");
+  addRow(lang==="tr"?"Ban sebebi":"Reason",details.reason|| (lang==="tr"?"Sebep belirtilmemiş":"No reason provided"));
+  const until=details.banned_until?new Date(details.banned_until).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
+  addRow(lang==="tr"?"Ban bitişi":"Ban ends",until);
+  const button=document.createElement("button");button.type="button";button.textContent=lang==="tr"?"Giriş ekranına dön":"Back to login";button.addEventListener("click",()=>{screen.remove();openAuth("login");});
+  card.prepend(kicker,title,desc);card.append(button);screen.append(card);
+ }
  function readableAuthError(error){
   const raw=String(error?.message||error?.error_description||error||"Unknown error");
   debugLog("error","Kimlik doğrulama hatası",describeError(error));
@@ -799,8 +820,10 @@
    });
    if(error){
     let details=null;
-    try{if(error.context?.json)details=await error.context.json();}catch{}
-    if(details?.code==="IP_BANNED"){
+    try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
+    if(details?.code==="ACCOUNT_BANNED"){
+     showAccountBannedScreen(details);
+    }else if(details?.code==="IP_BANNED"){
      const until=details.banned_until?new Date(details.banned_until).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
      const reason=details.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
      showAuthMessage(lang==="tr"?"Bu IP adresi banlı. Sebep: "+reason+" · Bitiş: "+until:"This IP address is banned. Reason: "+reason+" · Ends: "+until,true);
