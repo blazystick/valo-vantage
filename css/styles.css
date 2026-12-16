@@ -641,3 +641,21 @@ body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none
 .chat-messages .rich-message ul,.chat-messages .rich-message ol{margin:4px 0!important;padding-left:19px!important}
 .chat-messages .rich-message li{margin:2px 0!important;line-height:1.5!important}
 .chat-messages .user-message .rich-message{line-height:1.5!important}
+
+
+/* Explicit chat alignment: player on the right, Clutch on the left */
+#chatMessages>.coach-message:not(.user-message){
+  align-self:flex-start!important;
+  margin-right:auto!important;
+  margin-left:0!important;
+  flex-direction:row!important;
+}
+#chatMessages>.coach-message.user-message{
+  align-self:flex-end!important;
+  margin-left:auto!important;
+  margin-right:0!important;
+  flex-direction:row-reverse!important;
+}
+#chatMessages>.coach-message.user-message .message-body{
+  text-align:left;
+}
