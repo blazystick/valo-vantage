@@ -64,6 +64,20 @@ Deno.serve(async (req) => {
         if (!Number.isFinite(seconds) || seconds < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length < 100 || data.length > 150000) return json({ error: "Video karelerinden biri geçersiz. Tekrar dene." }, 400);
       }
 
+      const generateWithRetry = async (parts: Array<Record<string, unknown>>, generationConfig: Record<string, unknown>): Promise<Response> => {
+        let response: Response | null = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+            method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+            body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
+            signal: AbortSignal.timeout(50000),
+          });
+          if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) return response;
+          await new Promise(resolve => setTimeout(resolve, 1400));
+        }
+        return response as Response;
+      };
+
       // Pass 1: classify every sampled frame. Ambiguous frames are deliberately excluded.
       const classifyParts: Array<Record<string, unknown>> = [{
         text: "You are a strict VALORANT POV classifier. For every attached screenshot, classify the frame independently. PLAYER_POV means the camera is clearly the recorded player's own first-person view and the player's own HUD/weapon/crosshair is visible. SPECTATOR means observer/free camera, player-follow broadcast camera, multi-player broadcast panels, or a camera clearly following another player. UNKNOWN means the POV cannot be proven from the screenshot. A map view alone is NEVER enough to call PLAYER_POV. When unsure, choose UNKNOWN, not PLAYER_POV. Do not infer the camera from neighboring frames. Return JSON only in this exact shape: {\"frames\":[{\"timestampSeconds\":1.25,\"classification\":\"PLAYER_POV|SPECTATOR|UNKNOWN\",\"confidence\":\"high|medium|low\",\"evidence\":\"short visible reason\"}]}. Include one classification for every supplied timestamp, with no omissions. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
@@ -74,11 +88,7 @@ Deno.serve(async (req) => {
       }
       let classifyResponse: Response;
       try {
-        classifyResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-          body: JSON.stringify({ contents: [{ role: "user", parts: classifyParts }], generationConfig: { temperature: 0, maxOutputTokens: 2600, responseMimeType: "application/json" } }),
-          signal: AbortSignal.timeout(55000),
-        });
+        classifyResponse = await generateWithRetry(classifyParts, { temperature: 0, maxOutputTokens: 2600, responseMimeType: "application/json" });
       } catch (error) {
         if (error instanceof Error && error.name === "TimeoutError") return json({ error: "POV/spectator kare sınıflandırması zaman aşımına uğradı. Tekrar dene." }, 504);
         throw error;
@@ -131,11 +141,7 @@ Deno.serve(async (req) => {
       }
       let analysisResponse: Response;
       try {
-        analysisResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-          body: JSON.stringify({ contents: [{ role: "user", parts: analysisParts }], generationConfig: { temperature: 0.1, maxOutputTokens: 3800, responseMimeType: "application/json" } }),
-          signal: AbortSignal.timeout(55000),
-        });
+        analysisResponse = await generateWithRetry(analysisParts, { temperature: 0.1, maxOutputTokens: 3800, responseMimeType: "application/json" });
       } catch (error) {
         if (error instanceof Error && error.name === "TimeoutError") return json({ error: "Oyun anları analiz edilirken zaman aşımına uğradı. Tekrar dene." }, 504);
         throw error;
