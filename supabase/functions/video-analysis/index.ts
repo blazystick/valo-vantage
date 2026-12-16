@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
       const mimeType = String(body?.mimeType || "");
       const size = Number(body?.size || 0);
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "MP4, MOV veya WEBM video yüklemelisin." }, 400);
-      if (!Number.isFinite(size) || size <= 0 || size > 500 * 1024 * 1024) return json({ error: "Video en fazla 500 MB olabilir." }, 400);
+      if (!Number.isFinite(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video en fazla 2 GB olabilir." }, 400);
 
       const startResponse = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
         method: "POST",
