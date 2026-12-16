@@ -10,7 +10,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
     if (!apiKey) return json({ error: "GEMINI_API_KEY secret is not configured." }, 500);
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ") || !supabaseUrl || !supabaseAnonKey) return json({ error: "Please log in first." }, 401);
+    const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseAnonKey, Authorization: authorization } });
+    if (!userResponse.ok) return json({ error: "Your session is invalid. Please log in again." }, 401);
     const url = new URL(req.url);
     if (url.searchParams.get("action") === "upload-chunk") {
       const uploadUrl = req.headers.get("x-upload-session");
