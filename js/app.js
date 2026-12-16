@@ -36,6 +36,7 @@
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
   setAuthMode(authMode);
+  refreshCapacity();
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
  function choose(file){
