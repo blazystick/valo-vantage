@@ -105,15 +105,24 @@
   if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
- const CHAT_STORAGE_KEY="vantage_chat_sessions_v1";
- let chatSessions=[];let activeChatId=null;let chatBusy=false;
- function saveChatSessions(){try{localStorage.setItem(CHAT_STORAGE_KEY,JSON.stringify(chatSessions.slice(-40)));}catch(error){console.warn("Could not save chat history",error);}}
- function loadChatSessions(){try{const saved=JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY)||"[]");chatSessions=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&Array.isArray(x.messages)).slice(-40):[];}catch{chatSessions=[];}}
+ let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
+ function chatStorageKey(){return currentAuthUser?.id?"vantage_chat_sessions_user_"+currentAuthUser.id:null;}
+ function saveChatSessions(){const key=chatStorageKey();if(!key)return;try{localStorage.setItem(key,JSON.stringify(chatSessions.slice(-40)));}catch(error){console.warn("Could not save chat history",error);}}
+ function loadChatSessions(){const key=chatStorageKey();chatSessions=[];activeChatId=null;if(!key)return;try{const saved=JSON.parse(localStorage.getItem(key)||"[]");chatSessions=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&Array.isArray(x.messages)).slice(-40):[];}catch{chatSessions=[];}}
  function activeChat(){return chatSessions.find(x=>x.id===activeChatId)||null;}
  function createChatSession(title){
+  if(!currentAuthUser)return null;
   const id="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
   chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),createdAt:new Date().toISOString(),messages:[]});
   activeChatId=id;saveChatSessions();renderChatHistory();renderActiveChat();return id;
+ }
+ function deleteChatSession(id){
+  const session=chatSessions.find(x=>x.id===id);if(!session)return;
+  chatSessions=chatSessions.filter(x=>x.id!==id);
+  if(currentVideoChatId===id)currentVideoChatId=null;
+  if(activeChatId===id)activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
+  saveChatSessions();renderChatHistory();renderActiveChat();
+  setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);
  }
  function renderMarkdown(source){
   const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -143,19 +152,24 @@
  }
  function renderChatHistory(){
   const list=$("#chatHistoryList");if(!list)return;list.replaceChildren();
+  if(!currentAuthUser){const empty=document.createElement("p");empty.className="history-empty";empty.textContent=lang==="tr"?"Sohbetlerini görmek için giriş yap":"Log in to view your chats";list.append(empty);return;}
   if(!chatSessions.length){const empty=document.createElement("p");empty.className="history-empty";empty.textContent=lang==="tr"?"Henüz sohbet yok":"No chats yet";list.append(empty);return;}
-  [...chatSessions].reverse().forEach(session=>{const button=document.createElement("button");button.type="button";button.className="history-item"+(session.id===activeChatId?" active":"");button.textContent=session.title||"Sohbet";button.title=button.textContent;button.addEventListener("click",()=>{activeChatId=session.id;renderChatHistory();renderActiveChat();setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);});list.append(button);});
+  [...chatSessions].reverse().forEach(session=>{
+   const row=document.createElement("div");row.className="history-row";
+   const button=document.createElement("button");button.type="button";button.className="history-item"+(session.id===activeChatId?" active":"");button.textContent=session.title||"Sohbet";button.title=button.textContent;button.addEventListener("click",()=>{activeChatId=session.id;renderChatHistory();renderActiveChat();setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);});
+   const remove=document.createElement("button");remove.type="button";remove.className="history-delete";remove.textContent="×";remove.title=lang==="tr"?"Sohbeti sil":"Delete chat";remove.setAttribute("aria-label",remove.title);remove.addEventListener("click",event=>{event.stopPropagation();deleteChatSession(session.id);});
+   row.append(button,remove);list.append(row);
+  });
  }
- let currentVideoChatId=null;
- $("#newChatButton").addEventListener("click",()=>{createChatSession(lang==="tr"?"Yeni sohbet":"New chat");currentVideoChatId=activeChatId;setChatEnabled(analysisReady&&!!geminiVideoFile);});
- loadChatSessions();activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;renderChatHistory();renderActiveChat();
+ $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;setChatEnabled(analysisReady&&!!geminiVideoFile);}});
+ renderChatHistory();renderActiveChat();
  async function sendCoachMessage(e){
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
   if(!analysisReady||!geminiVideoFile||!activeChatId||activeChatId!==currentVideoChatId){notify(t("chatLocked"));return;}
   if(chatBusy)return;
   chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
-  const session=activeChat();const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
+  const session=activeChat();if(!session){chatBusy=false;setChatEnabled(false);return;}const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
   const pending=addChatMessage("model",lang==="tr"?"Gemini videoyu inceliyor...":"Gemini is reviewing the video...",false);
   try{
    const result=await callAiCoach({action:"chat",language:lang,fileUri:geminiVideoFile.fileUri,mimeType:geminiVideoFile.mimeType,analysis:latestAnalysisResult,history,question:message},140000);
@@ -204,8 +218,16 @@
   $("#accountWrap").hidden=!loggedIn;
   $("#signedInLabel").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#accountUsernameValue").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
-  if(!loggedIn){closeAccountDropdown();setChatEnabled(false);}
-  else if(analysisReady&&latestAnalysisResult)setChatEnabled(true);
+  $("#newChatButton").hidden=!loggedIn;
+  $("#chatHistoryList").hidden=!loggedIn;
+  if(!loggedIn){
+   closeAccountDropdown();chatSessions=[];activeChatId=null;currentVideoChatId=null;
+   renderChatHistory();renderActiveChat();setChatEnabled(false);
+  }else{
+   loadChatSessions();activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
+   currentVideoChatId=null;renderChatHistory();renderActiveChat();
+   setChatEnabled(false);
+  }
   $("#logoutButton").hidden=!loggedIn;
  }
 
