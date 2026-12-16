@@ -464,13 +464,13 @@
  async function chooseInitialPersonality(mode){
   if(!currentAuthUser||!supabaseClient)return;
   const selected=mode==="professional"?"professional":"friendly";
-  $("[data-personality-setup]").forEach(button=>button.disabled=true);
+  $$("[data-personality-setup]").forEach(button=>button.disabled=true);
   const {data,error}=await supabaseClient.auth.updateUser({data:{
    vantage_personality_setup_done:true,
    vantage_personality_mode:selected
   }});
   if(error){
-   $("[data-personality-setup]").forEach(button=>button.disabled=false);
+   $$("[data-personality-setup]").forEach(button=>button.disabled=false);
    notify(lang==="tr"?"Tercih kaydedilemedi. Tekrar dene.":"Could not save your preference. Please try again.");
    debugLog("error","İlk konuşma tercihi kaydedilemedi",{message:error.message});
    return;
@@ -480,7 +480,7 @@
   try{localStorage.setItem(PERSONALITY_STORAGE_KEY,selected);}catch{}
   const session=activeChat();if(session){session.personalityMode=selected;saveChatSessions();}
   $("#personalitySetupModal").hidden=true;document.body.classList.remove("personality-setup-open");
-  $("[data-personality-setup]").forEach(button=>button.disabled=false);
+  $$("[data-personality-setup]").forEach(button=>button.disabled=false);
   renderPersonalityMode();
  }
  function renderPersonalityMode(){
@@ -567,8 +567,8 @@
    row.append(button,remove);list.append(row);
   });
  }
- $("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
- $("[data-personality-setup]").forEach(button=>button.addEventListener("click",()=>chooseInitialPersonality(button.dataset.personalitySetup)));
+ $$("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
+ $$("[data-personality-setup]").forEach(button=>button.addEventListener("click",()=>chooseInitialPersonality(button.dataset.personalitySetup)));
  $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;latestAnalysisResult=null;analysisReady=false;geminiVideoFile=null;setChatEnabled(true);}});
  renderChatHistory();renderActiveChat();
  cleanupExpiredVideoArchives();
