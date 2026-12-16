@@ -190,12 +190,6 @@
    let uploaded=await uploadVideoToGemini(segmentFile);
    uploaded=await waitForGeminiVideo(uploaded);
    if(!firstUploadedFile)firstUploadedFile=uploaded;
-   if(i===0){
-    $("#analyzeButton").textContent=lang==="tr"?"Oyun kontrol ediliyor...":"Checking game...";
-    const gameCheck=await callAiCoach({action:"classify-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},60000),gameInfo=gameCheck.classification||{};
-    debugLog("info","İlk segment oyun türü kontrolü tamamlandı",gameInfo);
-    if(gameInfo.isValorant!==true){const detected=String(gameInfo.detectedGame||(lang==="tr"?"tanımlanamayan bir oyun":"an unidentified game"));throw new Error(lang==="tr"?"Bu video VALORANT olarak doğrulanamadı (tespit: "+detected+"). VANTAGE yalnızca VALORANT maçlarını analiz eder.":"This video could not be verified as VALORANT (detected: "+detected+"). VANTAGE only analyses VALORANT gameplay.");}
-   }
    $("#analyzeButton").textContent=(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(i+1)+"/"+count;
    const result=await callAiCoach({action:"analyze-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},140000);
    if(!result?.analysis)throw new Error("Gemini "+(i+1)+". segment için analiz sonucu döndürmedi.");
