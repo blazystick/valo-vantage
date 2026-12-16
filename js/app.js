@@ -125,8 +125,15 @@
    const povMode=result.analysis.spectator?.mode||"unknown";
    const povSegments=Array.isArray(result.analysis.playerPovSegments)?result.analysis.playerPovSegments:[];
    const reportedMistakes=Array.isArray(result.analysis.mistakes)?result.analysis.mistakes:[];
-   if(povMode==="spectator"||povMode==="unknown")result.analysis.mistakes=[];
-   else if(povMode==="mixed")result.analysis.mistakes=reportedMistakes.filter(m=>povSegments.some(s=>Number(m.timestampSeconds)>=Number(s.startSeconds)&&Number(m.timestampSeconds)<=Number(s.endSeconds)));
+   const reportedFights=Array.isArray(result.analysis.combatEncounters)?result.analysis.combatEncounters:[];
+   const isPlayerPovTime=event=>povSegments.some(segment=>Number(event.timestampSeconds)>=Number(segment.startSeconds)&&Number(event.timestampSeconds)<=Number(segment.endSeconds));
+   if(povMode==="spectator"||povMode==="unknown"){
+    result.analysis.mistakes=[];result.analysis.combatEncounters=[];
+    result.analysis.coachMessage=lang==="tr"?"Videoda oyuncu POV'u güvenilir şekilde doğrulanamadığı için çatışmaları sana aitmiş gibi değerlendirmeyeceğim. Daha net bir oyuncu POV kaydıyla tekrar analiz edebiliriz.":"I could not reliably verify your player POV, so I won't attribute fights to you. A clearer player-POV recording will allow a proper review.";
+   }else if(povMode==="mixed"){
+    result.analysis.mistakes=reportedMistakes.filter(isPlayerPovTime);
+    result.analysis.combatEncounters=reportedFights.filter(isPlayerPovTime);
+   }
    debugLog("info","Analiz sonucu alındı",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,combatCount:result.analysis.combatEncounters?.length||0,roundCount:result.analysis.rounds?.length||0,coachMessageLength:String(result.analysis.coachMessage||"").length,limitations:result.analysis.limitations||null});
    latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
