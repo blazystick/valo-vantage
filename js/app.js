@@ -9,8 +9,8 @@
  }
  };
  let lang="tr",url=null,timer,authMode="login";
- const SUPABASE_URL="https://edrkaqeeqmnohhawtzwo.supabase.co";
- const SUPABASE_PUBLISHABLE_KEY="sb_publishable_V66d-kux5iX-Og9gbOKZwg_uUTi77QC";
+ const SUPABASE_URL="https://axeefmvzbgskwlaslvtf.supabase.co";
+ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_KBbbiT78MyXkDN4HAx502Q_eUpEKNW1";
  const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
  let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,latestAnalysisResult=null;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
