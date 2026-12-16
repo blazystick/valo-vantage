@@ -48,9 +48,9 @@
  async function extractVideoFrames(file){
   const video=$("#videoPreview");
   if(!video||!video.src)throw new Error("Video önizlemesi bulunamadı.");
-  if(video.readyState<1)await new Promise((resolve,reject)=>{
+  if(video.readyState<2)await new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>reject(new Error("Video bilgileri okunamadı.")),20000);
-   video.addEventListener("loadedmetadata",()=>{clearTimeout(timer);resolve();},{once:true});
+   video.addEventListener("loadeddata",()=>{clearTimeout(timer);resolve();},{once:true});
    video.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("Video açılamadı. MP4 veya WEBM formatında tekrar dene."));},{once:true});
   });
   const duration=video.duration;
