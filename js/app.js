@@ -219,6 +219,7 @@
   $("#signedInLabel").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#accountUsernameValue").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#newChatButton").hidden=!loggedIn;
+  $(".history-heading").hidden=!loggedIn;
   $("#chatHistoryList").hidden=!loggedIn;
   if(!loggedIn){
    closeAccountDropdown();chatSessions=[];activeChatId=null;currentVideoChatId=null;
