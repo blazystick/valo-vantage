@@ -572,6 +572,17 @@
  $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;latestAnalysisResult=null;analysisReady=false;geminiVideoFile=null;setChatEnabled(true);}});
  renderChatHistory();renderActiveChat();
  cleanupExpiredVideoArchives();
+ function resizeChatInput(field=$("#chatInput")){
+  if(!field)return;
+  field.style.height="auto";
+  const maxHeight=150;
+  const nextHeight=Math.min(field.scrollHeight,maxHeight);
+  field.style.height=nextHeight+"px";
+  field.style.overflowY=field.scrollHeight>maxHeight?"auto":"hidden";
+ }
+ const chatInput=$("#chatInput");
+ chatInput.addEventListener("input",()=>resizeChatInput(chatInput));
+ resizeChatInput(chatInput);
  async function sendCoachMessage(e){
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
@@ -583,7 +594,7 @@
   const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
-  chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
+  chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
   const pending=addChatMessage("model",lang==="tr"?"Vantage AI Coach yanıt hazırlıyor...":"Vantage AI Coach is preparing a reply...",false);
   try{
    debugLog("info","Koç sohbet isteği gönderiliyor",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
@@ -591,7 +602,7 @@
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
    debugLog("info","Koç yanıtı alındı",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
    await animateCoachText(pending,reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
-  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;debugLog("error","Koç sohbet hatası",describeError(error));}
+  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;resizeChatInput(field);debugLog("error","Koç sohbet hatası",describeError(error));}
   finally{chatBusy=false;setChatEnabled(true);field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
