@@ -171,7 +171,7 @@
   const addUnique=(target,entry,timeKey,titleKey)=>{const time=Number(entry[timeKey]||0),title=String(entry[titleKey]||"").toLowerCase();if(target.some(old=>Math.abs(Number(old[timeKey]||0)-time)<8&&String(old[titleKey]||"").toLowerCase()===title))return;target.push(entry);};
   for(const {analysis,offset,index} of items){
    if(analysis.summary)merged.summary+=(merged.summary?" ":"")+analysis.summary;
-   if(analysis.coachMessage)merged.coachMessage+=(merged.coachMessage?"\n\n":"")+"Bölüm "+index+": "+analysis.coachMessage;
+   if(analysis.coachMessage)merged.coachMessage+=(merged.coachMessage?"\n\n":"")+analysis.coachMessage.replace(/^\s*(Bölüm|Part|Segment)\s*\d+\s*[:：-]\s*/i,"");
    for(const item of Array.isArray(analysis.editSegments)?analysis.editSegments:[])merged.editSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
    for(const item of Array.isArray(analysis.playerPovSegments)?analysis.playerPovSegments:[])merged.playerPovSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
    for(const item of Array.isArray(analysis.rounds)?analysis.rounds:[])addUnique(merged.rounds,shift(item,offset,["startSeconds","endSeconds"]),"startSeconds","number");
@@ -179,7 +179,7 @@
    for(const item of Array.isArray(analysis.mistakes)?analysis.mistakes:[])addUnique(merged.mistakes,shift(item,offset,["timestampSeconds"]),"timestampSeconds","title");
    if(analysis.limitations)merged.limitations+=(merged.limitations?" ":"")+analysis.limitations;
    if(analysis.spectator?.mode==="mixed"||(analysis.spectator?.mode==="player"&&merged.spectator.mode==="spectator")||(analysis.spectator?.mode==="spectator"&&merged.spectator.mode==="player"))merged.spectator={...analysis.spectator,mode:"mixed"};else if(analysis.spectator?.mode==="player"||analysis.spectator?.mode==="spectator"||merged.spectator.mode==="unknown"&&analysis.spectator)merged.spectator={...analysis.spectator};
-   if(analysis.videoType==="montage_or_highlight")merged.videoType="montage_or_highlight";else if(analysis.videoType==="lightly_edited_gameplay"&&merged.videoType==="full_gameplay")merged.videoType="lightly_edited_gameplay";
+   if(analysis.videoType==="practice_range")merged.videoType="practice_range";else if(analysis.videoType==="montage_or_highlight")merged.videoType="montage_or_highlight";else if(analysis.videoType==="lightly_edited_gameplay"&&merged.videoType==="full_gameplay")merged.videoType="lightly_edited_gameplay";
   }
   merged.playerPovSegments.sort((a,b)=>a.startSeconds-b.startSeconds);merged.rounds.sort((a,b)=>a.startSeconds-b.startSeconds);merged.combatEncounters.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.mistakes.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.editSegments.sort((a,b)=>a.startSeconds-b.startSeconds);
   return merged;
