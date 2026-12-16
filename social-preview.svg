@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">VANTAGE — Your next level starts here</title><desc id="desc">VALORANT gameplay analysis and coaching platform.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#17191c"/><stop offset="1" stop-color="#08090b"/></linearGradient><linearGradient id="red" x2="1"><stop stop-color="#ff4655"/><stop offset="1" stop-color="#a51f31"/></linearGradient><pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" stroke="#ffffff" stroke-opacity=".045"/></pattern><filter id="glow"><feGaussianBlur stdDeviation="12"/></filter></defs>
+<rect width="1200" height="630" fill="url(#bg)"/><rect width="1200" height="630" fill="url(#grid)"/>
+<path d="M0 0H280L170 110H0Z" fill="#ff4655" opacity=".9"/><path d="M0 0H280L170 110H0Z" fill="none" stroke="#ff7b85" stroke-width="2"/>
+<path d="M930 0H1200V630H1080L1200 510V110Z" fill="#171b20"/><path d="M0 510L130 630H0Z" fill="#ff4655" opacity=".85"/>
+<ellipse cx="840" cy="310" rx="310" ry="210" fill="#ff4655" opacity=".08" filter="url(#glow)"/>
+<g transform="translate(92 220)"><path d="M0 82L35 0H77L42 82ZM66 82L101 0H143L108 82ZM132 82L167 0H209L174 82Z" fill="url(#red)"/></g>
+<text x="320" y="300" fill="#f4f4f2" font-family="Arial,sans-serif" font-size="94" font-weight="800" letter-spacing="3">VANTAGE<tspan fill="#ff4655">.</tspan></text>
+<path d="M92 350H1108" stroke="#ff4655" stroke-opacity=".8" stroke-width="2"/>
+<text x="94" y="405" fill="#d9dcde" font-family="Arial,sans-serif" font-size="27" letter-spacing="4">YOUR GAMEPLAY. YOUR MISTAKES.</text>
+<text x="94" y="450" fill="#ff5362" font-family="Arial,sans-serif" font-size="27" font-weight="700" letter-spacing="4">YOUR NEXT LEVEL.</text>
+<g transform="translate(95 515)" font-family="Arial,sans-serif"><g fill="#ff5968"><path d="M0 0h28v28H0z" opacity=".18"/><path d="M8 7h12v14H8z"/></g><text x="42" y="21" fill="#d7dcdf" font-size="17">VIDEO ANALYSIS</text><circle cx="252" cy="14" r="4" fill="#ff4655"/><text x="270" y="21" fill="#d7dcdf" font-size="17">AI COACH</text><circle cx="430" cy="14" r="4" fill="#ff4655"/><text x="448" y="21" fill="#d7dcdf" font-size="17">GAMEPLAY INSIGHTS</text><circle cx="690" cy="14" r="4" fill="#ff4655"/><text x="708" y="21" fill="#d7dcdf" font-size="17">TURKISH &amp; ENGLISH</text></g>
+<path d="M0 595H1200" stroke="#ff4655" stroke-opacity=".35"/><text x="1100" y="610" text-anchor="end" fill="#6f777c" font-family="Arial,sans-serif" font-size="12" letter-spacing="2">VALORANT COACHING PLATFORM</text>
+</svg>
