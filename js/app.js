@@ -582,6 +582,12 @@
   field.style.overflowY=contentHeight>maxHeight?"auto":"hidden";
  }
  const chatInput=$("#chatInput");
+ chatInput.addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+   event.preventDefault();
+   if(!chatInput.disabled&&!chatBusy)$("#chatForm").requestSubmit();
+  }
+ });
  chatInput.addEventListener("input",()=>resizeChatInput(chatInput));
  resizeChatInput(chatInput);
  async function sendCoachMessage(e){
