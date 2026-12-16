@@ -109,7 +109,7 @@
   out=out.replace(/^### (.+)$/gm,"<h5>$1</h5>").replace(/^## (.+)$/gm,"<h4>$1</h4>").replace(/^# (.+)$/gm,"<h3>$1</h3>");
   out=out.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
   out=out.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
-  out=out.replace(/(?:^|\\n)([-*] .+(?:\\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
+  out=out.replace(/(?:^|\n)([-*] .+(?:\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
   return out.replace(/\n/g,"<br>");
  }
  function addChatMessage(role,message){
