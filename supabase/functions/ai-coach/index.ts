@@ -47,7 +47,8 @@ Deno.serve(async (req) => {
     }
     if (action === "analyze-video" || action === "chat") {
       const fileUri = String(body.fileUri || ""), mimeType = String(body.mimeType || "video/mp4");
-      if (!fileUri.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "A valid Gemini video file is required." }, 400);
+      if (action === "analyze-video" && !fileUri.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "A valid Gemini video file is required." }, 400);
+      if (action === "chat" && fileUri && !fileUri.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "Invalid video reference." }, 400);
       const analysis = body.analysis && typeof body.analysis === "object" ? body.analysis : {};
       const question = String(body.question || "").slice(0, 1800);
       const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
@@ -61,8 +62,9 @@ Deno.serve(async (req) => {
       ].join(" ");
       const task = action === "analyze-video"
         ? ["Analyze this entire Valorant gameplay video, not just a text summary.","Return ONLY valid JSON with this exact shape:",'{"summary":"short overall review","spectator":{"mode":"spectator|player|unknown","confidence":"high|medium|low","evidence":"visible evidence"},"rounds":[{"number":1,"startSeconds":0,"endSeconds":90,"result":"won|lost|unknown","summary":"brief"}],"mistakes":[{"title":"short mistake","timestampSeconds":12.5,"evidence":"what is visible","whyItMatters":"impact","correction":"what to do instead","confidence":"high|medium|low"}],"limitations":"uncertainties"}',"Return up to 3 mistakes, ordered by impact. Include all reliably detected rounds. Timestamps must be numeric seconds from the start of the uploaded video. For unknown spectator status use mode unknown. Do not use markdown fences."].join("\\n")
-        : "Answer the player's question about the actual uploaded video and the structured analysis below. You may refer to visual moments and timestamps only when supported by the video. If the question asks for a moment not yet described, inspect the video to answer.\\nANALYSIS: " + JSON.stringify(analysis) + "\\nRECENT CHAT: " + JSON.stringify(history) + "\\nPLAYER QUESTION: " + question;
-      const parts = [{ text: system + "\\n" + task }, { file_data: { mime_type: mimeType, file_uri: fileUri } }];
+        : "Answer the player using the structured analysis below. The original video is not attached to this chat request, so never claim to inspect unseen footage or invent moments.\\nANALYSIS: " + JSON.stringify(analysis) + "\\nRECENT CHAT: " + JSON.stringify(history) + "\\nPLAYER QUESTION: " + question;
+      const parts: Array<Record<string, unknown>> = [{ text: system + "\\n" + task }];
+      if (fileUri) parts.push({ file_data: { mime_type: mimeType, file_uri: fileUri } });
       const generationConfig = action === "analyze-video" ? { temperature: 0.2, maxOutputTokens: 6500, responseMimeType: "application/json" } : { temperature: 0.45, maxOutputTokens: 1200 };
       const requestBody = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig });
       let response: Response | null = null;
