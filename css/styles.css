@@ -706,3 +706,22 @@ body .account-dropdown:not([hidden]) {
 @media(max-width:520px){.personality-setup-overlay{padding:14px}.personality-setup-panel{padding:21px}.personality-setup-choices{grid-template-columns:1fr}.personality-setup-choices button{min-height:76px}}
 /* Remove decorative motion and typewriter-like effects throughout the site. */
 *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+
+
+/* Plain conversation styling: content first, no bot avatars or glowing chat bubbles. */
+.chat-card{border-radius:7px!important;box-shadow:none!important}
+.chat-workspace,.chat-main,.chat-messages{box-shadow:none!important}
+.chat-messages{gap:18px!important;padding:28px 32px!important}
+#chatMessages>.coach-message{display:flex!important;align-items:flex-start!important;gap:0!important;width:100%!important;margin:0 0 18px!important}
+#chatMessages>.coach-message .coach-avatar{display:none!important}
+#chatMessages>.coach-message .message-body{max-width:min(760px,100%)!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+#chatMessages>.coach-message:not(.user-message) .message-body{margin-right:auto!important}
+#chatMessages>.coach-message.user-message .message-body{max-width:78%!important;margin-left:auto!important;padding:10px 13px!important;border:1px solid #353c40!important;border-radius:7px!important;background:#252b2e!important}
+#chatMessages>.coach-message .message-body>strong{display:block!important;margin-bottom:5px!important;color:#b8c1c4!important;font-size:10px!important;font-weight:600!important;letter-spacing:.1px!important}
+#chatMessages>.coach-message .rich-message{color:#e5e9ea!important;font-size:13px!important;line-height:1.65!important}
+.chat-form{border-radius:7px!important}
+.chat-form button#sendChatButton{border-radius:6px!important}
+@media(max-width:760px){
+ .chat-messages{padding:20px 15px!important}
+ #chatMessages>.coach-message.user-message .message-body{max-width:88%!important}
+}
