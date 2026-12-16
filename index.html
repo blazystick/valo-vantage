@@ -64,16 +64,13 @@
   <section class="chat-card" aria-label="VANTAGE sohbet">
     <div class="chat-workspace">
       <aside class="chat-sidebar" aria-label="Sohbet geçmişi">
+        <button type="button" class="new-chat-button" id="newChatButton"><span>＋</span><span data-i18n="newChatLabel">Yeni Sohbet</span></button>
         <div class="history-heading"><span data-i18n="chatHistoryTitle">Sohbet geçmişi</span></div>
         <div class="chat-history-list" id="chatHistoryList"></div>
       </aside>
       <div class="chat-main">
         <div class="chat-topline">
-          <div><span class="chat-eyebrow">VANTAGE / AI COACH</span><h2 data-i18n="coachChat">Oyun koçunla sohbet et</h2></div>
-          <div class="chat-top-actions">
-            <button type="button" class="new-chat-button" id="newChatButton"><span>＋</span><span data-i18n="newChatLabel">Yeni sohbet</span></button>
-            <span class="chat-status"><span class="status-dot muted"></span><span data-i18n="notConnected">Analiz bekleniyor</span></span>
-          </div>
+          <div><span class="chat-eyebrow">OYUN ANALİZİ</span><h2 data-i18n="coachChat">Oyun koçunla sohbet et</h2></div>
         </div>
         <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
         <div class="chat-compose-area">
@@ -111,6 +108,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=chat-ui-redesign-4" defer></script>
+<script src="js/app.js?v=chat-ui-redesign-5" defer></script>
 </body>
 </html>
