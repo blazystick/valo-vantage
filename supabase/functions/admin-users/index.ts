@@ -64,7 +64,13 @@ Deno.serve(async (req) => {
         : { data: [], error: null };
       if (profileError) return json({ error: "User profiles could not be loaded." }, 500);
 
+      const { data: adminRows, error: adminsError } = ids.length
+        ? await adminClient.from("admin_users").select("user_id").in("user_id", ids)
+        : { data: [], error: null };
+      if (adminsError) return json({ error: "Admin roles could not be loaded." }, 500);
+
       const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile]));
+      const adminIds = new Set((adminRows || []).map((row) => row.user_id));
       return json({
         users: users.map((user) => ({
           id: user.id,
@@ -72,7 +78,7 @@ Deno.serve(async (req) => {
           created_at: user.created_at,
           last_sign_in_at: user.last_sign_in_at,
           banned_until: user.banned_until || null,
-          is_admin: false,
+          is_admin: adminIds.has(user.id),
         })),
         page,
         perPage,
