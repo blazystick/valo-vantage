@@ -18,8 +18,10 @@ async function hashIp(ip: string, secret: string): Promise<string> {
 }
 
 function requestIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const candidate = forwarded || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "";
+  const cloudflareIp = req.headers.get("cf-connecting-ip")?.trim();
+  const forwardedChain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
+  // Prefer the edge provider's client-IP header; otherwise use the last proxy-added address.
+  const candidate = cloudflareIp || forwardedChain?.at(-1) || req.headers.get("x-real-ip") || "";
   return candidate.trim().toLowerCase();
 }
 
