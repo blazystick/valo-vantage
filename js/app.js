@@ -96,6 +96,11 @@
    $("#analyzeButton").textContent=lang==="tr"?"Video analiz ediliyor...":"Analysing video...";
    const result=await callAiCoach({action:"analyze-video",fileUri:geminiVideoFile.uri,mimeType:geminiVideoFile.mimeType,language:lang},140000);
    if(!result?.analysis)throw new Error("Gemini analiz sonucu döndürmedi.");
+   const povMode=result.analysis.spectator?.mode||"unknown";
+   const povSegments=Array.isArray(result.analysis.playerPovSegments)?result.analysis.playerPovSegments:[];
+   const reportedMistakes=Array.isArray(result.analysis.mistakes)?result.analysis.mistakes:[];
+   if(povMode==="spectator"||povMode==="unknown")result.analysis.mistakes=[];
+   else if(povMode==="mixed")result.analysis.mistakes=reportedMistakes.filter(m=>povSegments.some(s=>Number(m.timestampSeconds)>=Number(s.startSeconds)&&Number(m.timestampSeconds)<=Number(s.endSeconds)));
    latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;setChatEnabled(activeChatId===currentVideoChatId);renderChatHistory();
    $("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
@@ -109,7 +114,7 @@
   const box=$("#analysisResults");box.hidden=false;box.replaceChildren();const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Gemini video analizi":"Gemini video analysis";box.append(heading);
   if(result.summary){const p=document.createElement("p");p.className="analysis-summary";p.textContent=result.summary;box.append(p);}
   const sp=result.spectator||{},mode=document.createElement("div");mode.className="spectator-result";const label=document.createElement("strong");label.textContent=lang==="tr"?"Kamera modu: ":"Camera mode: ";
-  const value=document.createElement("span");value.textContent=sp.mode==="spectator"?"Spectator":sp.mode==="player"?(lang==="tr"?"Oyuncu POV":"Player POV"):(lang==="tr"?"Belirsiz":"Unknown");
+  const value=document.createElement("span");value.textContent=sp.mode==="spectator"?"Spectator":sp.mode==="mixed"?(lang==="tr"?"Karma POV":"Mixed POV"):sp.mode==="player"?(lang==="tr"?"Oyuncu POV":"Player POV"):(lang==="tr"?"Belirsiz":"Unknown");
   const ev=document.createElement("p");ev.textContent=(sp.confidence||"low").toUpperCase()+" · "+(sp.evidence||"");mode.append(label,value,ev);box.append(mode);
   const rounds=Array.isArray(result.rounds)?result.rounds:[];if(rounds.length){const h=document.createElement("h4");h.textContent=lang==="tr"?"Round zaman çizelgesi":"Round timeline";box.append(h);const list=document.createElement("div");list.className="round-list";
    rounds.forEach(r=>{const item=document.createElement("div");item.className="round-item";const n=document.createElement("strong");n.textContent="ROUND "+(r.number||"—");const time=document.createElement("span");time.textContent=formatClock(r.startSeconds)+" – "+formatClock(r.endSeconds);const desc=document.createElement("p");desc.textContent=[r.result&&r.result!=="unknown"?(r.result==="won"?"Won":"Lost"):"",r.summary||""].filter(Boolean).join(" · ");item.append(n,time,desc);list.append(item);});box.append(list);}
