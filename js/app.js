@@ -134,6 +134,12 @@
    debugLog("info","Gemini doğrudan aktarım parçası tamamlandı",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted});
    if(isFinal&&result?.file){
     debugLog("info","Gemini doğrudan video yüklemesi tamamlandı",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
+    const registration=await supabaseClient.functions.invoke("video-analysis",{body:{action:"finish",fileName:result.file.name,fileUri:result.file.uri,mimeType:result.file.mimeType||mimeType}});
+    if(registration.error){
+     const detail=registration.data?.error||registration.error.message||"Video kullanıcı hesabına kaydedilemedi.";
+     throw new Error("Video güvenli şekilde hesaba bağlanamadı: "+detail);
+    }
+    debugLog("info","Gemini video dosyası kullanıcı hesabına bağlandı",{jobId:registration.data?.jobId||null,fileName:result.file.name});
     return result.file;
    }
   }
