@@ -221,15 +221,15 @@
  }
  function renderMarkdown(source){
   const decodeEntities=value=>{const node=document.createElement("textarea");node.innerHTML=String(value??"");return node.value;};
-  const normalize=value=>decodeEntities(String(value??"").replace(/<\\/?(?:strong|b|em|i|code|p|br|div|span|ul|ol|li|h[1-6])\\b[^>]*>/gi,match=>/^<\\/?br\\b/i.test(match)?"\\n":""));
+  const normalize=value=>{let text=String(value??"");text=text.replace(/<\/?(?:strong|b|em|i|code|p|br|div|span|ul|ol|li|h[1-6])\b[^>]*>/gi,tag=>/^<br\b/i.test(tag)?"\n":"");return decodeEntities(text);};
   const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   let out=esc(normalize(source));
-  out=out.replace(/```([\\s\\S]*?)```/g,"<pre><code>$1</code></pre>");
+  out=out.replace(/```([\s\S]*?)```/g,"<pre><code>$1</code></pre>");
   out=out.replace(/^### (.+)$/gm,"<h5>$1</h5>").replace(/^## (.+)$/gm,"<h4>$1</h4>").replace(/^# (.+)$/gm,"<h3>$1</h3>");
-  out=out.replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  out=out.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
   out=out.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
-  out=out.replace(/(?:^|\\n)([-*] .+(?:\\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
-  return out.replace(/\\n/g,"<br>");
+  out=out.replace(/(?:^|\n)([-*] .+(?:\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
+  return out.replace(/\n/g,"<br>");
  }
  function addChatMessage(role,message,save=true){
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
