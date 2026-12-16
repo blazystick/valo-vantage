@@ -59,7 +59,7 @@ button{cursor:pointer}
 .chat-status{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .status-dot{width:7px;height:7px;border-radius:50%;background:#777e82;display:inline-block}
 .chat-messages{min-height:110px;max-height:360px;overflow:auto;padding:16px;background:#141617;border:1px solid #292e31;border-radius:6px}
-.coach-message{display:flex;gap:11px;align-items:flex-start}
+.coach-message{display:flex;gap:11px;align-items:flex-start;flex-wrap:wrap}.chat-video-source-link{flex-basis:100%;width:max-content;max-width:100%;color:#ff626b;font-size:10px;font-weight:700;letter-spacing:.35px;text-decoration:underline;text-decoration-color:#d9434e;text-decoration-thickness:1px;text-underline-offset:4px;overflow-wrap:anywhere;margin:0 0 1px 38px}.chat-video-source-link:hover{color:#ff9298;text-decoration-color:#ff9298}
 .coach-avatar{width:27px;height:27px;border-radius:6px;background:#352126;color:#ff9ba2;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
 .message-body strong{font-size:11px}
 .message-body p{font-size:11px;color:#a8adaf;line-height:1.65;margin:5px 0 0}
