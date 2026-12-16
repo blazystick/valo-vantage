@@ -472,7 +472,7 @@
   if(currentVideoChatId===id)currentVideoChatId=null;
   if(activeChatId===id)activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
   saveChatSessions();renderChatHistory();renderActiveChat();
-  setChatEnabled(analysisReady&&!!latestAnalysisResult&&activeChatId===currentVideoChatId);
+  setChatEnabled(!!activeChatId);
  }
  function renderMarkdown(source){
   const decodeEntities=value=>{const node=document.createElement("textarea");node.innerHTML=String(value??"");return node.value;};
@@ -536,7 +536,7 @@
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
   chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
-  const pending=addChatMessage("model",lang==="tr"?"Gemini videoyu inceliyor...":"Gemini is reviewing the video...",false);
+  const pending=addChatMessage("model",lang==="tr"?"Clutch yanıt hazırlıyor...":"Clutch is preparing a reply...",false);
   try{
    debugLog("info","Koç sohbet isteği gönderiliyor",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
    const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message},140000);
