@@ -1,73 +1,88 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-upload-session, x-upload-offset, x-upload-command",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
+const MODEL = "gemini-3.5-flash-lite";
+const API = "https://generativelanguage.googleapis.com";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
   try {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) return json({ error: "GEMINI_API_KEY secret is not configured." }, 500);
-
-    const body = await req.json();
-    const action = body.action === "chat" ? "chat" : "enrich";
-    const language = body.language === "en" ? "English" : "Turkish";
-    const findings = Array.isArray(body.findings) ? body.findings.slice(0, 3) : [];
-    const metrics = body.metrics && typeof body.metrics === "object" ? body.metrics : {};
-    const context = String(body.context || "").slice(0, 7000);
-    const question = String(body.question || "").slice(0, 1200);
-
-    if (action === "enrich" && !findings.length) return json({ error: "No analysis findings provided." }, 400);
-    if (action === "chat" && !question.trim()) return json({ error: "Question is required." }, 400);
-
-    const system = [
-      "You are VANTAGE, a careful Valorant gameplay coach.",
-      "You did NOT see the video. You only receive timestamps, heuristic labels and pixel-difference metrics from sampled frames.",
-      "Never claim to have identified enemies, crosshair placement, shots, kills, abilities, positioning, round decisions or a definite gameplay mistake.",
-      "Pixel changes can be caused by camera movement, effects, scene changes or other visual events. Treat every inference as tentative.",
-      "Give useful, concise coaching hypotheses and practical drills. Clearly distinguish measured visual evidence from speculation.",
-      "Do not invent details. If the data is insufficient, say so.",
-      "Reply in " + language + "."
-    ].join(" ");
-
-    const task = action === "enrich"
-      ? "Add a short AI coach interpretation to this local video analysis. Mention the strongest pattern, give one practical training suggestion, and add a cautious one-sentence comment for each finding using its timestamp. Keep it concise and grounded only in the supplied data.\nFINDINGS: " + JSON.stringify(findings) + "\nMETRICS: " + JSON.stringify(metrics) + "\nLOCAL ANALYSIS CONTEXT: " + context
-      : "Answer the player's question using only the supplied analysis context. Be helpful and specific, but do not pretend the visual metrics prove a tactical mistake. If asked about something not measured, explain the limitation and suggest what evidence would be needed.\nANALYSIS CONTEXT: " + context + "\nPLAYER QUESTION: " + question;
-
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: task }] }],
-        generationConfig: { temperature: 0.45, maxOutputTokens: action === "chat" ? 550 : 650 }
-      }),
-      signal: AbortSignal.timeout(65000)
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      console.error("Gemini API error:", response.status, data);
-      const providerMessage = data?.error?.message || "Google Gemini API isteği reddetti.";
-      return json({ error: "Gemini API (" + response.status + "): " + providerMessage.slice(0, 500) }, 502);
+    const url = new URL(req.url);
+    if (url.searchParams.get("action") === "upload-chunk") {
+      const uploadUrl = req.headers.get("x-upload-session");
+      const offset = req.headers.get("x-upload-offset") || "0";
+      const command = req.headers.get("x-upload-command") || "upload";
+      if (!uploadUrl || !uploadUrl.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "Invalid Gemini upload session." }, 400);
+      const bytes = await req.arrayBuffer();
+      const upstream = await fetch(uploadUrl, { method: "POST", headers: { "Content-Length": String(bytes.byteLength), "X-Goog-Upload-Offset": offset, "X-Goog-Upload-Command": command }, body: bytes, signal: AbortSignal.timeout(55000) });
+      const raw = await upstream.text();
+      if (!upstream.ok) return json({ error: "Gemini file upload (" + upstream.status + "): " + raw.slice(0, 700) }, 502);
+      let data: unknown = {}; try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw }; }
+      return json(data);
     }
-
-    const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
-    if (!text) return json({ error: "AI returned an empty response." }, 502);
-    return json({ text });
+    const body = await req.json();
+    const action = String(body.action || "");
+    const language = body.language === "en" ? "English" : "Turkish";
+    if (action === "init-upload") {
+      const size = Number(body.fileSize), mimeType = String(body.mimeType || "");
+      if (!Number.isFinite(size) || size <= 0 || size > 500 * 1024 * 1024) return json({ error: "Video must be between 1 byte and 500 MB." }, 400);
+      if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "Unsupported video format." }, 400);
+      const start = await fetch(API + "/upload/v1beta/files", { method: "POST", headers: { "x-goog-api-key": apiKey, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": mimeType, "Content-Type": "application/json" }, body: JSON.stringify({ file: { display_name: String(body.fileName || "VANTAGE gameplay").slice(0, 120) } }), signal: AbortSignal.timeout(25000) });
+      if (!start.ok) return json({ error: "Gemini upload initialization (" + start.status + "): " + (await start.text()).slice(0, 600) }, 502);
+      const uploadUrl = start.headers.get("x-goog-upload-url");
+      if (!uploadUrl) return json({ error: "Gemini did not return a resumable upload URL." }, 502);
+      return json({ uploadUrl });
+    }
+    if (action === "file-status") {
+      const name = String(body.name || "");
+      if (!/^files\/[a-zA-Z0-9-]+$/.test(name)) return json({ error: "Invalid Gemini file ID." }, 400);
+      const response = await fetch(API + "/v1beta/" + name, { headers: { "x-goog-api-key": apiKey }, signal: AbortSignal.timeout(20000) });
+      const data = await response.json();
+      if (!response.ok) return json({ error: "Gemini file status (" + response.status + "): " + (data?.error?.message || "Unknown error") }, 502);
+      return json({ file: data });
+    }
+    if (action === "analyze-video" || action === "chat") {
+      const fileUri = String(body.fileUri || ""), mimeType = String(body.mimeType || "video/mp4");
+      if (!fileUri.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "A valid Gemini video file is required." }, 400);
+      const analysis = body.analysis && typeof body.analysis === "object" ? body.analysis : {};
+      const question = String(body.question || "").slice(0, 1800);
+      const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
+      const system = [
+        "You are VANTAGE, an expert Valorant VOD analyst and coach.",
+        "You are given the actual uploaded gameplay video as a video file part. Inspect the visual frames and audio directly; do not claim details that are not visible.",
+        "Identify whether the footage is player POV or spectator/observer mode. Spectator indicators can include observer HUD, free-camera movement, player-follow camera, multi-player HUD or broadcast overlays. Return confidence and cite visual evidence. If uncertain, say unknown.",
+        "Detect round boundaries using visible buy phase, round timer, round transition, victory/defeat screens, scoreboard and spike/round UI. Return timestamps in seconds. Do not invent exact boundaries if unclear.",
+        "Find the three most impactful actionable mistakes visible in the footage. Each must include a timestamp in seconds, what is visibly happening, why it is a mistake, its impact, and a concrete correction. Do not fabricate crosshair/enemy/ability details.",
+        "Distinguish confirmed observations from hypotheses. Prefer fewer reliable mistakes over invented ones. Reply in " + language + "."
+      ].join(" ");
+      const task = action === "analyze-video"
+        ? ["Analyze this entire Valorant gameplay video, not just a text summary.","Return ONLY valid JSON with this exact shape:",'{"summary":"short overall review","spectator":{"mode":"spectator|player|unknown","confidence":"high|medium|low","evidence":"visible evidence"},"rounds":[{"number":1,"startSeconds":0,"endSeconds":90,"result":"won|lost|unknown","summary":"brief"}],"mistakes":[{"title":"short mistake","timestampSeconds":12.5,"evidence":"what is visible","whyItMatters":"impact","correction":"what to do instead","confidence":"high|medium|low"}],"limitations":"uncertainties"}',"Return up to 3 mistakes, ordered by impact. Include all reliably detected rounds. Timestamps must be numeric seconds from the start of the uploaded video. For unknown spectator status use mode unknown. Do not use markdown fences."].join("\n")
+        : "Answer the player's question about the actual uploaded video and the structured analysis below. You may refer to visual moments and timestamps only when supported by the video. If the question asks for a moment not yet described, inspect the video to answer.\nANALYSIS: " + JSON.stringify(analysis) + "\nRECENT CHAT: " + JSON.stringify(history) + "\nPLAYER QUESTION: " + question;
+      const parts = [{ text: system + "\n" + task }, { file_data: { mime_type: mimeType, file_uri: fileUri } }];
+      const response = await fetch(API + "/v1beta/models/" + MODEL + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: action === "analyze-video" ? { temperature: 0.2, maxOutputTokens: 6500, responseMimeType: "application/json" } : { temperature: 0.45, maxOutputTokens: 1200 } }), signal: AbortSignal.timeout(130000) });
+      const data = await response.json();
+      if (!response.ok) { console.error("Gemini video API error:", response.status, data); return json({ error: "Gemini API (" + response.status + "): " + (data?.error?.message || "Request failed").slice(0, 700) }, 502); }
+      const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
+      if (!text) return json({ error: "Gemini returned an empty response." }, 502);
+      if (action === "chat") return json({ text });
+      let parsed: unknown;
+      try { parsed = JSON.parse(text); } catch {
+        const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+        try { parsed = JSON.parse(cleaned); } catch { return json({ error: "Gemini video response was not valid JSON.", raw: text.slice(0, 1000) }, 502); }
+      }
+      return json({ analysis: parsed });
+    }
+    return json({ error: "Unknown action." }, 400);
   } catch (error) {
-    console.error("AI coach function error:", error);
+    console.error("VANTAGE Gemini function error:", error);
     const detail = error instanceof Error ? error.message : String(error);
-    return json({ error: "AI coach: " + detail.slice(0, 400) }, 500);
+    return json({ error: "AI coach: " + detail.slice(0, 500) }, 500);
   }
 });
-
 function json(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" }
-  });
+  return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
