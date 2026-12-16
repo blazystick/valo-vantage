@@ -508,14 +508,19 @@
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
   if(!analysisReady||!latestAnalysisResult){notify(t("chatLocked"));return;}
-  if(!activeChatId||activeChatId!==currentVideoChatId){
-   if(!currentVideoChatId){currentVideoChatId=createChatSession(lang==="tr"?"Maç analizi":"Match review");}
-   else{notify(t("chatLocked"));return;}
-  }
-  if(!activeChatId){notify(t("chatLocked"));return;}
   if(chatBusy)return;
+  // Always route questions to the session belonging to the currently analysed video.
+  if(!currentVideoChatId||!chatSessions.some(item=>item.id===currentVideoChatId)){
+   currentVideoChatId=createChatSession(lang==="tr"?"Maç analizi":"Match review");
+  }
+  if(!currentVideoChatId){notify(t("chatLocked"));return;}
+  if(activeChatId!==currentVideoChatId){
+   activeChatId=currentVideoChatId;renderChatHistory();renderActiveChat();
+  }
+  const session=chatSessions.find(item=>item.id===currentVideoChatId);
+  if(!session){debugLog("error","Analiz sohbet oturumu bulunamadı",{currentVideoChatId,activeChatId,sessionCount:chatSessions.length});notify(t("chatError"));return;}
   chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
-  const session=activeChat();if(!session){chatBusy=false;setChatEnabled(false);return;}const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
+  const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
   const pending=addChatMessage("model",lang==="tr"?"Gemini videoyu inceliyor...":"Gemini is reviewing the video...",false);
   try{
    debugLog("info","Koç sohbet isteği gönderiliyor",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
@@ -523,7 +528,7 @@
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
    debugLog("info","Koç yanıtı alındı",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
    await animateCoachText(pending,reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
-  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");debugLog("error","Koç sohbet hatası",describeError(error));}
+  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;debugLog("error","Koç sohbet hatası",describeError(error));}
   finally{chatBusy=false;setChatEnabled(analysisReady&&!!latestAnalysisResult&&activeChatId===currentVideoChatId);field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
