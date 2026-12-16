@@ -57,14 +57,14 @@ Deno.serve(async (req) => {
     if (body?.action === "analyze-frames") {
       const frames = body?.frames;
       const duration = Number(body?.duration || 0);
-      if (!Array.isArray(frames) || frames.length < 2 || frames.length > 180) return json({ error: "Video kareleri eksik veya sınırı aşıyor. Tekrar dene." }, 400);
+      if (!Array.isArray(frames) || frames.length < 2 || frames.length > 48) return json({ error: "Video kareleri eksik veya sınırı aşıyor. Tekrar dene." }, 400);
       const parts: Array<Record<string, unknown>> = [{
-        text: "You are VANTAGE, an expert Valorant gameplay analyst. You receive sequential screenshots extracted from the player video inside the website. Each screenshot has its exact timestamp. Inspect every frame in chronological order. Use only visible evidence. Classify player POV versus spectator/observer using HUD and camera indicators. Detect round start/end boundaries from buy phases, round timers, transitions, score/result screens, spike state and HUD changes. Return timestamps in seconds from video start. If uncertain, do not invent boundaries. Find the three most impactful visible mistakes with timestamp, evidence, impact and a practical correction. Return fewer if fewer are clearly visible. Video duration: " + duration.toFixed(1) + " seconds. Return JSON only: {\"summary\":\"brief\",\"spectator\":{\"mode\":\"spectator|player|unknown\",\"confidence\":\"high|medium|low\",\"evidence\":\"brief visible evidence\"},\"rounds\":[{\"number\":1,\"startSeconds\":0,\"endSeconds\":90,\"result\":\"won|lost|unknown\",\"summary\":\"brief\"}],\"mistakes\":[{\"title\":\"brief\",\"timestampSeconds\":12.5,\"evidence\":\"visible event\",\"whyItMatters\":\"impact\",\"correction\":\"actionable fix\",\"confidence\":\"high|medium|low\"}],\"limitations\":\"brief uncertainties\"}. Include all reliably detected rounds and up to 3 mistakes. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
+        text: "You are VANTAGE, an expert Valorant gameplay analyst. You receive sequential screenshots extracted from the player video inside the website. Each screenshot has its exact timestamp. The supplied frames are selected keyframes sampled across the FULL recording, prioritizing visual transitions and periodic context. Inspect them in chronological order. Use only visible evidence. Classify player POV versus spectator/observer using HUD and camera indicators. Infer round start/end boundaries using buy phases, round timers, transitions, score/result screens, spike state and HUD changes. The keyframes are sparse: report a boundary only when supported by visible evidence, and give the closest timestamp. Return timestamps in seconds from video start. If uncertain, do not invent boundaries. Find the three most impactful visible mistakes with timestamp, evidence, impact and a practical correction. Return fewer if fewer are clearly visible. Video duration: " + duration.toFixed(1) + " seconds. Return JSON only: {\"summary\":\"brief\",\"spectator\":{\"mode\":\"spectator|player|unknown\",\"confidence\":\"high|medium|low\",\"evidence\":\"brief visible evidence\"},\"rounds\":[{\"number\":1,\"startSeconds\":0,\"endSeconds\":90,\"result\":\"won|lost|unknown\",\"summary\":\"brief\"}],\"mistakes\":[{\"title\":\"brief\",\"timestampSeconds\":12.5,\"evidence\":\"visible event\",\"whyItMatters\":\"impact\",\"correction\":\"actionable fix\",\"confidence\":\"high|medium|low\"}],\"limitations\":\"brief uncertainties\"}. Include all reliably detected rounds and up to 3 mistakes. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
       }];
       for (const frame of frames) {
         const seconds = Number(frame?.seconds);
         const data = String(frame?.data || "");
-        if (!Number.isFinite(seconds) || seconds < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length < 100 || data.length > 180000) return json({ error: "Video karelerinden biri geçersiz. Tekrar dene." }, 400);
+        if (!Number.isFinite(seconds) || seconds < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length < 100 || data.length > 100000) return json({ error: "Video karelerinden biri geçersiz. Tekrar dene." }, 400);
         parts.push({ text: "FRAME TIMESTAMP: " + seconds.toFixed(2) + " seconds" });
         parts.push({ inline_data: { mime_type: "image/jpeg", data } });
       }
@@ -73,10 +73,10 @@ Deno.serve(async (req) => {
         analysisResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
           body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 3800, responseMimeType: "application/json" } }),
-          signal: AbortSignal.timeout(110000),
+          signal: AbortSignal.timeout(140000),
         });
       } catch (error) {
-        if (error instanceof Error && error.name === "TimeoutError") return json({ error: "Gemini kare analizi zaman aşımına uğradı. Daha kısa bir video dene." }, 504);
+        if (error instanceof Error && error.name === "TimeoutError") return json({ error: "Gemini önemli kareleri analiz ederken zaman aşımına uğradı. Tekrar dene." }, 504);
         throw error;
       }
       const result = await analysisResponse.json().catch(() => ({}));
