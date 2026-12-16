@@ -676,3 +676,16 @@ body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none
 
 /* Coach personality mode selector */
 .coach-personality-switch{display:flex;align-items:center;gap:4px;padding:3px;background:#121516;border:1px solid #30383b;border-radius:6px;flex:none}.personality-option{border:1px solid transparent;border-radius:4px;background:transparent;color:#9ba3a6;padding:7px 11px;font:600 11px/1.2 var(--font);cursor:pointer;transition:background .15s,border-color .15s,color .15s}.personality-option:hover{color:#fff;border-color:#454d51}.personality-option.active{background:#303638;border-color:#596267;color:#fff}.personality-option:disabled{opacity:.55;cursor:not-allowed}@media(max-width:600px){.coach-personality-switch{align-self:flex-start}.chat-topline{flex-wrap:wrap}}
+
+/* Subtle entrance animation for the profile dropdown only */
+@keyframes profileDropdownIn {
+  from { opacity: 0; transform: translateY(-7px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+body .account-dropdown:not([hidden]) {
+  animation: profileDropdownIn 180ms cubic-bezier(.2,.75,.3,1) both !important;
+  transform-origin: top right;
+}
+@media (prefers-reduced-motion: reduce) {
+  body .account-dropdown:not([hidden]) { animation: none !important; }
+}
