@@ -822,3 +822,13 @@ body .account-dropdown:not([hidden]) {
 .admin-modal input.admin-duration-manual[hidden]{display:none!important}
 .admin-duration-help{margin:8px 0 0!important;color:#879398!important;font-size:10px!important;line-height:1.55!important}
 @media(max-width:420px){.admin-duration-presets{gap:5px}.admin-duration-choice{font-size:10px!important;padding:8px 4px!important}}
+
+
+/* Admin logs and ban details */
+.admin-view-tabs{display:flex;gap:8px;margin:18px 0 12px}
+.admin-view-tabs button{border:1px solid #39464b;background:#172024;color:#aebbc0;border-radius:5px;padding:10px 16px;font:600 11px var(--font);cursor:pointer;transition:all .2s}
+.admin-view-tabs button.is-active{color:#fff;border-color:#ff596d;background:linear-gradient(120deg,#542630,#7c303d);box-shadow:0 0 13px #ff465e40}
+.admin-ban-meta{display:block;margin-top:5px;color:#aeb9bd;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+#adminLogsView .admin-table-scroll{max-height:560px;overflow:auto}
+#adminLogsView td small{display:block;max-width:320px;white-space:normal;overflow-wrap:anywhere;color:#aab6bb}
+@media(max-width:700px){.admin-view-tabs button{flex:1;padding:10px 8px}#adminLogsView .admin-table-scroll{overflow-x:auto}}
