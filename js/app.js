@@ -442,7 +442,7 @@
  function loadChatSessions(){const key=chatStorageKey();chatSessions=[];activeChatId=null;if(!key)return;try{const saved=JSON.parse(localStorage.getItem(key)||"[]");chatSessions=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&Array.isArray(x.messages)).slice(-40):[];}catch{chatSessions=[];}}
  function activeChat(){return chatSessions.find(x=>x.id===activeChatId)||null;}
  function setPersonalityMode(mode){const session=activeChat();if(!session)return;session.personalityMode=mode==="professional"?"professional":"friendly";saveChatSessions();renderPersonalityMode();}
- function renderPersonalityMode(){const session=activeChat(),mode=session?.personalityMode==="professional"?"professional":"friendly";$("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!session||chatBusy;});}
+ function renderPersonalityMode(){const session=activeChat(),mode=session?.personalityMode==="professional"?"professional":"friendly";$$("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!session||chatBusy;});}
  function createChatSession(title){
   if(!currentAuthUser)return null;
   const id="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
@@ -523,7 +523,7 @@
    row.append(button,remove);list.append(row);
   });
  }
- $("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
+ $$("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
  $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;latestAnalysisResult=null;analysisReady=false;geminiVideoFile=null;setChatEnabled(true);}});
  renderChatHistory();renderActiveChat();
  cleanupExpiredVideoArchives();
