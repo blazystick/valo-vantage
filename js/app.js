@@ -17,7 +17,7 @@
  const t=k=>words[lang][k]||k;
   function debugLog(level,event,details){
   const stamp=new Date().toLocaleTimeString("tr-TR",{hour12:false}),prefix="[VANTAGE "+stamp+"]";
-  if(level==="error")console.error(prefix,event,details??"");else if(level==="warn")console.warn(prefix,event,details??"");else console.info(prefix,event,details??"");
+  if(level==="error")console.error(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else if(level==="warn")console.warn(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else console.info(prefix,event,details===undefined?"":JSON.stringify(details));
  }
  function describeError(error){return {name:error?.name||"Error",message:error?.message||String(error||"Bilinmeyen hata"),stack:error?.stack||null,status:error?.context?.status||null,statusText:error?.context?.statusText||null};}
  window.addEventListener("error",e=>debugLog("error","Yakalanmamış JavaScript hatası",{message:e.message,file:e.filename,line:e.lineno,column:e.colno,stack:e.error?.stack}));
@@ -119,6 +119,18 @@
    $("#setupNote").textContent=lang==="tr"?"Gemini video dosyasını hazırlıyor...":"Gemini is preparing the video...";
    uploadedFile=await waitForGeminiVideo(uploadedFile);
    geminiVideoFile={name:uploadedFile.name,uri:uploadedFile.uri,mimeType:file.type||"video/mp4"};
+   $("#setupNote").textContent=lang==="tr"?"Önce videodaki oyunu tanımlıyorum...":"Identifying the game in your video...";
+   $("#analyzeButton").textContent=lang==="tr"?"Oyun kontrol ediliyor...":"Checking game...";
+   const gameCheck=await callAiCoach({action:"classify-video",fileUri:geminiVideoFile.uri,mimeType:geminiVideoFile.mimeType,language:lang},60000);
+   debugLog("info","Oyun türü kontrolü tamamlandı",gameCheck.classification||gameCheck);
+   const gameInfo=gameCheck.classification||{};
+   if(gameInfo.isValorant!==true){
+    const detected=String(gameInfo.detectedGame||(lang==="tr"?"tanımlanamayan bir oyun":"an unidentified game"));
+    const warning=lang==="tr"?"Bu video VALORANT olarak doğrulanamadı (tespit: "+detected+"). VANTAGE yalnızca VALORANT maçlarını analiz eder. Lütfen bir VALORANT oyun kaydı yükle.":"This video could not be verified as VALORANT (detected: "+detected+"). VANTAGE only analyses VALORANT gameplay. Please upload a VALORANT match recording.";
+    $("#setupNote").textContent=warning;notify(warning);
+    debugLog("warn","VALORANT dışı veya doğrulanamayan video nedeniyle analiz durduruldu",gameInfo);
+    return;
+   }
    $("#setupNote").textContent=lang==="tr"?"Gemini maç videosunu baştan sona izleyip analiz ediyor...":"Gemini is watching and analysing the full match video...";
    $("#analyzeButton").textContent=lang==="tr"?"Video analiz ediliyor...":"Analysing video...";
    const result=await callAiCoach({action:"analyze-video",fileUri:geminiVideoFile.uri,mimeType:geminiVideoFile.mimeType,language:lang},140000);
