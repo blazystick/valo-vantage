@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.video-analysis]
 verify_jwt = true
+
+[functions.auth-gateway]
+verify_jwt = false
