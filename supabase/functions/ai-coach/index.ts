@@ -10,7 +10,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!apiKey) return json({ error: "GEMINI_API_KEY secret is not configured." }, 500);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!apiKey || !supabaseUrl || !serviceRoleKey) return json({ error: "Gemini or quota tracking is not configured." }, 500);
     const url = new URL(req.url);
     if (url.searchParams.get("action") === "upload-chunk") {
       const uploadUrl = req.headers.get("x-upload-session");
@@ -71,6 +73,13 @@ Deno.serve(async (req) => {
       let data: any = {};
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 1500));
+        const quotaResponse = await fetch(supabaseUrl + "/rest/v1/rpc/vantage_record_gemini_request", {
+          method: "POST",
+          headers: { apikey: serviceRoleKey, Authorization: "Bearer " + serviceRoleKey, "Content-Type": "application/json" },
+          body: "{}",
+        });
+        const quota = await quotaResponse.json().catch(() => ({}));
+        if (!quotaResponse.ok || quota?.allowed !== true) return json({ error: "VANTAGE Gemini request quota is exhausted. Please try again after the quota refreshes." }, 429);
         response = await fetch(API + "/v1beta/models/" + MODEL + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(130000) });
         data = await response.json().catch(() => ({}));
         if (response.ok) break;
