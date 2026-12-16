@@ -58,40 +58,108 @@ Deno.serve(async (req) => {
       const frames = body?.frames;
       const duration = Number(body?.duration || 0);
       if (!Array.isArray(frames) || frames.length < 2 || frames.length > 48) return json({ error: "Video kareleri eksik veya sınırı aşıyor. Tekrar dene." }, 400);
-      const parts: Array<Record<string, unknown>> = [{
-        text: "You are VANTAGE, a strict Valorant VOD analyst. The images are extracted locally in the browser; each has an exact timestamp and a visual-change score. FIRST classify EACH frame independently as PLAYER_POV, SPECTATOR, or UNKNOWN. Use visible HUD evidence: player ability/weapon HUD, own health/armor and ammo, first-person weapon/crosshair view support PLAYER_POV; observer controls, free camera, player-follow/broadcast layout, multiple player panels or a camera not belonging to the recorded player support SPECTATOR. Do not assume a frame is player POV merely because it shows a Valorant map. HARD EXCLUSION RULE: completely exclude every SPECTATOR frame and every UNKNOWN frame from gameplay-position, crosshair, aim, movement, peeking, utility, combat-decision and mistake analysis. Never use a spectator camera position as the user's position, never attribute the spectated player's actions to the user, and never infer a user mistake from a spectator-only moment. Only make gameplay claims when supported by one or more clearly PLAYER_POV frames. If no clear PLAYER_POV frames exist, return zero mistakes and state that the recording is spectator footage or POV could not be verified. Do not fill gaps by guessing. For rounds, use only PLAYER_POV frames too. Infer boundaries only when visible evidence supports them. The selected images are sparse; do not claim to have seen events between frames. Return timestamps in seconds from video start and use only timestamps of PLAYER_POV frames for mistakes. Also return excludedSpectatorTimestamps and playerPovTimestamps arrays. Find up to three impactful, clearly evidenced mistakes; return fewer if warranted. Video duration: " + duration.toFixed(1) + " seconds. Return JSON only: {\"summary\":\"brief\",\"spectator\":{\"mode\":\"spectator|player|unknown\",\"confidence\":\"high|medium|low\",\"evidence\":\"brief visible evidence\"},\"rounds\":[{\"number\":1,\"startSeconds\":0,\"endSeconds\":90,\"result\":\"won|lost|unknown\",\"summary\":\"brief\"}],\"mistakes\":[{\"title\":\"brief\",\"timestampSeconds\":12.5,\"evidence\":\"visible event\",\"whyItMatters\":\"impact\",\"correction\":\"actionable fix\",\"confidence\":\"high|medium|low\"}],\"limitations\":\"brief uncertainties\"}. Include all reliably detected rounds and up to 3 mistakes. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
-      }];
       for (const frame of frames) {
         const seconds = Number(frame?.seconds);
         const data = String(frame?.data || "");
-        if (!Number.isFinite(seconds) || seconds < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length < 100 || data.length > 100000) return json({ error: "Video karelerinden biri geçersiz. Tekrar dene." }, 400);
-        parts.push({ text: "FRAME TIMESTAMP: " + seconds.toFixed(2) + " seconds. VISUAL_CHANGE_SCORE: " + Number(frame?.changeScore || 0).toFixed(4) + ". The score is only a sampling hint, not proof of a gameplay event." });
-        parts.push({ inline_data: { mime_type: "image/jpeg", data } });
+        if (!Number.isFinite(seconds) || seconds < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length < 100 || data.length > 150000) return json({ error: "Video karelerinden biri geçersiz. Tekrar dene." }, 400);
+      }
+
+      // Pass 1: classify every sampled frame. Ambiguous frames are deliberately excluded.
+      const classifyParts: Array<Record<string, unknown>> = [{
+        text: "You are a strict VALORANT POV classifier. For every attached screenshot, classify the frame independently. PLAYER_POV means the camera is clearly the recorded player's own first-person view and the player's own HUD/weapon/crosshair is visible. SPECTATOR means observer/free camera, player-follow broadcast camera, multi-player broadcast panels, or a camera clearly following another player. UNKNOWN means the POV cannot be proven from the screenshot. A map view alone is NEVER enough to call PLAYER_POV. When unsure, choose UNKNOWN, not PLAYER_POV. Do not infer the camera from neighboring frames. Return JSON only in this exact shape: {\"frames\":[{\"timestampSeconds\":1.25,\"classification\":\"PLAYER_POV|SPECTATOR|UNKNOWN\",\"confidence\":\"high|medium|low\",\"evidence\":\"short visible reason\"}]}. Include one classification for every supplied timestamp, with no omissions. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
+      }];
+      for (const frame of frames) {
+        classifyParts.push({ text: "FRAME TIMESTAMP: " + Number(frame.seconds).toFixed(2) + " seconds" });
+        classifyParts.push({ inline_data: { mime_type: "image/jpeg", data: String(frame.data) } });
+      }
+      let classifyResponse: Response;
+      try {
+        classifyResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+          body: JSON.stringify({ contents: [{ role: "user", parts: classifyParts }], generationConfig: { temperature: 0, maxOutputTokens: 2600, responseMimeType: "application/json" } }),
+          signal: AbortSignal.timeout(55000),
+        });
+      } catch (error) {
+        if (error instanceof Error && error.name === "TimeoutError") return json({ error: "POV/spectator kare sınıflandırması zaman aşımına uğradı. Tekrar dene." }, 504);
+        throw error;
+      }
+      const classifyResult = await classifyResponse.json().catch(() => ({}));
+      if (!classifyResponse.ok) {
+        console.error("Gemini POV classification failed:", classifyResponse.status, classifyResult?.error?.message || "");
+        return json({ error: "POV kareleri sınıflandırılamadı (HTTP " + classifyResponse.status + "): " + (classifyResult?.error?.message || "") }, 502);
+      }
+      const classifyText = classifyResult?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
+      if (!classifyText) return json({ error: "POV sınıflandırması boş yanıt döndürdü." }, 502);
+      let classificationData: any;
+      try { classificationData = JSON.parse(classifyText); } catch {
+        const cleaned = classifyText.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+        try { classificationData = JSON.parse(cleaned); } catch { return json({ error: "POV sınıflandırma sonucu okunamadı." }, 502); }
+      }
+      const classifications = Array.isArray(classificationData?.frames) ? classificationData.frames : [];
+      const findClassification = (seconds: number) => classifications.find((item: any) => Math.abs(Number(item?.timestampSeconds) - seconds) < 0.08);
+      const playerFrames = frames.filter(frame => {
+        const item = findClassification(Number(frame.seconds));
+        return String(item?.classification || "").toUpperCase() === "PLAYER_POV" && ["high", "medium"].includes(String(item?.confidence || "").toLowerCase());
+      });
+      const spectatorTimes = frames.filter(frame => String(findClassification(Number(frame.seconds))?.classification || "").toUpperCase() === "SPECTATOR").map(frame => Number(frame.seconds));
+      const playerTimes = playerFrames.map(frame => Number(frame.seconds));
+      if (playerFrames.length < 2) {
+        const allSpectator = spectatorTimes.length >= frames.length * 0.7;
+        return json({
+          status: "complete",
+          framesAnalyzed: frames.length,
+          framesUsedForGameplay: 0,
+          analysis: {
+            summary: allSpectator ? "Kayıtta oyuncunun kendi POV görüntüsü yerine spectator/observer görüntüsü tespit edildi." : "Oyuncunun kendi POV görüntüsü yeterli güvenle doğrulanamadı; yanlış konum veya hareket atfetmemek için oyun hatası üretilmedi.",
+            spectator: { mode: allSpectator ? "spectator" : "unknown", confidence: "high", evidence: "Her kare ayrı sınıflandırıldı; spectator ve belirsiz kareler oyun analizi dışında bırakıldı." },
+            rounds: [],
+            mistakes: [],
+            limitations: "Spectator veya POV'si belirsiz kareler oyuncunun konumu, nişanı ya da kararları olarak kullanılmadı."
+          },
+          excludedSpectatorTimestamps: spectatorTimes,
+          playerPovTimestamps: playerTimes
+        });
+      }
+
+      // Pass 2: only verified player-POV frames are sent to gameplay analysis.
+      const analysisParts: Array<Record<string, unknown>> = [{
+        text: "You are VANTAGE, an expert Valorant gameplay analyst. Every attached frame has already passed a separate POV classifier as PLAYER_POV with high or medium confidence. Analyze ONLY these verified player POV frames. Never infer anything from spectator footage; spectator and unknown frames were removed before this request and must not be reconstructed or guessed. Use only visible evidence. The frames are sparse keyframes sampled across the full recording, prioritizing visual transitions and periodic context. Do not claim to have seen events between frames. Evaluate only clearly visible player decisions, positioning, crosshair placement, aim, peeking, utility, combat timing and awareness. Infer round boundaries only when supported by visible player POV evidence. Return timestamps in seconds from video start and use only supplied frame timestamps for mistakes. If a mistake is not clearly supported, omit it. Return JSON only: {\"summary\":\"brief overall review\",\"spectator\":{\"mode\":\"player\",\"confidence\":\"high\",\"evidence\":\"frames independently classified as player POV\"},\"rounds\":[{\"number\":1,\"startSeconds\":0,\"endSeconds\":90,\"result\":\"won|lost|unknown\",\"summary\":\"brief\"}],\"mistakes\":[{\"title\":\"brief\",\"timestampSeconds\":12.5,\"evidence\":\"what is visibly happening\",\"whyItMatters\":\"impact\",\"correction\":\"actionable fix\",\"confidence\":\"high|medium\"}],\"limitations\":\"uncertainties\"}. Include up to 3 impactful mistakes, ordered by impact. Video duration: " + duration.toFixed(1) + " seconds. Reply in " + (body?.language === "en" ? "English" : "Turkish") + "."
+      }];
+      for (const frame of playerFrames) {
+        analysisParts.push({ text: "VERIFIED PLAYER POV FRAME: " + Number(frame.seconds).toFixed(2) + " seconds. VISUAL_CHANGE_SCORE: " + Number(frame.changeScore || 0).toFixed(4) + ". The score is only a sampling hint, not proof of a gameplay event." });
+        analysisParts.push({ inline_data: { mime_type: "image/jpeg", data: String(frame.data) } });
       }
       let analysisResponse: Response;
       try {
         analysisResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-          body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 3800, responseMimeType: "application/json" } }),
-          signal: AbortSignal.timeout(140000),
+          body: JSON.stringify({ contents: [{ role: "user", parts: analysisParts }], generationConfig: { temperature: 0.1, maxOutputTokens: 3800, responseMimeType: "application/json" } }),
+          signal: AbortSignal.timeout(55000),
         });
       } catch (error) {
-        if (error instanceof Error && error.name === "TimeoutError") return json({ error: "Gemini önemli kareleri analiz ederken zaman aşımına uğradı. Tekrar dene." }, 504);
+        if (error instanceof Error && error.name === "TimeoutError") return json({ error: "Oyun anları analiz edilirken zaman aşımına uğradı. Tekrar dene." }, 504);
         throw error;
       }
       const result = await analysisResponse.json().catch(() => ({}));
       if (!analysisResponse.ok) {
-        console.error("Gemini frame analysis failed:", analysisResponse.status, result?.error?.message || "");
-        return json({ error: "Gemini kareleri analiz edemedi (HTTP " + analysisResponse.status + "): " + (result?.error?.message || "") }, 502);
+        console.error("Gemini player-POV frame analysis failed:", analysisResponse.status, result?.error?.message || "");
+        return json({ error: "Gemini oyuncu POV karelerini analiz edemedi (HTTP " + analysisResponse.status + "): " + (result?.error?.message || "") }, 502);
       }
       const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
-      if (!rawText) return json({ error: "Gemini karelerden analiz sonucu üretemedi." }, 502);
+      if (!rawText) return json({ error: "Gemini oyuncu POV karelerinden analiz sonucu üretemedi." }, 502);
       let parsed: any;
       try { parsed = JSON.parse(rawText); } catch {
-        const cleaned = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+        const cleaned = rawText.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
         try { parsed = JSON.parse(cleaned); } catch { return json({ error: "Gemini analiz sonucu okunamadı. Tekrar dene." }, 502); }
       }
-      return json({ status: "complete", analysis: parsed, framesAnalyzed: frames.length });
+      parsed.spectator = parsed.spectator || { mode: "player", confidence: "high", evidence: "Only independently verified player POV frames were analysed." };
+      parsed.excludedSpectatorTimestamps = spectatorTimes;
+      parsed.playerPovTimestamps = playerTimes;
+      parsed.mistakes = Array.isArray(parsed.mistakes) ? parsed.mistakes.filter((item: any) => {
+        const sec = Number(item?.timestampSeconds);
+        return Number.isFinite(sec) && playerTimes.some((stamp: number) => Math.abs(stamp - sec) <= 1.5);
+      }).slice(0, 3) : [];
+      return json({ status: "complete", analysis: parsed, framesAnalyzed: frames.length, framesUsedForGameplay: playerFrames.length, excludedSpectatorFrames: spectatorTimes.length });
     }
     if (body?.action === "start") {
       const mimeType = String(body?.mimeType || "");
