@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/blazystick/valo-vantage/main/Vantage-Logo.png" alt="VANTAGE logo" width="180">
 
-<img src="https://raw.githubusercontent.com/blazystick/valo-vantage/main/social-preview.svg" alt="VANTAGE platform preview" width="100%">
+<img src="https://raw.githubusercontent.com/blazystick/valo-vantage/main/image.png" alt="VANTAGE platform preview" width="100%">
 
 # VANTAGE
 
@@ -16,7 +16,7 @@ A clean, dark-themed VALORANT coaching platform designed to help players underst
 
 ## Website preview
 
-The banner above introduces VANTAGE's visual identity and core features. A real in-browser screenshot will be added after the live Pages deployment is available.
+The screenshot below shows the actual VANTAGE website interface. It is presented directly from the project's own screenshot, without generated interface elements.
 
 ## What is VANTAGE?
 
