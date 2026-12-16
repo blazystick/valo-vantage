@@ -632,3 +632,12 @@ body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none
  .profile-copy strong{max-width:83px}
  .coach-identity{padding:10px 12px}
 }
+
+
+/* More compact spacing in coach replies */
+.chat-messages .rich-message{line-height:1.5!important}
+.chat-messages .rich-message p{margin:3px 0!important;line-height:1.5!important}
+.chat-messages .rich-message h3,.chat-messages .rich-message h4,.chat-messages .rich-message h5{margin:11px 0 4px!important;line-height:1.3!important}
+.chat-messages .rich-message ul,.chat-messages .rich-message ol{margin:4px 0!important;padding-left:19px!important}
+.chat-messages .rich-message li{margin:2px 0!important;line-height:1.5!important}
+.chat-messages .user-message .rich-message{line-height:1.5!important}
