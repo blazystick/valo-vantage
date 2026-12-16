@@ -38,9 +38,6 @@ Watch your recording, explore marked moments on the timeline, and read the analy
 ### Accounts and personal settings
 Create an account, sign in, and manage your account details from the website.
 
-### Administration
-A dedicated admin area provides account management, moderation tools, and analysis logs.
-
 ### Turkish and English
 Switch between Turkish and English through the language selector.
 
