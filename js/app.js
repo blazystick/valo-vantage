@@ -447,15 +447,22 @@
   out=out.replace(/(?:^|\n)([-*] .+(?:\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
   return out.replace(/\n/g,"<br>");
  }
- function addChatMessage(role,message,save=true,showVideoSource=false){
+ async function animateCoachText(element,message){
+  const textValue=String(message||"");element.innerHTML="";
+  const step=5,delay=12;
+  for(let i=0;i<textValue.length;i+=step){element.innerHTML=renderMarkdown(textValue.slice(0,i+step));$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;await new Promise(resolve=>setTimeout(resolve,delay));}
+  element.innerHTML=renderMarkdown(textValue);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
+ }
+ function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
   if(showVideoSource&&role==="model"){const session=activeChat();if(session?.videoName){const source=document.createElement("a");source.className="chat-video-source-link";source.href="#reviewCard";source.textContent=(lang==="tr"?"VİDEO: ":"VIDEO: ")+session.videoName;source.title=lang==="tr"?"Bu sohbetin bağlı olduğu videoya git":"Jump to the video linked to this chat";source.addEventListener("click",event=>{event.preventDefault();openArchivedVideo(session.id);});row.append(source);}}
   const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
   const body=document.createElement("div");body.className="message-body";
   const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
-  const content=document.createElement("div");content.className="rich-message";content.innerHTML=renderMarkdown(message);
+  const content=document.createElement("div");content.className="rich-message";content.innerHTML=animate?"":renderMarkdown(message);
   body.append(name,content);row.append(avatar,body);$("#chatMessages").append(row);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
   if(save){const session=activeChat();if(session){session.messages.push({role,text:message,at:new Date().toISOString()});saveChatSessions();}}
+  if(animate)animateCoachText(content,message);
   return content;
  }
  function renderActiveChat(){
@@ -481,7 +488,12 @@
  async function sendCoachMessage(e){
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
-  if(!analysisReady||!latestAnalysisResult||!activeChatId||activeChatId!==currentVideoChatId){notify(t("chatLocked"));return;}
+  if(!analysisReady||!latestAnalysisResult){notify(t("chatLocked"));return;}
+  if(!activeChatId||activeChatId!==currentVideoChatId){
+   if(!currentVideoChatId){currentVideoChatId=createChatSession(lang==="tr"?"Maç analizi":"Match review");}
+   else{notify(t("chatLocked"));return;}
+  }
+  if(!activeChatId){notify(t("chatLocked"));return;}
   if(chatBusy)return;
   chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
   const session=activeChat();if(!session){chatBusy=false;setChatEnabled(false);return;}const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
