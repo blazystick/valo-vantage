@@ -30,7 +30,7 @@
  }
  window.addEventListener("error",e=>debugLog("error","Yakalanmamış JavaScript hatası",{message:e.message,file:e.filename,line:e.lineno,column:e.colno,stack:e.error?.stack}));
  window.addEventListener("unhandledrejection",e=>debugLog("error","Yakalanmamış Promise hatası",describeError(e.reason)));
-  function notify(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
+  function notify(msg){const adminModal=$("#adminActionModal");if(adminModal&&!adminModal.hidden){let notice=$("#adminInlineNotice",adminModal);if(!notice){notice=document.createElement("div");notice.id="adminInlineNotice";notice.className="admin-inline-notice";notice.setAttribute("role","alert");$("#adminActionForm",adminModal).prepend(notice);}notice.textContent=msg;notice.classList.remove("is-visible");void notice.offsetWidth;notice.classList.add("is-visible");return;}toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
  function setLanguage(value){
   lang=value==="en"?"en":"tr";try{localStorage.setItem("vantage_language",lang);}catch{}document.documentElement.lang=lang;document.title=lang==="tr"?"VANTAGE — Maç Analizi":"VANTAGE — Match Review";
   $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
