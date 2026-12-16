@@ -144,7 +144,7 @@ footer span:last-child{letter-spacing:0}
 /* Açılır hesap alanı */
 .account-wrap{position:relative}
 .account-name{display:inline-flex;align-items:center;justify-content:center;min-width:112px;text-align:center}
-.account-dropdown{position:absolute;right:0;top:calc(100% + 10px);z-index:45;width:min(320px,calc(100vw - 28px));padding:14px 16px;background:#191c1e;border:1px solid #3a4043;border-radius:7px;box-shadow:0 16px 45px rgba(0,0,0,.4)}
+.account-dropdown{position:absolute;right:0;top:calc(100% + 10px);z-index:45;width:min(320px,calc(100vw - 28px));padding:14px 16px;background:#191c1e;border:1px solid #3a4043;border-radius:7px;box-shadow:none}
 .account-section{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #303538}
 .account-value{display:flex;flex-direction:column;gap:5px;min-width:0}
 .account-field-label{font-size:10px;color:#8f979a}
