@@ -600,11 +600,3 @@ footer span:last-child{letter-spacing:0}
 .chat-form button#sendChatButton:disabled{background:#303639!important;color:#80898d!important}
 .chat-status{color:#a1a8ab!important}
 @media(max-width:760px){.chat-sidebar{background:var(--panel2)!important}.chat-main,.chat-messages{background:var(--panel)!important}.chat-compose-area,.chat-topline{background:var(--panel2)!important}}
-
-.capacity-meter{margin-top:15px;padding:12px 14px;background:#151819;border:1px solid #303638;border-radius:6px}
-.capacity-heading{display:flex;align-items:center;gap:8px;font-size:10px;color:#d8dcdd}
-.capacity-indicator{width:7px;height:7px;border-radius:50%;background:#72c58b;box-shadow:0 0 8px #72c58b66;flex:none}
-#capacityUpdated{margin-left:auto;color:#737b7e;font-size:9px;font-variant-numeric:tabular-nums}
-#capacityText{font-size:12px;font-weight:600;color:#f0f1f1;margin:8px 0 5px}
-.capacity-meter small{display:block;font-size:9px;line-height:1.5;color:#828a8d}
-@media(max-width:700px){.capacity-meter{padding:11px}.capacity-heading{font-size:10px}#capacityText{font-size:11px}}
