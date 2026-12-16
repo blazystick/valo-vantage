@@ -161,7 +161,7 @@
  }
  function chooseCompressionHeight(file,duration){
   const mb=file.size/1048576,minutes=Math.max(1,duration/60),rate=mb/minutes;
-  const height=rate>=30?480:rate>=15?720:1080;
+  const height=duration>15*60?480:rate>=30?480:rate>=15?720:1080;
   debugLog("info","Uyarlamalı video kalitesi seçildi",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
   return height;
  }
@@ -187,7 +187,7 @@
  async function uploadAndAnalyzeVideoSegments(file){
   const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5,duration=selectedVideoDuration,mbSize=file.size/1048576;
   const shouldSegment=duration>20*60;
-  const shouldCompress=shouldSegment||file.size>150*1048576;
+  const shouldCompress=duration>15*60||file.size>150*1048576;
   const count=shouldSegment?Math.max(2,Math.ceil((duration-OVERLAP_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS))):1;
   const targetHeight=shouldCompress?chooseCompressionHeight(file,duration):null;
   debugLog("info","Uyarlamalı analiz akışı başladı",{durationSeconds:duration,sourceSizeMB:Number(mbSize.toFixed(1)),shouldCompress,shouldSegment,segmentCount:count,targetHeight,analysisConcurrency:2});
