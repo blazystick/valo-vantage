@@ -34,7 +34,7 @@
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
   $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
-  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=createChatSession(file.name);setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
  function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
  let geminiVideoFile=null;
@@ -62,7 +62,7 @@
   analysisBusy=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=lang==="tr"?"Gemini hazırlanıyor...":"Preparing Gemini...";$("#setupNote").textContent=lang==="tr"?"Video Gemini'ye gönderiliyor...":"Sending video to Gemini...";$("#analyzeButton").classList.add("is-loading");
   try{geminiVideoFile=await uploadVideoToGemini(file);$("#setupNote").textContent=lang==="tr"?"Gemini videoyu görüntüleyerek analiz ediyor...":"Gemini is visually analysing the video...";
    const result=await callAiCoach({action:"analyze-video",language:lang,fileUri:geminiVideoFile.fileUri,mimeType:geminiVideoFile.mimeType},140000);if(!result.analysis||typeof result.analysis!=="object")throw new Error("Gemini geçerli bir analiz döndürmedi.");
-   latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);renderAnalysis(latestAnalysisResult);analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=lang==="tr"?"Gemini video analizini tamamladı.":"Gemini video analysis complete.";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
+   latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);renderAnalysis(latestAnalysisResult);analysisReady=true;setChatEnabled(activeChatId===currentVideoChatId);renderChatHistory();$("#setupNote").textContent=lang==="tr"?"Gemini video analizini tamamladı.":"Gemini video analysis complete.";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
   }catch(error){console.error("VANTAGE Gemini video analysis error:",error);const message=String(error.message||t("analysisFailed"));$("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");notify(message);}
   finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
@@ -80,8 +80,10 @@
   if(result.limitations){const p=document.createElement("p");p.className="analysis-limitations";p.textContent=result.limitations;box.append(p);}
  }
   function setChatEnabled(enabled){
-  $("#chatInput").disabled=!enabled;$("#chatForm button").disabled=!enabled;
-  $("#chatInput").placeholder=enabled?t("chatPlaceholder"):t("chatLocked");
+  const ready=!!enabled&&analysisReady&&!!geminiVideoFile&&!!activeChatId;
+  $("#chatInput").disabled=!ready;$("#chatForm button").disabled=!ready;
+  $("#chatInput").placeholder=ready?t("chatPlaceholder"):t("chatLocked");
+  const status=$(".chat-status");if(status){status.querySelector(".status-dot").classList.toggle("muted",!ready);status.querySelector("[data-i18n='notConnected']").textContent=ready?(lang==="tr"?"Gemini çevrimiçi":"Gemini online"):(lang==="tr"?"Analiz bekleniyor":"Waiting for analysis");}
  }
  input.addEventListener("change",event=>{
   const file=event.currentTarget.files&&event.currentTarget.files[0];
@@ -98,38 +100,68 @@
  zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
  $("#removeFile").addEventListener("click",()=>{
   input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");
-  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;aiEnrichmentStarted=false;setChatEnabled(false);chatHistory.length=0;
+  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);
   if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
- const chatHistory=[];let chatBusy=false;
+ const CHAT_STORAGE_KEY="vantage_chat_sessions_v1";
+ let chatSessions=[];let activeChatId=null;let chatBusy=false;
+ function saveChatSessions(){try{localStorage.setItem(CHAT_STORAGE_KEY,JSON.stringify(chatSessions.slice(-40)));}catch(error){console.warn("Could not save chat history",error);}}
+ function loadChatSessions(){try{const saved=JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY)||"[]");chatSessions=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&Array.isArray(x.messages)).slice(-40):[];}catch{chatSessions=[];}}
+ function activeChat(){return chatSessions.find(x=>x.id===activeChatId)||null;}
+ function createChatSession(title){
+  const id="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),createdAt:new Date().toISOString(),messages:[]});
+  activeChatId=id;saveChatSessions();renderChatHistory();renderActiveChat();return id;
+ }
  function renderMarkdown(source){
   const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-  let out=esc(source||"");out=out.replace(/```([\s\S]*?)```/g,"<pre><code>$1</code></pre>");
+  let out=esc(source||"");
+  out=out.replace(/```([\\s\\S]*?)```/g,"<pre><code>$1</code></pre>");
   out=out.replace(/^### (.+)$/gm,"<h5>$1</h5>").replace(/^## (.+)$/gm,"<h4>$1</h4>").replace(/^# (.+)$/gm,"<h3>$1</h3>");
-  out=out.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  out=out.replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
   out=out.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
-  out=out.replace(/(?:^|\n)([-*] .+(?:\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
-  return out.replace(/\n/g,"<br>");
+  out=out.replace(/(?:^|\\n)([-*] .+(?:\\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
+  return out.replace(/\\n/g,"<br>");
  }
- function addChatMessage(role,message){
-  const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
-  const body=document.createElement("div");body.className="message-body";const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
-  const content=document.createElement("div");content.className="rich-message";content.innerHTML=renderMarkdown(message);body.append(name,content);row.append(avatar,body);$("#chatMessages").append(row);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;return content;
+ function addChatMessage(role,message,save=true){
+  const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
+  const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
+  const body=document.createElement("div");body.className="message-body";
+  const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
+  const content=document.createElement("div");content.className="rich-message";content.innerHTML=renderMarkdown(message);
+  body.append(name,content);row.append(avatar,body);$("#chatMessages").append(row);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
+  if(save){const session=activeChat();if(session){session.messages.push({role,text:message,at:new Date().toISOString()});saveChatSessions();}}
+  return content;
  }
- function formatChatSelection(format){
-  const f=$("#chatInput"),s=f.selectionStart,e=f.selectionEnd,selected=f.value.slice(s,e)||"metin";let insert=selected;
-  if(format==="bold")insert="**"+selected+"**";else if(format==="italic")insert="*"+selected+"*";else if(format==="heading")insert="## "+selected;else if(format==="list")insert="- "+selected;else if(format==="quote")insert="> "+selected;
-  f.setRangeText(insert,s,e,"select");f.focus();
+ function renderActiveChat(){
+  const box=$("#chatMessages");box.replaceChildren();const session=activeChat();
+  if(!session){const empty=document.createElement("div");empty.className="chat-empty";empty.textContent=lang==="tr"?"Sohbet geçmişinden bir konuşma seç veya yeni sohbet başlat.":"Choose a conversation or start a new chat.";box.append(empty);return;}
+  if(!session.messages.length){const empty=document.createElement("div");empty.className="chat-empty";empty.innerHTML="<span class='chat-empty-mark'>V.</span><strong>VANTAGE</strong><p>"+(lang==="tr"?"Maçını analiz ettikten sonra oyun hakkında istediğin her şeyi sorabilirsin.":"Analyse your match, then ask anything about your gameplay.")+"</p>";box.append(empty);return;}
+  session.messages.forEach(m=>addChatMessage(m.role,m.text,false));
  }
- $$("[data-chat-format]").forEach(btn=>btn.addEventListener("click",()=>formatChatSelection(btn.dataset.chatFormat)));
- $("#chatFontSize").addEventListener("change",e=>{const f=$("#chatInput"),s=f.selectionStart,en=f.selectionEnd,txt=f.value.slice(s,en)||"metin",tag=e.target.value;f.setRangeText(tag==="normal"?txt:("#".repeat(tag==="h1"?1:tag==="h2"?2:3)+" "+txt),s,en,"select");f.focus();});
+ function renderChatHistory(){
+  const list=$("#chatHistoryList");if(!list)return;list.replaceChildren();
+  if(!chatSessions.length){const empty=document.createElement("p");empty.className="history-empty";empty.textContent=lang==="tr"?"Henüz sohbet yok":"No chats yet";list.append(empty);return;}
+  [...chatSessions].reverse().forEach(session=>{const button=document.createElement("button");button.type="button";button.className="history-item"+(session.id===activeChatId?" active":"");button.textContent=session.title||"Sohbet";button.title=button.textContent;button.addEventListener("click",()=>{activeChatId=session.id;renderChatHistory();renderActiveChat();setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);});list.append(button);});
+ }
+ let currentVideoChatId=null;
+ $("#newChatButton").addEventListener("click",()=>{createChatSession(lang==="tr"?"Yeni sohbet":"New chat");currentVideoChatId=null;setChatEnabled(false);});
+ loadChatSessions();activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;renderChatHistory();renderActiveChat();
  async function sendCoachMessage(e){
-  e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}if(!analysisReady||!geminiVideoFile){notify(t("chatLocked"));return;}if(chatBusy)return;
-  chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);chatHistory.push({role:"user",text:message});const pending=addChatMessage("model",lang==="tr"?"Gemini videoyu tekrar inceliyor...":"Gemini is reviewing the video...");
-  try{const result=await callAiCoach({action:"chat",language:lang,fileUri:geminiVideoFile.fileUri,mimeType:geminiVideoFile.mimeType,analysis:latestAnalysisResult,history:chatHistory,question:message},140000);const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");pending.innerHTML=renderMarkdown(reply);chatHistory.push({role:"model",text:reply});}
-  catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");console.error("VANTAGE Gemini chat error:",error);}
-  finally{chatBusy=false;field.disabled=false;$("#chatForm button").disabled=false;field.focus();}
+  e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
+  if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
+  if(!analysisReady||!geminiVideoFile||!activeChatId||activeChatId!==currentVideoChatId){notify(t("chatLocked"));return;}
+  if(chatBusy)return;
+  chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
+  const session=activeChat();const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
+  const pending=addChatMessage("model",lang==="tr"?"Gemini videoyu inceliyor...":"Gemini is reviewing the video...",false);
+  try{
+   const result=await callAiCoach({action:"chat",language:lang,fileUri:geminiVideoFile.fileUri,mimeType:geminiVideoFile.mimeType,analysis:latestAnalysisResult,history,question:message},140000);
+   const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
+   pending.innerHTML=renderMarkdown(reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
+  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");console.error("VANTAGE Gemini chat error:",error);}
+  finally{chatBusy=false;setChatEnabled(analysisReady&&!!geminiVideoFile&&activeChatId===currentVideoChatId);field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
 
