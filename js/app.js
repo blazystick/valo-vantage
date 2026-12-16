@@ -33,182 +33,55 @@
   if(file.size>500*1024*1024){notify(t("tooLarge"));input.value="";return}
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
-  $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
+  $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
   $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;aiEnrichmentStarted=false;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
- function buildFeedbackBank(){
-  const openings=["Bu bölümde","Bu zaman aralığında","Kayıtta görünen bu kısımda","Bu görüntü dizisinde","Maç kaydının bu noktasında","İncelenen kesitte","Bu örnekte","Bu sahnede","Bu bölümün genelinde","Buradaki oynanışta"];
-  const causes=["kamera hareketi oldukça sert","görüntü merkezindeki değişim belirgin","nişangâh çevresindeki görüntü sık değişiyor","görüntü hareketi kısa aralıklarla yükseliyor","merkez bölgedeki hareket dış bölgelere göre yoğun","kamera kontrolü tutarlı görünmüyor","görüntüde ani yön değişimleri öne çıkıyor","merkez çevresindeki görsel istikrar düşük","hareket yoğunluğu uzun süre yüksek kalıyor","görüntü geçişleri oldukça keskin"];
-  const actions=["daha kontrollü fare hareketleriyle oyna ve küçük düzeltmeleri tercih et","nişangâhını mümkün olduğunca sabit bir hatta tutmaya çalış","ani büyük dönüşler yerine kontrollü ve kısa düzeltmeler yap","fare hassasiyetini ve el hareketlerinin tutarlılığını gözden geçir","hedef ararken ekranı gereksiz yere taramamaya çalış","önce görüşünü sabitle, ardından küçük düzeltmeler uygula","aynı hassasiyetle kontrollü takip çalışmaları yap","kısa ve düzenli aim antrenmanlarıyla bu hareketi azaltmayı dene","gereksiz kamera hareketlerini azaltıp daha sakin oynamayı dene","bu bölümü tekrar izleyerek fare hareketinin neden hızlandığını kontrol et"];
-  const bank=[];
-  for(const opening of openings) for(const cause of causes) for(const action of actions) for(let n=0;n<3;n++){
-   bank.push({title:["Kamera kontrolü","Nişangâh istikrarı","Ani fare hareketleri"][n],explanation:opening+" "+cause+". Bu tek başına bir oyun hatasını kanıtlamaz; ancak kontrol tutarlılığını geliştirmek için incelenmeye değer. Öneri: "+action+"."});
+ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+ let geminiVideoFile=null;
+ async function callAiCoach(payload,timeoutMs=140000){
+  if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
+  let timer;try{const result=await Promise.race([supabaseClient.functions.invoke("ai-coach",{body:payload}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği zaman aşımına uğradı.")),timeoutMs);})]);
+   const {data,error}=result;if(error){let detail=error.message||"Edge Function hatası.";if(error.context&&typeof error.context.json==="function"){try{const body=await error.context.json();detail=body.error||body.message||detail;}catch{}}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data||{};
+  }finally{clearTimeout(timer);}
+ }
+ async function uploadVideoToGemini(file){
+  const init=await callAiCoach({action:"init-upload",fileName:file.name,fileSize:file.size,mimeType:file.type||"video/mp4"},45000);if(!init.uploadUrl)throw new Error("Gemini yükleme oturumu başlatılamadı.");
+  const {data,error}=await supabaseClient.auth.getSession();if(error||!data?.session?.access_token)throw new Error("Video analizi için hesabına giriş yapmalısın.");
+  const token=data.session.access_token,chunkSize=4*1024*1024;let finalFile=null;
+  for(let offset=0;offset<file.size;offset+=chunkSize){const end=Math.min(file.size,offset+chunkSize),last=end>=file.size;
+   const response=await fetch(SUPABASE_URL+"/functions/v1/ai-coach?action=upload-chunk",{method:"POST",headers:{"apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+token,"Content-Type":"application/octet-stream","x-upload-session":init.uploadUrl,"x-upload-offset":String(offset),"x-upload-command":last?"upload, finalize":"upload"},body:file.slice(offset,end)});
+   const data=await response.json().catch(()=>({}));if(!response.ok||data.error)throw new Error(data.error||("Video yüklenemedi (HTTP "+response.status+")."));if(last)finalFile=data.file||data;
+   $("#setupNote").textContent=(lang==="tr"?"Gemini'ye video yükleniyor: ":"Uploading video to Gemini: ")+Math.min(100,Math.round(end/file.size*100))+"%";
   }
-  return bank;
+  const name=finalFile?.name;if(!name)throw new Error("Gemini dosya kimliği döndürmedi.");let active=finalFile;$("#setupNote").textContent=lang==="tr"?"Gemini videoyu işliyor...":"Gemini is processing the video...";
+  for(let i=0;i<120;i++){const status=await callAiCoach({action:"file-status",name},35000);active=status.file||active;if(active.state==="ACTIVE")break;if(active.state==="FAILED")throw new Error("Gemini video dosyasını işleyemedi.");if(i===119)throw new Error("Gemini video işleme zaman aşımına uğradı.");await new Promise(resolve=>setTimeout(resolve,3000));}
+  if(!active.uri)throw new Error("Gemini video adresini döndürmedi.");return {fileUri:active.uri,mimeType:active.mimeType||file.type||"video/mp4",name};
  }
- const feedbackBank=buildFeedbackBank();
- function formatClock(seconds){
-  const s=Math.max(0,Math.floor(seconds));
-  return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
- }
- async function runLocalVideoAnalysis(file){
-  const video=document.createElement("video"),objectUrl=URL.createObjectURL(file);
-  video.preload="auto";video.muted=true;video.playsInline=true;video.src=objectUrl;
-  try{
-   await new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(new Error("Video bilgileri okunamadı.")),25000);
-    video.onloadedmetadata=()=>{clearTimeout(timeout);resolve();};
-    video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video açılamadı. MP4 veya WEBM formatında tekrar dene."));};
-   });
-   const duration=video.duration;
-   if(!Number.isFinite(duration)||duration<=0)throw new Error("Video süresi okunamadı.");
-   await new Promise((resolve,reject)=>{
-    if(video.readyState>=2){resolve();return;}
-    const timeout=setTimeout(()=>reject(new Error("Video ilk karesi yüklenemedi.")),20000);
-    video.onloadeddata=()=>{clearTimeout(timeout);resolve();};
-    video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};
-   });
-   const interval=duration>600?duration/1200:0.5;
-   const frameCount=Math.max(2,Math.min(1200,Math.ceil(duration/interval)));
-   const canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;
-   const ctx=canvas.getContext("2d",{willReadFrequently:true,alpha:false});
-   if(!ctx)throw new Error("Tarayıcı görüntü analizini başlatamadı.");
-   let previous=null,totalMotion=0,totalCenterMotion=0,peakMotion=0,peakCenter=0,highMotionFrames=0;
-   const samples=[];
-   for(let i=0;i<frameCount;i++){
-    const seconds=Math.min(duration-0.02,i*interval);
-    if(Math.abs(video.currentTime-seconds)>0.015){
-     await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>reject(new Error("Video kareleri okunurken zaman aşımı oluştu.")),10000);
-      video.onseeked=()=>{clearTimeout(timeout);resolve();};
-      video.onerror=()=>{clearTimeout(timeout);reject(new Error("Video karesi okunamadı."));};
-      video.currentTime=seconds;
-     });
-    }
-    ctx.drawImage(video,0,0,160,90);
-    const pixels=ctx.getImageData(0,0,160,90).data;
-    if(previous){
-     let all=0,allCount=0,center=0,centerCount=0;
-     for(let y=0;y<90;y+=2)for(let x=0;x<160;x+=2){
-      const p=(y*160+x)*4,delta=(Math.abs(pixels[p]-previous[p])+Math.abs(pixels[p+1]-previous[p+1])+Math.abs(pixels[p+2]-previous[p+2]))/3;
-      all+=delta;allCount++;
-      if(x>=64&&x<96&&y>=29&&y<61){center+=delta;centerCount++;}
-     }
-     const motion=all/allCount,centerMotion=center/Math.max(1,centerCount);
-     totalMotion+=motion;totalCenterMotion+=centerMotion;
-     peakMotion=Math.max(peakMotion,motion);peakCenter=Math.max(peakCenter,centerMotion);
-     if(motion>22)highMotionFrames++;
-     samples.push({seconds,motion,centerMotion});
-    }else samples.push({seconds,motion:0,centerMotion:0});
-    previous=new Uint8ClampedArray(pixels);
-    if(i%Math.max(1,Math.floor(frameCount/40))===0){
-     const progress=Math.min(99,Math.round((i+1)/frameCount*100));
-     $("#setupNote").textContent=(lang==="tr"?"Yapay zekâsız görüntü analizi: ":"AI-free visual analysis: ")+progress+"% · "+(i+1)+"/"+frameCount;
-    }
-   }
-   if(samples.length<2)throw new Error("Analiz için yeterli video karesi bulunamadı.");
-   const avgMotion=totalMotion/Math.max(1,samples.length-1),avgCenter=totalCenterMotion/Math.max(1,samples.length-1);
-   const sorted=[...samples.slice(1)].sort((a,b)=>(b.motion+b.centerMotion*0.7)-(a.motion+a.centerMotion*0.7));
-   const candidates=[];
-   const addCandidate=(type,measured,baseline,sample)=>{
-    if(measured<type.threshold||candidates.some(c=>Math.abs(c.seconds-sample.seconds)<8))return;
-    const pool=feedbackBank.filter(x=>x.title===type.title);
-    const score=measured/Math.max(1,baseline);
-    const seed=Math.floor(sample.seconds*7+score*13)%pool.length;
-    const chosen=pool[seed];
-    candidates.push({title:chosen.title,seconds:sample.seconds,timestamp:formatClock(sample.seconds),explanation:chosen.explanation,score});
-   };
-   const maxSample=sorted[0]||samples[0];
-   addCandidate({title:"Kamera kontrolü",threshold:Math.max(18,avgMotion*1.55)},maxSample.motion,avgMotion,maxSample);
-   addCandidate({title:"Nişangâh istikrarı",threshold:Math.max(13,avgCenter*1.45)},maxSample.centerMotion,avgCenter,maxSample);
-   for(const sample of sorted){
-    addCandidate({title:"Ani fare hareketleri",threshold:Math.max(24,avgMotion*1.8)},sample.motion,avgMotion,sample);
-    addCandidate({title:"Nişangâh istikrarı",threshold:Math.max(18,avgCenter*1.8)},sample.centerMotion,avgCenter,sample);
-    if(candidates.length>=8)break;
-   }
-   const mistakes=candidates.sort((a,b)=>b.score-a.score).slice(0,3).map(({score,...item})=>item);
-   if(!mistakes.length){
-    const sample=sorted[0]||samples[Math.floor(samples.length/2)];
-    const pool=feedbackBank.filter(x=>x.title==="Kamera kontrolü");
-    const chosen=pool[Math.floor(sample.seconds*11)%pool.length];
-    mistakes.push({title:"Genel görüntü kontrolü",seconds:sample.seconds,timestamp:formatClock(sample.seconds),explanation:"Kayıtta belirgin ve güvenilir bir hata otomatik olarak doğrulanamadı. "+chosen.explanation});
-   }
-   return {mistakes,duration,framesAnalyzed:frameCount,metrics:{averageMotion:Number(avgMotion.toFixed(2)),averageCenterMotion:Number(avgCenter.toFixed(2)),highMotionRatio:Number((highMotionFrames/Math.max(1,samples.length-1)).toFixed(3)),peakMotion:Number(peakMotion.toFixed(2)),peakCenter:Number(peakCenter.toFixed(2))}};
-  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
- }
- function maxMotionBase(value){return Math.max(1,value);}
  async function startVideoAnalysis(file){
-  if(analysisBusy||analysisReady)return;
-  analysisBusy=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=lang==="tr"?"Yerel analiz başlıyor...":"Starting local analysis...";$("#setupNote").textContent=lang==="tr"?"Video tarayıcıda inceleniyor...":"Analysing video in your browser...";$("#analyzeButton").classList.add("is-loading");
-  try{
-   const result=await runLocalVideoAnalysis(file);
-   renderAnalysis(result.mistakes||[]);
-   analysisContext=(result.mistakes||[]).map((m,i)=>(i+1)+". "+m.title+" ("+m.timestamp+") — "+m.explanation).join("\n");
-   analysisContext+="\nAnaliz yöntemi: yapay zekâsız, örneklenmiş kareler arası piksel farkı. Kare: "+result.framesAnalyzed+". Ortalama hareket: "+result.metrics.averageMotion+".";
-   analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=(lang==="tr"?"Yerel analiz tamamlandı · ":"Local analysis complete · ")+result.framesAnalyzed+" kare";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
-   latestAnalysisResult=result;startAiEnrichment(result);
-  }catch(error){
-   console.error("VANTAGE local analysis error:",error);
-   const message=String(error.message||t("analysisFailed"));
-    $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analysisFailed")+"</span>";
-   notify(message);
-  }finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
+  if(analysisBusy||analysisReady)return;if(!currentAuthUser){notify(lang==="tr"?"Video analizi için önce giriş yap.":"Log in before analysing a video.");openAuth("login");return;}
+  analysisBusy=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=lang==="tr"?"Gemini hazırlanıyor...":"Preparing Gemini...";$("#setupNote").textContent=lang==="tr"?"Video Gemini'ye gönderiliyor...":"Sending video to Gemini...";$("#analyzeButton").classList.add("is-loading");
+  try{geminiVideoFile=await uploadVideoToGemini(file);$("#setupNote").textContent=lang==="tr"?"Gemini videoyu görüntüleyerek analiz ediyor...":"Gemini is visually analysing the video...";
+   const result=await callAiCoach({action:"analyze-video",language:lang,fileUri:geminiVideoFile.fileUri,mimeType:geminiVideoFile.mimeType},140000);if(!result.analysis||typeof result.analysis!=="object")throw new Error("Gemini geçerli bir analiz döndürmedi.");
+   latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);renderAnalysis(latestAnalysisResult);analysisReady=true;setChatEnabled(true);$("#setupNote").textContent=lang==="tr"?"Gemini video analizini tamamladı.":"Gemini video analysis complete.";$("#analyzeButton").textContent=lang==="tr"?"Analiz tamamlandı":"Analysis complete";
+  }catch(error){console.error("VANTAGE Gemini video analysis error:",error);const message=String(error.message||t("analysisFailed"));$("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");notify(message);}
+  finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
+ }
+ function renderAnalysis(result){
+  const box=$("#analysisResults");box.hidden=false;box.replaceChildren();const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Gemini video analizi":"Gemini video analysis";box.append(heading);
+  if(result.summary){const p=document.createElement("p");p.className="analysis-summary";p.textContent=result.summary;box.append(p);}
+  const sp=result.spectator||{},mode=document.createElement("div");mode.className="spectator-result";const label=document.createElement("strong");label.textContent=lang==="tr"?"Kamera modu: ":"Camera mode: ";
+  const value=document.createElement("span");value.textContent=sp.mode==="spectator"?"Spectator":sp.mode==="player"?(lang==="tr"?"Oyuncu POV":"Player POV"):(lang==="tr"?"Belirsiz":"Unknown");
+  const ev=document.createElement("p");ev.textContent=(sp.confidence||"low").toUpperCase()+" · "+(sp.evidence||"");mode.append(label,value,ev);box.append(mode);
+  const rounds=Array.isArray(result.rounds)?result.rounds:[];if(rounds.length){const h=document.createElement("h4");h.textContent=lang==="tr"?"Round zaman çizelgesi":"Round timeline";box.append(h);const list=document.createElement("div");list.className="round-list";
+   rounds.forEach(r=>{const item=document.createElement("div");item.className="round-item";const n=document.createElement("strong");n.textContent="ROUND "+(r.number||"—");const time=document.createElement("span");time.textContent=formatClock(r.startSeconds)+" – "+formatClock(r.endSeconds);const desc=document.createElement("p");desc.textContent=[r.result&&r.result!=="unknown"?(r.result==="won"?"Won":"Lost"):"",r.summary||""].filter(Boolean).join(" · ");item.append(n,time,desc);list.append(item);});box.append(list);}
+  const mistakes=Array.isArray(result.mistakes)?result.mistakes.slice(0,3):[];const mh=document.createElement("h4");mh.textContent=lang==="tr"?"En büyük 3 hata":"Top 3 mistakes";box.append(mh);if(!mistakes.length){const p=document.createElement("p");p.textContent=lang==="tr"?"Gemini doğrulanabilir bir hata bulamadı.":"Gemini could not verify a clear mistake.";box.append(p);}
+  const track=$("#timelineTrack");track.replaceChildren();mistakes.forEach((m,i)=>{const sec=Number(m.timestampSeconds)||0,stamp=formatClock(sec),card=document.createElement("article");card.className="mistake-card";const title=document.createElement("strong");title.textContent=(i+1)+". "+(m.title||"Gameplay review");const time=document.createElement("button");time.type="button";time.className="mistake-time";time.textContent=stamp;time.addEventListener("click",()=>{$("#videoPreview").currentTime=sec;$("#videoPreview").play().catch(()=>{});});const p=document.createElement("p");p.textContent=[m.evidence,m.whyItMatters,lang==="tr"?"Düzeltme: ":"Fix: ",m.correction].filter(Boolean).join(" ");card.append(title,time,p);box.append(card);const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin";pin.style.left=Math.max(0,Math.min(100,sec/Math.max(1,$("#videoPreview").duration||1)*100))+"%";pin.title=stamp+" — "+(m.title||"");pin.addEventListener("click",()=>{$("#videoPreview").currentTime=sec;$("#videoPreview").play().catch(()=>{});});track.append(pin);});
+  rounds.forEach(r=>[r.startSeconds,r.endSeconds].forEach((sec,i)=>{if(!Number.isFinite(Number(sec)))return;const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin round-pin";pin.style.left=Math.max(0,Math.min(100,Number(sec)/Math.max(1,$("#videoPreview").duration||1)*100))+"%";pin.title="Round "+r.number+" "+(i?"end":"start")+" · "+formatClock(sec);pin.addEventListener("click",()=>{$("#videoPreview").currentTime=Number(sec);});track.append(pin);}));
+  if(result.limitations){const p=document.createElement("p");p.className="analysis-limitations";p.textContent=result.limitations;box.append(p);}
  }
   function setChatEnabled(enabled){
   $("#chatInput").disabled=!enabled;$("#chatForm button").disabled=!enabled;
   $("#chatInput").placeholder=enabled?t("chatPlaceholder"):t("chatLocked");
- }
- async function callAiCoach(payload){
-  if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
-  const invoke=supabaseClient.functions.invoke("ai-coach",{body:payload});
-  let timer;
-  try{
-   const result=await Promise.race([invoke,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği 75 saniyede yanıt vermedi. Edge Function dağıtımını ve Gemini API bağlantısını kontrol et.")),75000);})]);
-   const {data,error}=result;
-   if(error){
-    let detail=error.message||"Bilinmeyen Edge Function hatası.";
-    if(error.context&&typeof error.context.json==="function"){
-     try{const body=await error.context.json();detail=body.error||body.message||detail;}catch{}
-    }
-    throw new Error(detail);
-   }
-   if(!data?.text)throw new Error(data?.error||"Gemini boş yanıt döndürdü.");
-   return data.text;
-  }finally{clearTimeout(timer);}
- }
- function startAiEnrichment(result){
-  if(!currentAuthUser||aiEnrichmentStarted||!result)return;
-  aiEnrichmentStarted=true;requestAiEnrichment(result).catch(error=>console.warn("VANTAGE AI enrichment unavailable:",error));
- }
- async function requestAiEnrichment(result){
-  const box=$("#analysisResults");
-  const card=document.createElement("article");card.className="ai-coach-card";
-  const heading=document.createElement("h3");heading.textContent=lang==="tr"?"AI koç değerlendirmesi":"AI coach review";
-  const paragraph=document.createElement("p");paragraph.textContent=lang==="tr"?"Yapay zekâ bulguları yorumluyor...":"AI is reviewing the findings...";
-  card.append(heading,paragraph);box.append(card);
-  try{
-   const text=await callAiCoach({action:"enrich",language:lang,findings:result.mistakes||[],metrics:result.metrics||{},context:analysisContext});
-   paragraph.textContent=text;
-   analysisContext+="\nAI koç değerlendirmesi: "+text;
-  }catch(error){
-   const detail=String(error?.message||error||"Unknown error").slice(0,260);
-   paragraph.textContent=(lang==="tr"?"AI yanıtı alınamadı: ":"AI response failed: ")+detail;
-   console.error("VANTAGE AI enrichment error:",error);
-  }
- }
- function renderAnalysis(mistakes){
-  const box=$("#analysisResults");box.hidden=false;box.replaceChildren();
-  const heading=document.createElement("h3");heading.textContent=t("analysisTitle");box.append(heading);
-  const track=$("#timelineTrack");track.replaceChildren();
-  if(!mistakes.length){const empty=document.createElement("p");empty.textContent=t("analysisFailed");box.append(empty);return;}
-  mistakes.slice(0,3).forEach((mistake,index)=>{
-   const card=document.createElement("article");card.className="mistake-card";
-   const title=document.createElement("strong");title.textContent=(index+1)+". "+mistake.title;
-   const time=document.createElement("button");time.type="button";time.className="mistake-time";time.textContent=mistake.timestamp;time.addEventListener("click",()=>{const seconds=Number(mistake.seconds)||0;$("#videoPreview").currentTime=seconds;$("#videoPreview").play().catch(()=>{});});
-   const reason=document.createElement("p");reason.textContent=mistake.explanation;
-   card.append(title,time,reason);box.append(card);
-   const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin";pin.style.left=Math.max(0,Math.min(100,(Number(mistake.seconds)/Math.max(1,$("#videoPreview").duration||1))*100))+"%";pin.title=mistake.timestamp+" — "+mistake.title;pin.addEventListener("click",()=>{$("#videoPreview").currentTime=Number(mistake.seconds)||0;$("#videoPreview").play().catch(()=>{});});track.append(pin);
-  });
  }
  input.addEventListener("change",event=>{
   const file=event.currentTarget.files&&event.currentTarget.files[0];
@@ -226,58 +99,37 @@
  $("#removeFile").addEventListener("click",()=>{
   input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");
   $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;aiEnrichmentStarted=false;setChatEnabled(false);chatHistory.length=0;
-  if(url)URL.revokeObjectURL(url);url=null;
+  if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
- const chatHistory=[];
- let chatBusy=false;
- function addChatMessage(role,message){
-  const row=document.createElement("div");
-  row.className=role==="user"?"coach-message user-message":"coach-message";
-  const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
-  const body=document.createElement("div");body.className="message-body";
-  const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
-  const paragraph=document.createElement("p");paragraph.textContent=message;
-  body.append(name,paragraph);row.append(avatar,body);$("#chatMessages").append(row);
-  $("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
-  return paragraph;
+ const chatHistory=[];let chatBusy=false;
+ function renderMarkdown(source){
+  const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  let out=esc(source||"");out=out.replace(/```([\\s\\S]*?)```/g,"<pre><code>$1</code></pre>");
+  out=out.replace(/^### (.+)$/gm,"<h5>$1</h5>").replace(/^## (.+)$/gm,"<h4>$1</h4>").replace(/^# (.+)$/gm,"<h3>$1</h3>");
+  out=out.replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  out=out.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
+  out=out.replace(/(?:^|\\n)([-*] .+(?:\\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
+  return out.replace(/\\n/g,"<br>");
  }
+ function addChatMessage(role,message){
+  const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
+  const body=document.createElement("div");body.className="message-body";const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
+  const content=document.createElement("div");content.className="rich-message";content.innerHTML=renderMarkdown(message);body.append(name,content);row.append(avatar,body);$("#chatMessages").append(row);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;return content;
+ }
+ function formatChatSelection(format){
+  const f=$("#chatInput"),s=f.selectionStart,e=f.selectionEnd,selected=f.value.slice(s,e)||"metin";let insert=selected;
+  if(format==="bold")insert="**"+selected+"**";else if(format==="italic")insert="*"+selected+"*";else if(format==="heading")insert="## "+selected;else if(format==="list")insert="- "+selected;else if(format==="quote")insert="> "+selected;
+  f.setRangeText(insert,s,e,"select");f.focus();
+ }
+ $$("[data-chat-format]").forEach(btn=>btn.addEventListener("click",()=>formatChatSelection(btn.dataset.chatFormat)));
+ $("#chatFontSize").addEventListener("change",e=>{const f=$("#chatInput"),s=f.selectionStart,en=f.selectionEnd,txt=f.value.slice(s,en)||"metin",tag=e.target.value;f.setRangeText(tag==="normal"?txt:"<"+tag+">"+txt+"</"+tag+">",s,en,"select");f.focus();});
  async function sendCoachMessage(e){
-  e.preventDefault();
-  const field=$("#chatInput"),message=field.value.trim();
-  if(!message){notify(t("chatEmpty"));return}
-  if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return}
-  if(!analysisReady){notify(t("chatLocked"));return}
-  if(chatBusy)return;
-  chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;
-  addChatMessage("user",message);chatHistory.push({role:"user",text:message});
-  const pending=addChatMessage("model",lang==="tr"?"Hazır analiz notlarına göre yanıt hazırlanıyor...":"Preparing a reply from the local analysis...");
-  try{
-   let reply;
-   try{
-    reply=await callAiCoach({action:"chat",language:lang,context:analysisContext,question:message});
-   }catch(aiError){
-    console.warn("VANTAGE AI chat unavailable; using local fallback:",aiError);
-
-   const items=analysisContext.split("\\n").filter(Boolean);
-   let reply;
-   if(/crosshair|nişang|aim|hedef|flick|fare|mouse/.test(lower)){
-    reply=lang==="tr"?"Nişangâh ve fare kontrolü hakkında: "+(items.find(x=>/nişang|kamera|fare/i.test(x))||items[0]||"Bu konuda yeterli görsel veri yok."):"About aim and mouse control: "+(items.find(x=>/crosshair|camera|mouse/i.test(x))||items[0]||"There is not enough visual data for a firm conclusion.");
-   }else if(/hareket|motion|kamera|dönüş|turn/.test(lower)){
-    reply=lang==="tr"?"Kamera hareketi hakkında: "+(items.find(x=>/kamera|hareket/i.test(x))||items[0]||"Bu konuda yeterli görsel veri yok."):"About camera movement: "+(items.find(x=>/camera|movement/i.test(x))||items[0]||"There is not enough visual data for a firm conclusion.");
-   }else{
-    const pick=items.length?items[Math.abs(message.split("").reduce((n,c)=>n+c.charCodeAt(0),0))%items.length]:"Analiz sonucu bulunamadı.";
-    reply=lang==="tr"?"Bu analizdeki hazır notlardan en ilgili olanı: "+pick+"\n\nNot: Bu sistem yalnızca kareler arasındaki görüntü değişimini ölçer; düşmanları, mermileri veya oyun kararlarını doğrudan tanımaz.":"The closest prepared note from this analysis: "+pick+"\n\nNote: This system measures visual changes between frames; it does not directly recognize enemies, bullets, or gameplay decisions.";
-   }
-
-   }
-   pending.textContent=reply;chatHistory.push({role:"model",text:reply});
-  }catch(error){
-   if(chatHistory[chatHistory.length-1]?.role==="user")chatHistory.pop();
-   pending.textContent=t("chatError");console.error("VANTAGE local coach error:",error);
-  }finally{
-   chatBusy=false;field.disabled=false;$("#chatForm button").disabled=false;field.focus();
-  }
+  e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}if(!analysisReady||!geminiVideoFile){notify(t("chatLocked"));return;}if(chatBusy)return;
+  chatBusy=true;field.value="";field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);chatHistory.push({role:"user",text:message});const pending=addChatMessage("model",lang==="tr"?"Gemini videoyu tekrar inceliyor...":"Gemini is reviewing the video...");
+  try{const result=await callAiCoach({action:"chat",language:lang,fileUri:geminiVideoFile.fileUri,mimeType:geminiVideoFile.mimeType,analysis:latestAnalysisResult,history:chatHistory,question:message},140000);const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");pending.innerHTML=renderMarkdown(reply);chatHistory.push({role:"model",text:reply});}
+  catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");console.error("VANTAGE Gemini chat error:",error);}
+  finally{chatBusy=false;field.disabled=false;$("#chatForm button").disabled=false;field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
 
