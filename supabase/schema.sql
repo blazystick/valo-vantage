@@ -123,3 +123,25 @@ drop policy if exists "Users can delete their own video analysis jobs" on public
 create policy "Users can delete their own video analysis jobs"
 on public.video_analysis_jobs for delete to authenticated
 using (auth.uid() = user_id);
+
+
+-- Persistent video analysis activity logs. Users can append only their own records.
+create table if not exists public.analysis_logs (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  file_name text not null,
+  file_size_bytes bigint not null default 0,
+  video_duration_seconds numeric,
+  status text not null check (status in ('success', 'failed')),
+  duration_seconds integer,
+  error_message text,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists analysis_logs_created_at_idx on public.analysis_logs (created_at desc);
+create index if not exists analysis_logs_user_id_idx on public.analysis_logs (user_id);
+alter table public.analysis_logs enable row level security;
+drop policy if exists "Users can insert their own analysis logs" on public.analysis_logs;
+create policy "Users can insert their own analysis logs"
+  on public.analysis_logs for insert to authenticated
+  with check (auth.uid() = user_id);
