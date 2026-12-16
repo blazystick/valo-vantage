@@ -837,3 +837,22 @@ body .account-dropdown:not([hidden]) {
 .admin-inline-notice{display:none;margin:0 0 14px;padding:10px 12px;border:1px solid #a44755;border-radius:6px;background:#321d22;color:#ffd5d8;font-size:11px;line-height:1.5;overflow-wrap:anywhere}.admin-inline-notice.is-visible{display:block;animation:adminNoticeIn .2s ease both}@keyframes adminNoticeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
 
 .admin-edit-options{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 4px;padding:10px;border:1px solid #394448;border-radius:6px;background:#141b1d}.admin-edit-options[hidden]{display:none!important}.admin-edit-options label{display:flex;align-items:center;gap:7px;margin:0!important;color:#d5dfe2!important;font-size:11px!important;cursor:pointer}.admin-edit-options input{width:14px!important;height:14px;margin:0;accent-color:#e34b5a}
+
+
+/* VANTAGE AI Coach replies use a clear message bubble, separated from the video link. */
+#chatMessages>.coach-message:not(.user-message) .message-body{
+  max-width:min(760px,100%)!important;
+  padding:12px 15px!important;
+  border:1px solid #343d42!important;
+  border-radius:4px 12px 12px 12px!important;
+  background:#252e33!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.12)!important;
+}
+#chatMessages>.coach-message:not(.user-message) .rich-message{
+  color:#e3e9eb!important;
+  line-height:1.65!important;
+}
+#chatMessages>.coach-message .chat-video-source-link{
+  margin:0 0 12px 0!important;
+  flex-basis:100%!important;
+}
