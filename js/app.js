@@ -77,32 +77,66 @@
   }catch(error){debugLog("error","Edge Function exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
   finally{clearTimeout(timer);}
  }
+ function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress){
+  return new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();
+   xhr.open("POST",uploadUrl,true);
+   xhr.timeout=5*60*1000;
+   xhr.setRequestHeader("Content-Type","application/octet-stream");
+   xhr.setRequestHeader("X-Goog-Upload-Offset",String(offset));
+   xhr.setRequestHeader("X-Goog-Upload-Command",isFinal?"upload, finalize":"upload");
+   xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(offset+event.loaded,totalBytes);};
+   xhr.onload=()=>{
+    const raw=xhr.responseText||"";let result={};
+    try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
+    if(xhr.status>=200&&xhr.status<300)resolve(result);
+    else reject(Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini doğrudan yükleme hatası (HTTP "+xhr.status+").")), {status:xhr.status,response:result}));
+   };
+   xhr.onerror=()=>reject(new Error("Gemini'ye doğrudan bağlantı kurulamadı. Tarayıcı CORS veya ağ hatası verdi; konsoldaki ayrıntıları kontrol et."));
+   xhr.ontimeout=()=>reject(new Error("Gemini'ye doğrudan video aktarımı zaman aşımına uğradı."));
+   xhr.onabort=()=>reject(new Error("Gemini video aktarımı iptal edildi."));
+   xhr.send(chunk);
+  });
+ }
  async function uploadVideoToGemini(file){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
-  debugLog("info","Gemini video yüklemesi başladı",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType});
+  debugLog("info","Gemini'ye doğrudan video aktarımı başladı (Supabase üzerinden dosya verisi geçmeyecek)",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → Gemini resumable upload"});
   const init=await callAiCoach({action:"init-upload",fileSize:file.size,mimeType,fileName:file.name},45000);
   if(!init.uploadUrl)throw new Error("Gemini yükleme oturumu başlatılamadı.");
-  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
-  if(sessionError||!sessionData?.session?.access_token)throw new Error("Oturum süresi doldu. Yeniden giriş yap.");
-  const accessToken=sessionData.session.access_token,chunkSize=8*1024*1024;
-  let uploaded=0;
+  const chunkSize=8*1024*1024;
+  let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
   while(uploaded<file.size){
-   const nextOffset=Math.min(file.size,uploaded+chunkSize),chunk=file.slice(uploaded,nextOffset);
-   const response=await fetch(SUPABASE_URL+"/functions/v1/ai-coach?action=upload-chunk",{
-    method:"POST",
-    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/octet-stream","x-upload-session":init.uploadUrl,"x-upload-offset":String(uploaded),"x-upload-command":nextOffset===file.size?"upload, finalize":"upload"},
-    body:chunk
-   });
-   const raw=await response.text();let result={};try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
-   if(!response.ok){debugLog("error","Video parçası yüklenemedi",{status:response.status,statusText:response.statusText,uploadedBytes:uploaded,nextOffset,totalBytes:file.size,response:result});throw new Error(result.error||result.message||"Gemini video yüklemesi başarısız (HTTP "+response.status+").");}
+   const nextOffset=Math.min(file.size,uploaded+chunkSize),chunk=file.slice(uploaded,nextOffset),isFinal=nextOffset===file.size;
+   chunkNumber++;
+   let result=null,lastError=null;
+   for(let attempt=1;attempt<=3;attempt++){
+    try{
+     result=await uploadGeminiChunk(init.uploadUrl,chunk,uploaded,file.size,isFinal,(sent,total)=>{
+      const percent=Math.min(100,Math.floor(sent/total*100));
+      if(percent!==lastLoggedPercent){
+       lastLoggedPercent=percent;
+       $("#setupNote").textContent=(lang==="tr"?"Video Gemini'ye doğrudan yükleniyor: ":"Uploading directly to Gemini: ")+percent+"%";
+       $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
+      }
+     });
+     lastError=null;break;
+    }catch(error){
+     lastError=error;
+     const retryable=!error.status||[408,429,500,502,503,504].includes(error.status);
+     debugLog("warn","Gemini doğrudan aktarım parçası başarısız",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
+     if(!retryable||attempt===3)break;
+     await new Promise(resolve=>setTimeout(resolve,700*Math.pow(2,attempt-1)));
+    }
+   }
+   if(lastError)throw lastError;
    uploaded=nextOffset;
-   debugLog("info","Video parçası yüklendi",{uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted});
-   const percent=Math.round(uploaded/file.size*100);
-   $("#setupNote").textContent=(lang==="tr"?"Video Gemini'ye yükleniyor: ":"Uploading video to Gemini: ")+percent+"%";
-   $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
-   if(nextOffset===file.size&&result.file){debugLog("info","Gemini yüklemesi tamamlandı",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});return result.file;}
+   debugLog("info","Gemini doğrudan aktarım parçası tamamlandı",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted});
+   if(isFinal&&result?.file){
+    debugLog("info","Gemini doğrudan video yüklemesi tamamlandı",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
+    return result.file;
+   }
   }
-  throw new Error("Gemini yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
+  throw new Error("Gemini doğrudan yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
  }
  async function waitForGeminiVideo(file){
   const started=Date.now();debugLog("info","Gemini dosya işleme bekleniyor",{fileName:file.name,maxAttempts:40});
