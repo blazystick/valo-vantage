@@ -225,6 +225,7 @@
   });
  }
  async function saveVideoArchive(chatId,file,analysis){
+  await cleanupExpiredVideoArchives();
   const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(VIDEO_STORE,"readwrite");
@@ -234,6 +235,25 @@
   db.close();
   const session=chatSessions.find(item=>item.id===chatId);if(session){session.videoArchiveId=id;saveChatSessions();}
   debugLog("info","Video kullanıcının cihazına kaydedildi",{chatId,fileName:file.name,sizeMB:Number((file.size/1048576).toFixed(2)),storage:"IndexedDB"});
+ }
+ const VIDEO_RETENTION_MS=7*24*60*60*1000;
+ async function cleanupExpiredVideoArchives(){
+  try{
+   const db=await openVideoDb(),now=Date.now();
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(VIDEO_STORE,"readwrite"),store=tx.objectStore(VIDEO_STORE),request=store.getAll();
+    request.onsuccess=()=>{
+     for(const record of request.result||[]){
+      const savedAt=Number(record.savedAt)||0;
+      if(!savedAt||now-savedAt>=VIDEO_RETENTION_MS)store.delete(record.id);
+     }
+    };
+    request.onerror=()=>reject(request.error);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Süre dolmuş videolar temizlenemedi."));
+   });
+   db.close();
+   debugLog("info","7 günlük yerel video temizliği tamamlandı",{retentionDays:7});
+  }catch(error){debugLog("warn","Yerel video temizliği tamamlanamadı",{message:error?.message||String(error)});}
  }
  async function getVideoArchive(chatId){
   const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
@@ -336,6 +356,7 @@
  }
  $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;setChatEnabled(analysisReady&&!!latestAnalysisResult);}});
  renderChatHistory();renderActiveChat();
+ cleanupExpiredVideoArchives();
  async function sendCoachMessage(e){
   e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
