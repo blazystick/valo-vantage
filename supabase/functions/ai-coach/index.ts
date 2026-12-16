@@ -10,9 +10,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    if (!apiKey || !supabaseUrl || !serviceRoleKey) return json({ error: "Gemini or quota tracking is not configured." }, 500);
+    if (!apiKey) return json({ error: "GEMINI_API_KEY secret is not configured." }, 500);
     const url = new URL(req.url);
     if (url.searchParams.get("action") === "upload-chunk") {
       const uploadUrl = req.headers.get("x-upload-session");
@@ -57,13 +55,13 @@ Deno.serve(async (req) => {
       const system = [
         "You are VANTAGE, an expert Valorant VOD analyst and coach.",
         "For video-analysis requests, inspect the supplied video directly. For chat requests, rely only on the structured analysis provided and never claim to inspect unseen footage.",
-        "Identify whether the footage is player POV or spectator/observer mode. Spectator indicators can include observer HUD, free-camera movement, player-follow camera, multi-player HUD or broadcast overlays. Return confidence and cite visual evidence. If uncertain, say unknown.",
+        "Identify player POV and spectator/observer portions throughout the video. Ignore spectator/observer portions completely when judging the player. If the recording switches between views, return playerPovSegments with approximate startSeconds and endSeconds; only report mistakes occurring inside confirmed player POV segments. If POV cannot be verified, return no mistakes.",
         "Detect round boundaries using visible buy phase, round timer, round transition, victory/defeat screens, scoreboard and spike/round UI. Return timestamps in seconds. Do not invent exact boundaries if unclear.",
         "Find the three most impactful actionable mistakes visible in the footage. Each must include a timestamp in seconds, what is visibly happening, why it is a mistake, its impact, and a concrete correction. Do not fabricate crosshair/enemy/ability details.",
         "Distinguish confirmed observations from hypotheses. Prefer fewer reliable mistakes over invented ones. Reply in " + language + "."
       ].join(" ");
       const task = action === "analyze-video"
-        ? ["Analyze this entire Valorant gameplay video, not just a text summary.","Return ONLY valid JSON with this exact shape:",'{"summary":"short overall review","spectator":{"mode":"spectator|player|unknown","confidence":"high|medium|low","evidence":"visible evidence"},"rounds":[{"number":1,"startSeconds":0,"endSeconds":90,"result":"won|lost|unknown","summary":"brief"}],"mistakes":[{"title":"short mistake","timestampSeconds":12.5,"evidence":"what is visible","whyItMatters":"impact","correction":"what to do instead","confidence":"high|medium|low"}],"limitations":"uncertainties"}',"Return up to 3 mistakes, ordered by impact. Include all reliably detected rounds. Timestamps must be numeric seconds from the start of the uploaded video. For unknown spectator status use mode unknown. Do not use markdown fences."].join("\\n")
+        ? ["Watch and analyse the supplied original video directly from beginning to end. Do not analyse a sparse set of still images.","Return ONLY valid JSON with this exact shape:",'{"summary":"short overall review","spectator":{"mode":"spectator|player|mixed|unknown","confidence":"high|medium|low","evidence":"visible evidence"},"playerPovSegments":[{"startSeconds":0,"endSeconds":90,"confidence":"high|medium|low"}],"rounds":[{"number":1,"startSeconds":0,"endSeconds":90,"result":"won|lost|unknown","summary":"brief"}],"mistakes":[{"title":"short mistake","timestampSeconds":12.5,"evidence":"what is visibly happening","whyItMatters":"impact","correction":"what to do instead","confidence":"high|medium|low"}],"limitations":"uncertainties"}',"Return up to 3 mistakes, ordered by impact. Include all reliably detected rounds. Timestamps must be numeric seconds from the start of the uploaded video. For unknown spectator status use mode unknown. Do not use markdown fences."].join("\\n")
         : "Answer the player using the structured analysis below. The original video is not attached to this chat request, so never claim to inspect unseen footage or invent moments.\\nANALYSIS: " + JSON.stringify(analysis) + "\\nRECENT CHAT: " + JSON.stringify(history) + "\\nPLAYER QUESTION: " + question;
       const parts: Array<Record<string, unknown>> = [{ text: system + "\\n" + task }];
       if (fileUri) parts.push({ file_data: { mime_type: mimeType, file_uri: fileUri } });
@@ -73,13 +71,6 @@ Deno.serve(async (req) => {
       let data: any = {};
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 1500));
-        const quotaResponse = await fetch(supabaseUrl + "/rest/v1/rpc/vantage_record_gemini_request", {
-          method: "POST",
-          headers: { apikey: serviceRoleKey, Authorization: "Bearer " + serviceRoleKey, "Content-Type": "application/json" },
-          body: "{}",
-        });
-        const quota = await quotaResponse.json().catch(() => ({}));
-        if (!quotaResponse.ok || quota?.allowed !== true) return json({ error: "VANTAGE Gemini request quota is exhausted. Please try again after the quota refreshes." }, 429);
         response = await fetch(API + "/v1beta/models/" + MODEL + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(130000) });
         data = await response.json().catch(() => ({}));
         if (response.ok) break;
