@@ -18,26 +18,17 @@ Deno.serve(async (req) => {
     const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseAnonKey, Authorization: authorization } });
     if (!userResponse.ok) return json({ error: "Your session is invalid. Please log in again." }, 401);
     const url = new URL(req.url);
-    if (url.searchParams.get("action") === "upload-chunk") {
-      const uploadUrl = req.headers.get("x-upload-session");
-      const offset = req.headers.get("x-upload-offset") || "0";
-      const command = req.headers.get("x-upload-command") || "upload";
-      if (!uploadUrl || !uploadUrl.startsWith("https://generativelanguage.googleapis.com/")) return json({ error: "Invalid Gemini upload session." }, 400);
-      const bytes = await req.arrayBuffer();
-      const upstream = await fetch(uploadUrl, { method: "POST", headers: { "Content-Length": String(bytes.byteLength), "X-Goog-Upload-Offset": offset, "X-Goog-Upload-Command": command }, body: bytes, signal: AbortSignal.timeout(55000) });
-      const raw = await upstream.text();
-      if (!upstream.ok) return json({ error: "Gemini file upload (" + upstream.status + "): " + raw.slice(0, 700) }, 502);
-      let data: unknown = {}; try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw }; }
-      return json(data);
-    }
     const body = await req.json();
     const action = String(body.action || "");
     const language = body.language === "en" ? "English" : "Turkish";
     if (action === "init-upload") {
       const size = Number(body.fileSize), mimeType = String(body.mimeType || "");
+      const origin = req.headers.get("origin") || "";
+      const allowedOrigins = (Deno.env.get("VANTAGE_ALLOWED_ORIGINS") || "https://blazystick.github.io,http://localhost:5500,http://127.0.0.1:5500").split(",").map(value => value.trim()).filter(Boolean);
+      if (!origin || !allowedOrigins.includes(origin)) return json({ error: "This website origin is not allowed to create a direct Gemini upload session." }, 403);
       if (!Number.isFinite(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video must be between 1 byte and 2 GB." }, 400);
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "Unsupported video format." }, 400);
-      const start = await fetch(API + "/upload/v1beta/files", { method: "POST", headers: { "x-goog-api-key": apiKey, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": mimeType, "Content-Type": "application/json" }, body: JSON.stringify({ file: { display_name: String(body.fileName || "VANTAGE gameplay").slice(0, 120) } }), signal: AbortSignal.timeout(25000) });
+      const start = await fetch(API + "/upload/v1beta/files", { method: "POST", headers: { "x-goog-api-key": apiKey, "Origin": origin, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": mimeType, "Content-Type": "application/json" }, body: JSON.stringify({ file: { display_name: String(body.fileName || "VANTAGE gameplay").slice(0, 120) } }), signal: AbortSignal.timeout(25000) });
       if (!start.ok) return json({ error: "Gemini upload initialization (" + start.status + "): " + (await start.text()).slice(0, 600) }, 502);
       const uploadUrl = start.headers.get("x-goog-upload-url");
       if (!uploadUrl) return json({ error: "Gemini did not return a resumable upload URL." }, 502);
