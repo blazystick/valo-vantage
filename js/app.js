@@ -163,7 +163,7 @@
   const invoke=supabaseClient.functions.invoke("ai-coach",{body:payload});
   let timer;
   try{
-   const result=await Promise.race([invoke,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği 35 saniyede yanıt vermedi. Edge Function dağıtımını ve Gemini API bağlantısını kontrol et.")),35000);})]);
+   const result=await Promise.race([invoke,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği 75 saniyede yanıt vermedi. Edge Function dağıtımını ve Gemini API bağlantısını kontrol et.")),75000);})]);
    const {data,error}=result;
    if(error){
     let detail=error.message||"Bilinmeyen Edge Function hatası.";
