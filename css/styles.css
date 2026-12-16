@@ -600,3 +600,8 @@ footer span:last-child{letter-spacing:0}
 .chat-form button#sendChatButton:disabled{background:#303639!important;color:#80898d!important}
 .chat-status{color:#a1a8ab!important}
 @media(max-width:760px){.chat-sidebar{background:var(--panel2)!important}.chat-main,.chat-messages{background:var(--panel)!important}.chat-compose-area,.chat-topline{background:var(--panel2)!important}}
+
+
+/* Keep the interface calm: animations are reserved for the conversation itself. */
+body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.chat-sidebar .history-delete,.chat-sidebar .history-item,.chat-sidebar .history-heading button{animation:none!important;transition:none!important;transform:none!important}
