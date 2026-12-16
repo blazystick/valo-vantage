@@ -151,6 +151,7 @@
    latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
    currentVideoChatId=createChatSession((lang==="tr"?"Maç analizi · ":"Match review · ")+file.name.slice(0,42));
+   try{await saveVideoArchive(currentVideoChatId,file,result.analysis);}catch(storageError){debugLog("warn","Video cihaz depolamasına kaydedilemedi",{message:storageError?.message||String(storageError)});notify(lang==="tr"?"Analiz kaydedildi ancak video cihazına kaydedilemedi.":"Analysis saved, but the video could not be stored on this device.");}
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
    addChatMessage("model",coachMessage,true,true);
    renderChatHistory();setChatEnabled(true);
@@ -213,6 +214,67 @@
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
  let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
+
+ const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=1,VIDEO_STORE="archives";
+ function openVideoDb(){
+  return new Promise((resolve,reject)=>{
+   if(!("indexedDB" in window)){reject(new Error("Bu tarayıcı yerel video depolamasını desteklemiyor."));return;}
+   const request=indexedDB.open(VIDEO_DB_NAME,VIDEO_DB_VERSION);
+   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});};
+   request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Yerel video deposu açılamadı."));
+  });
+ }
+ async function saveVideoArchive(chatId,file,analysis){
+  const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(VIDEO_STORE,"readwrite");
+   tx.objectStore(VIDEO_STORE).put({id,userId:currentAuthUser.id,chatId,fileBlob:file,name:file.name,mimeType:file.type||"video/mp4",analysis,savedAt:Date.now()});
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Video yerel depolamaya kaydedilemedi."));tx.onabort=()=>reject(tx.error||new Error("Video kaydı iptal edildi."));
+  });
+  db.close();
+  const session=chatSessions.find(item=>item.id===chatId);if(session){session.videoArchiveId=id;saveChatSessions();}
+  debugLog("info","Video kullanıcının cihazına kaydedildi",{chatId,fileName:file.name,sizeMB:Number((file.size/1048576).toFixed(2)),storage:"IndexedDB"});
+ }
+ async function getVideoArchive(chatId){
+  const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
+  const record=await new Promise((resolve,reject)=>{
+   const request=db.transaction(VIDEO_STORE,"readonly").objectStore(VIDEO_STORE).get(id);
+   request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+  });
+  db.close();return record;
+ }
+ async function deleteVideoArchive(chatId){
+  if(!currentAuthUser)return;
+  try{
+   const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
+   await new Promise((resolve,reject)=>{const tx=db.transaction(VIDEO_STORE,"readwrite");tx.objectStore(VIDEO_STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+   db.close();
+  }catch(error){console.warn("VANTAGE local video cleanup failed",error);}
+ }
+ async function openArchivedVideo(chatId){
+  if(!currentAuthUser)return;
+  try{
+   const record=await getVideoArchive(chatId);
+   if(!record?.fileBlob||!record.analysis){notify(lang==="tr"?"Bu videonun cihazında kayıtlı kopyası bulunamadı.":"The local copy of this video was not found on this device.");return;}
+   if(url)URL.revokeObjectURL(url);
+   url=URL.createObjectURL(record.fileBlob);
+   input.value="";geminiVideoFile=null;
+   $("#fileName").textContent=record.name;$("#uploadTitle").textContent=lang==="tr"?"Kayıtlı video":"Saved video";$("#uploadSubtitle").textContent=lang==="tr"?"Bu video bu cihazdan açıldı":"Opened from this device";
+   $("#fileRow").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisDone");$("#setupNote").textContent=lang==="tr"?"Kayıtlı analiz yüklendi. Gemini yeniden çalıştırılmadı.":"Saved analysis loaded. Gemini was not called again.";
+   $("#reviewCard").hidden=false;$("#videoPreview").src=url;$("#videoPreview").load();
+   latestAnalysisResult=record.analysis;analysisContext=JSON.stringify(record.analysis);analysisReady=true;
+   activeChatId=chatId;currentVideoChatId=chatId;
+   renderAnalysis(record.analysis);
+   $("#videoPreview").addEventListener("loadedmetadata",()=>renderAnalysis(record.analysis),{once:true});
+   renderChatHistory();renderActiveChat();setChatEnabled(true);
+   $("#reviewCard").scrollIntoView({behavior:"smooth",block:"center"});
+   debugLog("info","Arşivlenmiş sohbet videosu açıldı",{chatId,fileName:record.name});
+  }catch(error){
+   debugLog("error","Yerel video arşivi açılamadı",describeError(error));
+   notify(lang==="tr"?"Video cihaz depolamasından açılamadı. Tarayıcı depolama iznini kontrol et.":"Could not open the video from browser storage. Check browser storage permissions.");
+  }
+ }
+
  function chatStorageKey(){return currentAuthUser?.id?"vantage_chat_sessions_user_"+currentAuthUser.id:null;}
  function saveChatSessions(){const key=chatStorageKey();if(!key)return;try{localStorage.setItem(key,JSON.stringify(chatSessions.slice(-40)));}catch(error){console.warn("Could not save chat history",error);}}
  function loadChatSessions(){const key=chatStorageKey();chatSessions=[];activeChatId=null;if(!key)return;try{const saved=JSON.parse(localStorage.getItem(key)||"[]");chatSessions=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&Array.isArray(x.messages)).slice(-40):[];}catch{chatSessions=[];}}
@@ -226,6 +288,7 @@
  function deleteChatSession(id){
   const session=chatSessions.find(x=>x.id===id);if(!session)return;
   chatSessions=chatSessions.filter(x=>x.id!==id);
+  deleteVideoArchive(id);
   if(currentVideoChatId===id)currentVideoChatId=null;
   if(activeChatId===id)activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
   saveChatSessions();renderChatHistory();renderActiveChat();
@@ -245,7 +308,7 @@
  }
  function addChatMessage(role,message,save=true,showVideoSource=false){
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
-  if(showVideoSource&&role==="model"){const session=activeChat();if(session?.videoName){const source=document.createElement("a");source.className="chat-video-source-link";source.href="#reviewCard";source.textContent=(lang==="tr"?"VİDEO: ":"VIDEO: ")+session.videoName;source.title=lang==="tr"?"Bu sohbetin bağlı olduğu videoya git":"Jump to the video linked to this chat";source.addEventListener("click",event=>{event.preventDefault();const card=$("#reviewCard");if(card&&!card.hidden)card.scrollIntoView({behavior:"smooth",block:"center"});});row.append(source);}}
+  if(showVideoSource&&role==="model"){const session=activeChat();if(session?.videoName){const source=document.createElement("a");source.className="chat-video-source-link";source.href="#reviewCard";source.textContent=(lang==="tr"?"VİDEO: ":"VIDEO: ")+session.videoName;source.title=lang==="tr"?"Bu sohbetin bağlı olduğu videoya git":"Jump to the video linked to this chat";source.addEventListener("click",event=>{event.preventDefault();openArchivedVideo(session.id);});row.append(source);}}
   const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"V";
   const body=document.createElement("div");body.className="message-body";
   const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage";
