@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
         contents: [{ role: "user", parts: [{ text: task }] }],
         generationConfig: { temperature: 0.45, maxOutputTokens: action === "chat" ? 550 : 650 }
       }),
-      signal: AbortSignal.timeout(28000)
+      signal: AbortSignal.timeout(65000)
     });
 
     const data = await response.json();
