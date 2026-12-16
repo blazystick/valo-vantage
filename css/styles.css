@@ -738,3 +738,11 @@ body .account-dropdown:not([hidden]) {
  .chat-sidebar>button#newChatButton{order:1!important;flex:0 0 34px!important;height:34px!important;min-height:34px!important;margin:7px 0 7px!important}
  .chat-sidebar>#chatHistoryList{order:2!important}
 }
+
+
+/* Chat composer: grow with text, then use a subtle themed scrollbar. */
+.chat-form textarea{height:38px!important;min-height:38px!important;max-height:150px!important;resize:none!important;overflow-x:hidden!important;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#596267 transparent;}
+.chat-form textarea::-webkit-scrollbar{width:6px}
+.chat-form textarea::-webkit-scrollbar-track{background:transparent}
+.chat-form textarea::-webkit-scrollbar-thumb{background:#596267;border-radius:8px}
+.chat-form textarea::-webkit-scrollbar-thumb:hover{background:#78848a}
