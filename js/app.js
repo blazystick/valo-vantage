@@ -574,11 +574,12 @@
  cleanupExpiredVideoArchives();
  function resizeChatInput(field=$("#chatInput")){
   if(!field)return;
-  field.style.height="auto";
   const maxHeight=150;
-  const nextHeight=Math.min(field.scrollHeight,maxHeight);
-  field.style.height=nextHeight+"px";
-  field.style.overflowY=field.scrollHeight>maxHeight?"auto":"hidden";
+  field.style.setProperty("height","auto","important");
+  const contentHeight=field.scrollHeight;
+  const nextHeight=Math.min(contentHeight,maxHeight);
+  field.style.setProperty("height",nextHeight+"px","important");
+  field.style.overflowY=contentHeight>maxHeight?"auto":"hidden";
  }
  const chatInput=$("#chatInput");
  chatInput.addEventListener("input",()=>resizeChatInput(chatInput));
