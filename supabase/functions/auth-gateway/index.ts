@@ -100,6 +100,31 @@ Deno.serve(async (req) => {
     const authData = await authResponse.json().catch(() => ({}));
 
     if (!authResponse.ok) {
+      const authErrorText = String(authData.msg || authData.message || authData.error_description || authData.error || "");
+      const authErrorCode = String(authData.code || authData.error || "");
+      if (action === "login" && /banned|ban/i.test(authErrorText + " " + authErrorCode)) {
+        const { data: profile } = await admin.from("profiles")
+          .select("id, username").ilike("username", username).maybeSingle();
+        let bannedUntil: string | null = null;
+        let accountUsername = username;
+        let reason = "";
+        if (profile?.id) {
+          accountUsername = profile.username || username;
+          const { data: account } = await admin.auth.admin.getUserById(profile.id);
+          bannedUntil = account?.user?.banned_until || null;
+          const { data: logs } = await admin.from("admin_audit_logs")
+            .select("reason").eq("target_user_id", profile.id).eq("action", "ban")
+            .order("created_at", { ascending: false }).limit(1);
+          reason = logs?.[0]?.reason || "";
+        }
+        return json({
+          code: "ACCOUNT_BANNED",
+          error: "This account is banned.",
+          username: accountUsername,
+          reason,
+          banned_until: bannedUntil,
+        }, 403);
+      }
       return json({
         error: authData.msg || authData.message || authData.error_description || authData.error || "Authentication failed.",
         code: authData.code || authData.error || "AUTH_FAILED",
