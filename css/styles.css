@@ -643,7 +643,7 @@ body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none
 .chat-messages .user-message .rich-message{line-height:1.5!important}
 
 
-/* Explicit chat alignment: player on the right, Clutch on the left */
+/* Explicit chat alignment: player on the right, Vantage Coach AI on the left */
 #chatMessages>.coach-message:not(.user-message){
   align-self:flex-start!important;
   margin-right:auto!important;
