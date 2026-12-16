@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
       if (!classifyText) return json({ error: "POV sınıflandırması boş yanıt döndürdü." }, 502);
       let classificationData: any;
       try { classificationData = JSON.parse(classifyText); } catch {
-        const cleaned = classifyText.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+        const cleaned = classifyText.trim();
         try { classificationData = JSON.parse(cleaned); } catch { return json({ error: "POV sınıflandırma sonucu okunamadı." }, 502); }
       }
       const classifications = Array.isArray(classificationData?.frames) ? classificationData.frames : [];
@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
       if (!rawText) return json({ error: "Gemini oyuncu POV karelerinden analiz sonucu üretemedi." }, 502);
       let parsed: any;
       try { parsed = JSON.parse(rawText); } catch {
-        const cleaned = rawText.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+        const cleaned = rawText.trim();
         try { parsed = JSON.parse(cleaned); } catch { return json({ error: "Gemini analiz sonucu okunamadı. Tekrar dene." }, 502); }
       }
       parsed.spectator = parsed.spectator || { mode: "player", confidence: "high", evidence: "Only independently verified player POV frames were analysed." };
