@@ -567,7 +567,8 @@
    row.append(button,remove);list.append(row);
   });
  }
- $$("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
+ $("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
+ $("[data-personality-setup]").forEach(button=>button.addEventListener("click",()=>chooseInitialPersonality(button.dataset.personalitySetup)));
  $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;latestAnalysisResult=null;analysisReady=false;geminiVideoFile=null;setChatEnabled(true);}});
  renderChatHistory();renderActiveChat();
  cleanupExpiredVideoArchives();
