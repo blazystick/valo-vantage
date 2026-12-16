@@ -115,7 +115,7 @@
       const percent=Math.min(100,Math.floor(sent/total*100));
       if(percent!==lastLoggedPercent){
        lastLoggedPercent=percent;
-       $("#setupNote").textContent=(lang==="tr"?"Video Gemini'ye doğrudan yükleniyor: ":"Uploading directly to Gemini: ")+percent+"%";
+       // Upload progress is displayed on the button; keep the analysis-duration note visible.
        $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
       }
      });
@@ -138,6 +138,68 @@
   }
   throw new Error("Gemini doğrudan yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
  }
+ async function createCompressedVideoSegments(file,duration){
+  const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5;
+  debugLog("info","10 dakikalık segmentleme ve otomatik sıkıştırma başlıyor",{durationSeconds:duration,fileSizeMB:Number((file.size/1048576).toFixed(1)),segmentSeconds:SEGMENT_SECONDS,overlapSeconds:OVERLAP_SECONDS});
+  if(!("VideoEncoder" in window)||!("VideoDecoder" in window))throw new Error("Bu tarayıcı video sıkıştırma için gerekli WebCodecs desteğini sunmuyor. Güncel Chrome veya Edge kullan.");
+  const mb=await import("https://esm.sh/mediabunny@1.66.7");
+  const segments=[],count=Math.ceil(Math.max(1,duration)/SEGMENT_SECONDS);
+  for(let index=0;index<count;index++){
+   const start=Math.max(0,index*(SEGMENT_SECONDS-OVERLAP_SECONDS)),end=Math.min(duration,start+SEGMENT_SECONDS);
+   const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
+   const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
+   const conversion=await mb.Conversion.init({input,output,trim:{start,end},tracks:"primary",video:{codec:"avc",width:1280,quality:new mb.Quality("medium"),hardwareAcceleration:"prefer-hardware"},audio:{codec:"aac",quality:new mb.Quality("medium"),sampleRate:48000,numberOfChannels:2}});
+   if(!conversion.isValid)throw new Error("Video segmenti "+(index+1)+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
+   conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Sıkıştırılıyor ":"Compressing ")+(index+1)+"/"+count+" · "+Math.round(progress*100)+"%";};
+   try{await conversion.execute();}catch(error){throw new Error("Video sıkıştırma "+(index+1)+"/"+count+" segmentinde başarısız: "+(error?.message||String(error)));}
+   const buffer=output.target.buffer;if(!buffer||!buffer.byteLength)throw new Error("Sıkıştırılmış video segmenti boş döndü ("+(index+1)+").");
+   const blob=new Blob([buffer],{type:"video/mp4"}),segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index+1).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
+   segments.push({file:segmentFile,startSeconds:start,endSeconds:end,index:index+1});
+   debugLog("info","Video segmenti sıkıştırıldı",{segment:index+1,total:count,startSeconds:start,endSeconds:end,compressedMB:Number((blob.size/1048576).toFixed(1)),reductionPercent:Math.max(0,Math.round((1-blob.size/(file.size*(end-start)/duration))*100))});
+  }
+  debugLog("info","Video segmentleme tamamlandı",{segmentCount:segments.length,totalCompressedMB:Number((segments.reduce((sum,item)=>sum+item.file.size,0)/1048576).toFixed(1))});
+  return segments;
+ }
+ function mergeSegmentAnalyses(items){
+  const merged={summary:"",videoType:"full_gameplay",editSegments:[],coachMessage:"",spectator:{mode:"unknown",confidence:"low",evidence:""},playerPovSegments:[],rounds:[],combatEncounters:[],mistakes:[],limitations:""};
+  const shift=(entry,offset,keys)=>{const copy={...entry};for(const key of keys)if(Number.isFinite(Number(copy[key])))copy[key]=Number(copy[key])+offset;return copy;};
+  const addUnique=(target,entry,timeKey,titleKey)=>{const time=Number(entry[timeKey]||0),title=String(entry[titleKey]||"").toLowerCase();if(target.some(old=>Math.abs(Number(old[timeKey]||0)-time)<8&&String(old[titleKey]||"").toLowerCase()===title))return;target.push(entry);};
+  for(const {analysis,offset,index} of items){
+   if(analysis.summary)merged.summary+=(merged.summary?" ":"")+analysis.summary;
+   if(analysis.coachMessage)merged.coachMessage+=(merged.coachMessage?"\n\n":"")+"Bölüm "+index+": "+analysis.coachMessage;
+   for(const item of Array.isArray(analysis.editSegments)?analysis.editSegments:[])merged.editSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
+   for(const item of Array.isArray(analysis.playerPovSegments)?analysis.playerPovSegments:[])merged.playerPovSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
+   for(const item of Array.isArray(analysis.rounds)?analysis.rounds:[])addUnique(merged.rounds,shift(item,offset,["startSeconds","endSeconds"]),"startSeconds","number");
+   for(const item of Array.isArray(analysis.combatEncounters)?analysis.combatEncounters:[])addUnique(merged.combatEncounters,shift(item,offset,["timestampSeconds"]),"timestampSeconds","title");
+   for(const item of Array.isArray(analysis.mistakes)?analysis.mistakes:[])addUnique(merged.mistakes,shift(item,offset,["timestampSeconds"]),"timestampSeconds","title");
+   if(analysis.limitations)merged.limitations+=(merged.limitations?" ":"")+analysis.limitations;
+   if(analysis.spectator?.mode==="player")merged.spectator={...analysis.spectator};else if(merged.spectator.mode==="unknown"&&analysis.spectator)merged.spectator={...analysis.spectator};
+   if(analysis.videoType==="montage_or_highlight")merged.videoType="montage_or_highlight";else if(analysis.videoType==="lightly_edited_gameplay"&&merged.videoType==="full_gameplay")merged.videoType="lightly_edited_gameplay";
+  }
+  merged.playerPovSegments.sort((a,b)=>a.startSeconds-b.startSeconds);merged.rounds.sort((a,b)=>a.startSeconds-b.startSeconds);merged.combatEncounters.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.mistakes.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.editSegments.sort((a,b)=>a.startSeconds-b.startSeconds);
+  return merged;
+ }
+ async function uploadAndAnalyzeVideoSegments(file){
+  const segments=await createCompressedVideoSegments(file,selectedVideoDuration),analyzed=[];let firstUploadedFile=null;
+  for(let i=0;i<segments.length;i++){
+   const segment=segments[i];$("#analyzeButton").textContent=(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+segments.length;
+   debugLog("info","Segment Gemini'ye aktarılacak",{segment:i+1,total:segments.length,offsetSeconds:segment.startSeconds,sizeBytes:segment.file.size});
+   let uploaded=await uploadVideoToGemini(segment.file);uploaded=await waitForGeminiVideo(uploaded);if(!firstUploadedFile)firstUploadedFile=uploaded;
+   if(i===0){
+    $("#analyzeButton").textContent=lang==="tr"?"Oyun kontrol ediliyor...":"Checking game...";
+    const gameCheck=await callAiCoach({action:"classify-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},60000),gameInfo=gameCheck.classification||{};
+    debugLog("info","İlk segment oyun türü kontrolü tamamlandı",gameInfo);
+    if(gameInfo.isValorant!==true){const detected=String(gameInfo.detectedGame||(lang==="tr"?"tanımlanamayan bir oyun":"an unidentified game"));throw new Error(lang==="tr"?"Bu video VALORANT olarak doğrulanamadı (tespit: "+detected+"). VANTAGE yalnızca VALORANT maçlarını analiz eder.":"This video could not be verified as VALORANT (detected: "+detected+"). VANTAGE only analyses VALORANT gameplay.");}
+   }
+   $("#analyzeButton").textContent=(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(i+1)+"/"+segments.length;
+   const result=await callAiCoach({action:"analyze-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},140000);
+   if(!result?.analysis)throw new Error("Gemini "+(i+1)+". segment için analiz sonucu döndürmedi.");
+   analyzed.push({analysis:result.analysis,offset:segment.startSeconds,index:i+1});
+   debugLog("info","Segment analizi tamamlandı",{segment:i+1,total:segments.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
+  }
+  geminiVideoFile={name:firstUploadedFile.name,uri:firstUploadedFile.uri,mimeType:"video/mp4"};
+  return {analysis:mergeSegmentAnalyses(analyzed)};
+ }
  async function waitForGeminiVideo(file){
   const started=Date.now();debugLog("info","Gemini dosya işleme bekleniyor",{fileName:file.name,maxAttempts:40});
   for(let attempt=0;attempt<40;attempt++){
@@ -145,7 +207,7 @@
    debugLog("info","Gemini dosya durumu",{attempt:attempt+1,state:current.state||"unknown",elapsedMs:Date.now()-started});
    if(current.state==="ACTIVE"){debugLog("info","Gemini dosyası hazır",{elapsedMs:Date.now()-started});return current;}
    if(current.state==="FAILED"){debugLog("error","Gemini dosyası FAILED durumunda",current);throw new Error("Gemini video dosyasını işleyemedi.");}
-   $("#setupNote").textContent=lang==="tr"?"Gemini video dosyasını hazırlıyor...":"Gemini is processing the video...";
+   $("#analyzeButton").textContent=lang==="tr"?"Gemini hazırlıyor...":"Gemini is processing...";
    await new Promise(resolve=>setTimeout(resolve,3000));
   }
   throw new Error("Gemini videoyu hazırlamak için çok uzun süre bekledi. Tekrar deneyebilirsin.");
@@ -158,22 +220,7 @@
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   analysisBusy=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
   try{
-   let uploadedFile=await uploadVideoToGemini(file);
-   uploadedFile=await waitForGeminiVideo(uploadedFile);
-   geminiVideoFile={name:uploadedFile.name,uri:uploadedFile.uri,mimeType:file.type||"video/mp4"};
-   $("#analyzeButton").textContent=lang==="tr"?"Oyun kontrol ediliyor...":"Checking game...";
-   const gameCheck=await callAiCoach({action:"classify-video",fileUri:geminiVideoFile.uri,mimeType:geminiVideoFile.mimeType,language:lang},60000);
-   debugLog("info","Oyun türü kontrolü tamamlandı",gameCheck.classification||gameCheck);
-   const gameInfo=gameCheck.classification||{};
-   if(gameInfo.isValorant!==true){
-    const detected=String(gameInfo.detectedGame||(lang==="tr"?"tanımlanamayan bir oyun":"an unidentified game"));
-    const warning=lang==="tr"?"Bu video VALORANT olarak doğrulanamadı (tespit: "+detected+"). VANTAGE yalnızca VALORANT maçlarını analiz eder. Lütfen bir VALORANT oyun kaydı yükle.":"This video could not be verified as VALORANT (detected: "+detected+"). VANTAGE only analyses VALORANT gameplay. Please upload a VALORANT match recording.";
-    $("#setupNote").textContent=warning;notify(warning);
-    debugLog("warn","VALORANT dışı veya doğrulanamayan video nedeniyle analiz durduruldu",gameInfo);
-    return;
-   }
-   $("#analyzeButton").textContent=lang==="tr"?"Video analiz ediliyor...":"Analysing video...";
-   const result=await callAiCoach({action:"analyze-video",fileUri:geminiVideoFile.uri,mimeType:geminiVideoFile.mimeType,language:lang},140000);
+   const result=await uploadAndAnalyzeVideoSegments(file);
    if(!result?.analysis)throw new Error("Gemini analiz sonucu döndürmedi.");
    const povMode=result.analysis.spectator?.mode||"unknown";
    const povSegments=Array.isArray(result.analysis.playerPovSegments)?result.analysis.playerPovSegments:[];
