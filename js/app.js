@@ -49,11 +49,12 @@
  async function waitForVideoSeek(video,time){
   if(Math.abs(video.currentTime-time)<0.03&&video.readyState>=2)return;
   await new Promise((resolve,reject)=>{
+   let timeout;
    const done=()=>{cleanup();resolve();},fail=()=>{cleanup();reject(new Error("Video kareleri okunamadı."));};
-   const cleanup=()=>{video.removeEventListener("seeked",done);video.removeEventListener("error",fail);};
+   const cleanup=()=>{clearTimeout(timeout);video.removeEventListener("seeked",done);video.removeEventListener("error",fail);};
    video.addEventListener("seeked",done,{once:true});video.addEventListener("error",fail,{once:true});
+   timeout=setTimeout(()=>{cleanup();reject(new Error("Video kare çıkarma zaman aşımına uğradı."));},12000);
    video.currentTime=time;
-   setTimeout(()=>{cleanup();reject(new Error("Video kare çıkarma zaman aşımına uğradı."));},12000);
   });
  }
  async function extractEventFrames(file){
