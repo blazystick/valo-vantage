@@ -56,28 +56,52 @@
   const duration=video.duration;
   if(!Number.isFinite(duration)||duration<=0)throw new Error("Video süresi okunamadı.");
   const originalTime=video.currentTime||0;
-  const frameCount=Math.min(180,Math.max(2,Math.ceil(duration)));
-  const interval=duration/frameCount,canvas=document.createElement("canvas");
-  const scale=Math.min(1,480/Math.max(video.videoWidth,video.videoHeight));
-  canvas.width=Math.max(2,Math.round(video.videoWidth*scale));canvas.height=Math.max(2,Math.round(video.videoHeight*scale));
-  const context=canvas.getContext("2d",{alpha:false});if(!context)throw new Error("Video kareleri hazırlanamadı.");
-  const frames=[];video.pause();
+  const scanCanvas=document.createElement("canvas"),scanW=96,scanH=54;
+  scanCanvas.width=scanW;scanCanvas.height=scanH;
+  const scanCtx=scanCanvas.getContext("2d",{willReadFrequently:true});
+  const frameCanvas=document.createElement("canvas");
+  const scale=Math.min(1,360/Math.max(video.videoWidth,video.videoHeight));
+  frameCanvas.width=Math.max(2,Math.round(video.videoWidth*scale));frameCanvas.height=Math.max(2,Math.round(video.videoHeight*scale));
+  const frameCtx=frameCanvas.getContext("2d",{alpha:false});
+  if(!scanCtx||!frameCtx)throw new Error("Video kareleri hazırlanamadı.");
+  const candidates=[];let previous=null;video.pause();
+  const totalSeconds=Math.max(1,Math.ceil(duration));
+  const bucketCount=Math.min(48,totalSeconds);
   try{
-   for(let index=0;index<frameCount;index++){
-    const seconds=Math.min(Math.max(0,duration-0.05),index*interval);
+   for(let second=0;second<totalSeconds;second++){
+    const seconds=Math.min(Math.max(0,duration-0.04),second);
     if(Math.abs(video.currentTime-seconds)>0.01)await new Promise((resolve,reject)=>{
-     const timeout=setTimeout(()=>reject(new Error("Video kareleri okunurken zaman aşımı oluştu.")),10000);
+     const timeout=setTimeout(()=>reject(new Error("Video kareleri okunurken zaman aşımı oluştu.")),12000);
      video.onseeked=()=>{clearTimeout(timeout);video.onseeked=null;resolve();};
-     video.onerror=()=>{clearTimeout(timeout);video.onerror=null;reject(new Error("Video karesi okunamadı."));};video.currentTime=seconds;
+     video.onerror=()=>{clearTimeout(timeout);video.onerror=null;reject(new Error("Video karesi okunamadı."));};
+     video.currentTime=seconds;
     });
-    context.drawImage(video,0,0,canvas.width,canvas.height);
-    const encoded=canvas.toDataURL("image/jpeg",0.48).split(",")[1];if(!encoded)throw new Error("Video karesi dışa aktarılamadı.");
-    frames.push({seconds:Number(seconds.toFixed(2)),data:encoded});
+    scanCtx.drawImage(video,0,0,scanW,scanH);
+    const pixels=scanCtx.getImageData(0,0,scanW,scanH).data;
+    let difference=0;
+    if(previous){for(let p=0;p<pixels.length;p+=4)difference+=Math.abs(pixels[p]-previous[p])+Math.abs(pixels[p+1]-previous[p+1])+Math.abs(pixels[p+2]-previous[p+2]);difference/=((pixels.length/4)*3*255);}
+    previous=new Uint8ClampedArray(pixels);
+    const isPeriodic=second%10===0||second===0||second===totalSeconds-1;
+    if(isPeriodic||difference>=0.105){
+     frameCtx.drawImage(video,0,0,frameCanvas.width,frameCanvas.height);
+     const data=frameCanvas.toDataURL("image/jpeg",0.42).split(",")[1];
+     if(data)candidates.push({seconds:Number(seconds.toFixed(2)),data,score:difference+(isPeriodic?0.025:0)});
+    }
     const stamp=formatClock(seconds)+" / "+formatClock(duration);
-    $("#setupNote").textContent=(lang==="tr"?"Video taranıyor: ":"Scanning video: ")+stamp+" ("+(index+1)+"/"+frameCount+")";
+    $("#setupNote").textContent=(lang==="tr"?"Video tamamen taranıyor: ":"Scanning full video: ")+stamp+" ("+(second+1)+"/"+totalSeconds+")";
     $("#analyzeButton").textContent=(lang==="tr"?"Taranıyor ":"Scanning ")+stamp;
    }
-   return {frames,duration};
+   if(!candidates.length)throw new Error("Videodan analiz karesi çıkarılamadı.");
+   // Divide the entire recording into up to 48 time windows and keep the strongest visual-change frame in each.
+   const selected=[];
+   for(let bucket=0;bucket<bucketCount;bucket++){
+    const from=duration*bucket/bucketCount,to=duration*(bucket+1)/bucketCount;
+    const inBucket=candidates.filter(frame=>frame.seconds>=from&&(bucket===bucketCount-1?frame.seconds<=to:frame.seconds<to));
+    if(inBucket.length)selected.push(inBucket.reduce((best,frame)=>frame.score>best.score?frame:best));
+   }
+   if(selected.length<2)selected.push(candidates[candidates.length-1]);
+   selected.sort((x,y)=>x.seconds-y.seconds);
+   return {frames:selected.map(({seconds,data})=>({seconds,data})),duration,scannedFrames:totalSeconds};
   }finally{video.onseeked=null;video.onerror=null;try{video.currentTime=originalTime;}catch{}}
  }
  async function startVideoAnalysis(file){
@@ -86,10 +110,10 @@
   analysisBusy=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisStarting");$("#analyzeButton").classList.add("is-loading");
   try{
    const {data:{session}}=await supabaseClient.auth.getSession();if(!session?.access_token)throw new Error("NO_SESSION");
-   const {frames,duration}=await extractVideoFrames(file);
+   const {frames,duration,scannedFrames}=await extractVideoFrames(file);
    $("#analyzeButton").textContent=lang==="tr"?"Gemini görüntüleri inceliyor...":"Gemini is reviewing frames...";
-   $("#setupNote").textContent=lang==="tr"?"Gemini "+frames.length+" görüntü karesini inceliyor...":"Gemini is analysing "+frames.length+" image frames...";
-   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:"analyze-frames",frames,duration,language:lang}),signal:AbortSignal.timeout(135000)});
+   $("#setupNote").textContent=lang==="tr"?"Video tarandı ("+scannedFrames+" sn). Gemini "+frames.length+" önemli kareyi inceliyor...":"Video scanned ("+scannedFrames+" sec). Gemini is reviewing "+frames.length+" key frames...";
+   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:"analyze-frames",frames,duration,language:lang}),signal:AbortSignal.timeout(155000)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.error||"Kare analizi tamamlanamadı (HTTP "+response.status+").");
    if(result.status!=="complete"||!result.analysis)throw new Error(result.error||"Gemini analiz sonucunu tamamlayamadı.");
