@@ -138,27 +138,23 @@
   }
   throw new Error("Gemini doğrudan yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
  }
- async function createCompressedVideoSegments(file,duration){
-  const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5;
-  debugLog("info","10 dakikalık segmentleme ve otomatik sıkıştırma başlıyor",{durationSeconds:duration,fileSizeMB:Number((file.size/1048576).toFixed(1)),segmentSeconds:SEGMENT_SECONDS,overlapSeconds:OVERLAP_SECONDS});
-  if(!("VideoEncoder" in window)||!("VideoDecoder" in window))throw new Error("Bu tarayıcı video sıkıştırma için gerekli WebCodecs desteğini sunmuyor. Güncel Chrome veya Edge kullan.");
-  const mb=await import("https://esm.sh/mediabunny@1.66.7");
-  const segments=[],count=Math.ceil(Math.max(1,duration)/SEGMENT_SECONDS);
-  for(let index=0;index<count;index++){
-   const start=Math.max(0,index*(SEGMENT_SECONDS-OVERLAP_SECONDS)),end=Math.min(duration,start+SEGMENT_SECONDS);
-   const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
-   const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
-   const conversion=await mb.Conversion.init({input,output,trim:{start,end},tracks:"primary",video:{codec:"avc",width:1280,quality:new mb.Quality("medium"),hardwareAcceleration:"prefer-hardware"},audio:{codec:"aac",quality:new mb.Quality("medium"),sampleRate:48000,numberOfChannels:2}});
-   if(!conversion.isValid)throw new Error("Video segmenti "+(index+1)+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
-   conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Sıkıştırılıyor ":"Compressing ")+(index+1)+"/"+count+" · "+Math.round(progress*100)+"%";};
-   try{await conversion.execute();}catch(error){throw new Error("Video sıkıştırma "+(index+1)+"/"+count+" segmentinde başarısız: "+(error?.message||String(error)));}
-   const buffer=output.target.buffer;if(!buffer||!buffer.byteLength)throw new Error("Sıkıştırılmış video segmenti boş döndü ("+(index+1)+").");
-   const blob=new Blob([buffer],{type:"video/mp4"}),segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index+1).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
-   segments.push({file:segmentFile,startSeconds:start,endSeconds:end,index:index+1});
-   debugLog("info","Video segmenti sıkıştırıldı",{segment:index+1,total:count,startSeconds:start,endSeconds:end,compressedMB:Number((blob.size/1048576).toFixed(1)),reductionPercent:Math.max(0,Math.round((1-blob.size/(file.size*(end-start)/duration))*100))});
-  }
-  debugLog("info","Video segmentleme tamamlandı",{segmentCount:segments.length,totalCompressedMB:Number((segments.reduce((sum,item)=>sum+item.file.size,0)/1048576).toFixed(1))});
-  return segments;
+ async function createCompressedVideoSegment(file,start,end,index,total,mb){
+  const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
+  const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
+  const conversion=await mb.Conversion.init({
+   input,output,trim:{start,end},tracks:"primary",
+   video:async track=>({codec:"avc",width:Math.min(await track.getDisplayWidth(),1280),quality:new mb.Quality("medium"),hardwareAcceleration:"prefer-hardware"}),
+   audio:{codec:"aac",quality:new mb.Quality("medium"),sampleRate:48000,numberOfChannels:2}
+  });
+  if(!conversion.isValid)throw new Error("Video segmenti "+index+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
+  conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Sıkıştırılıyor ":"Compressing ")+index+"/"+total+" · "+Math.round(progress*100)+"%";};
+  try{await conversion.execute();}catch(error){throw new Error("Video sıkıştırma "+index+"/"+total+" segmentinde başarısız: "+(error?.message||String(error)));}
+  const buffer=output.target.buffer;
+  if(!buffer||!buffer.byteLength)throw new Error("Sıkıştırılmış video segmenti boş döndü ("+index+").");
+  const blob=new Blob([buffer],{type:"video/mp4"});
+  const segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
+  debugLog("info","Video segmenti sıkıştırıldı",{segment:index,total,startSeconds:start,endSeconds:end,compressedMB:Number((blob.size/1048576).toFixed(1))});
+  return segmentFile;
  }
  function mergeSegmentAnalyses(items){
   const merged={summary:"",videoType:"full_gameplay",editSegments:[],coachMessage:"",spectator:{mode:"unknown",confidence:"low",evidence:""},playerPovSegments:[],rounds:[],combatEncounters:[],mistakes:[],limitations:""};
@@ -180,22 +176,31 @@
   return merged;
  }
  async function uploadAndAnalyzeVideoSegments(file){
-  const segments=await createCompressedVideoSegments(file,selectedVideoDuration),analyzed=[];let firstUploadedFile=null;
-  for(let i=0;i<segments.length;i++){
-   const segment=segments[i];$("#analyzeButton").textContent=(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+segments.length;
-   debugLog("info","Segment Gemini'ye aktarılacak",{segment:i+1,total:segments.length,offsetSeconds:segment.startSeconds,sizeBytes:segment.file.size});
-   let uploaded=await uploadVideoToGemini(segment.file);uploaded=await waitForGeminiVideo(uploaded);if(!firstUploadedFile)firstUploadedFile=uploaded;
+  const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5,duration=selectedVideoDuration;
+  const count=duration<=SEGMENT_SECONDS?1:1+Math.ceil((duration-SEGMENT_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS));
+  debugLog("info","10 dakikalık parçalı analiz başlıyor",{durationSeconds:duration,segmentCount:count,overlapSeconds:OVERLAP_SECONDS,sourceSizeMB:Number((file.size/1048576).toFixed(1))});
+  if(!("VideoEncoder" in window)||!("VideoDecoder" in window))throw new Error("Bu tarayıcı video sıkıştırma için gerekli WebCodecs desteğini sunmuyor. Güncel Chrome veya Edge kullan.");
+  const mb=await import("https://esm.sh/mediabunny@1.66.7"),analyzed=[];
+  let firstUploadedFile=null;
+  for(let i=0;i<count;i++){
+   const start=Math.max(0,i*(SEGMENT_SECONDS-OVERLAP_SECONDS)),end=Math.min(duration,start+SEGMENT_SECONDS);
+   const segmentFile=await createCompressedVideoSegment(file,start,end,i+1,count,mb);
+   $("#analyzeButton").textContent=(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count;
+   debugLog("info","Sıkıştırılmış segment Gemini'ye aktarılıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,sizeBytes:segmentFile.size});
+   let uploaded=await uploadVideoToGemini(segmentFile);
+   uploaded=await waitForGeminiVideo(uploaded);
+   if(!firstUploadedFile)firstUploadedFile=uploaded;
    if(i===0){
     $("#analyzeButton").textContent=lang==="tr"?"Oyun kontrol ediliyor...":"Checking game...";
     const gameCheck=await callAiCoach({action:"classify-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},60000),gameInfo=gameCheck.classification||{};
     debugLog("info","İlk segment oyun türü kontrolü tamamlandı",gameInfo);
     if(gameInfo.isValorant!==true){const detected=String(gameInfo.detectedGame||(lang==="tr"?"tanımlanamayan bir oyun":"an unidentified game"));throw new Error(lang==="tr"?"Bu video VALORANT olarak doğrulanamadı (tespit: "+detected+"). VANTAGE yalnızca VALORANT maçlarını analiz eder.":"This video could not be verified as VALORANT (detected: "+detected+"). VANTAGE only analyses VALORANT gameplay.");}
    }
-   $("#analyzeButton").textContent=(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(i+1)+"/"+segments.length;
+   $("#analyzeButton").textContent=(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(i+1)+"/"+count;
    const result=await callAiCoach({action:"analyze-video",fileUri:uploaded.uri,mimeType:"video/mp4",language:lang},140000);
    if(!result?.analysis)throw new Error("Gemini "+(i+1)+". segment için analiz sonucu döndürmedi.");
-   analyzed.push({analysis:result.analysis,offset:segment.startSeconds,index:i+1});
-   debugLog("info","Segment analizi tamamlandı",{segment:i+1,total:segments.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
+   analyzed.push({analysis:result.analysis,offset:start,index:i+1});
+   debugLog("info","Segment analizi tamamlandı",{segment:i+1,total:count,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
   }
   geminiVideoFile={name:firstUploadedFile.name,uri:firstUploadedFile.uri,mimeType:"video/mp4"};
   return {analysis:mergeSegmentAnalyses(analyzed)};
