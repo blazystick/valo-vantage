@@ -725,3 +725,16 @@ body .account-dropdown:not([hidden]) {
  .chat-messages{padding:20px 15px!important}
  #chatMessages>.coach-message.user-message .message-body{max-width:88%!important}
 }
+
+
+/* Sidebar hierarchy: Messages heading, then a quiet new-conversation action. */
+.chat-sidebar>.history-heading{order:0!important;margin:0 0 0!important;padding:0 8px 10px!important;border-bottom:1px solid #3b474d!important}
+.chat-sidebar>button#newChatButton{order:1!important;flex:0 0 36px!important;height:36px!important;min-height:36px!important;margin:9px 0 9px!important;padding:0 8px!important;border:0!important;border-radius:5px!important;background:transparent!important;color:#c4cdd0!important;font-size:11px!important;font-weight:500!important;letter-spacing:0!important;box-shadow:none!important}
+.chat-sidebar>button#newChatButton:hover{background:#30383c!important;color:#fff!important}
+.chat-sidebar>button#newChatButton span:first-child{width:17px!important;margin-right:7px!important;color:#aeb9bd!important;font-size:16px!important;font-weight:400!important}
+.chat-sidebar>#chatHistoryList{order:2!important}
+@media(max-width:760px){
+ .chat-sidebar>.history-heading{order:0!important}
+ .chat-sidebar>button#newChatButton{order:1!important;flex:0 0 34px!important;height:34px!important;min-height:34px!important;margin:7px 0 7px!important}
+ .chat-sidebar>#chatHistoryList{order:2!important}
+}
