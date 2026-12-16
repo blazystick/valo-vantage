@@ -441,17 +441,30 @@
  function saveChatSessions(){const key=chatStorageKey();if(!key)return;try{localStorage.setItem(key,JSON.stringify(chatSessions.slice(-40)));}catch(error){console.warn("Could not save chat history",error);}}
  function loadChatSessions(){const key=chatStorageKey();chatSessions=[];activeChatId=null;if(!key)return;try{const saved=JSON.parse(localStorage.getItem(key)||"[]");chatSessions=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&Array.isArray(x.messages)).slice(-40):[];}catch{chatSessions=[];}}
  function activeChat(){return chatSessions.find(x=>x.id===activeChatId)||null;}
- function setPersonalityMode(mode){const session=activeChat();if(!session)return;session.personalityMode=mode==="professional"?"professional":"friendly";saveChatSessions();renderPersonalityMode();}
- function renderPersonalityMode(){const session=activeChat(),mode=session?.personalityMode==="professional"?"professional":"friendly";$$("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!session||chatBusy;});}
+ const PERSONALITY_STORAGE_KEY="vantage_default_personality_mode";
+ let selectedPersonalityMode=(()=>{try{return localStorage.getItem(PERSONALITY_STORAGE_KEY)==="professional"?"professional":"friendly";}catch{return "friendly";}})();
+ function setPersonalityMode(mode){
+  selectedPersonalityMode=mode==="professional"?"professional":"friendly";
+  try{localStorage.setItem(PERSONALITY_STORAGE_KEY,selectedPersonalityMode);}catch{}
+  const session=activeChat();
+  if(session){session.personalityMode=selectedPersonalityMode;saveChatSessions();}
+  renderPersonalityMode();
+ }
+ function renderPersonalityMode(){
+  const session=activeChat(),mode=session?(session.personalityMode==="professional"?"professional":"friendly"):selectedPersonalityMode;
+  $$("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!!session&&chatBusy;});
+ }
  function createChatSession(title){
   if(!currentAuthUser)return null;
   const id="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
-  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),videoName:String(title||"").replace(/^(Maç analizi · |Match review · )/,""),createdAt:new Date().toISOString(),messages:[],analysis:null,personalityMode:"friendly"});
+  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),videoName:String(title||"").replace(/^(Maç analizi · |Match review · )/,""),createdAt:new Date().toISOString(),messages:[],analysis:null,personalityMode:selectedPersonalityMode});
   activeChatId=id;saveChatSessions();renderChatHistory();renderActiveChat();return id;
  }
  async function activateChatSession(id){
   const session=chatSessions.find(item=>item.id===id);if(!session)return;
   activeChatId=id;currentVideoChatId=id;geminiVideoFile=null;
+  selectedPersonalityMode=session.personalityMode==="professional"?"professional":"friendly";
+  try{localStorage.setItem(PERSONALITY_STORAGE_KEY,selectedPersonalityMode);}catch{}
   latestAnalysisResult=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   analysisReady=!!session.analysis;
   renderChatHistory();renderActiveChat();setChatEnabled(true);
