@@ -832,3 +832,6 @@ body .account-dropdown:not([hidden]) {
 #adminLogsView .admin-table-scroll{max-height:560px;overflow:auto}
 #adminLogsView td small{display:block;max-width:320px;white-space:normal;overflow-wrap:anywhere;color:#aab6bb}
 @media(max-width:700px){.admin-view-tabs button{flex:1;padding:10px 8px}#adminLogsView .admin-table-scroll{overflow-x:auto}}
+
+/* Admin modal feedback stays inside the active dialog, above its blur layer. */
+.admin-inline-notice{display:none;margin:0 0 14px;padding:10px 12px;border:1px solid #a44755;border-radius:6px;background:#321d22;color:#ffd5d8;font-size:11px;line-height:1.5;overflow-wrap:anywhere}.admin-inline-notice.is-visible{display:block;animation:adminNoticeIn .2s ease both}@keyframes adminNoticeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
