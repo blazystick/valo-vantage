@@ -127,9 +127,13 @@
    const reportedMistakes=Array.isArray(result.analysis.mistakes)?result.analysis.mistakes:[];
    if(povMode==="spectator"||povMode==="unknown")result.analysis.mistakes=[];
    else if(povMode==="mixed")result.analysis.mistakes=reportedMistakes.filter(m=>povSegments.some(s=>Number(m.timestampSeconds)>=Number(s.startSeconds)&&Number(m.timestampSeconds)<=Number(s.endSeconds)));
-   debugLog("info","Analiz sonucu alındı",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,roundCount:result.analysis.rounds?.length||0,limitations:result.analysis.limitations||null});
+   debugLog("info","Analiz sonucu alındı",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,combatCount:result.analysis.combatEncounters?.length||0,roundCount:result.analysis.rounds?.length||0,coachMessageLength:String(result.analysis.coachMessage||"").length,limitations:result.analysis.limitations||null});
    latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
-   renderAnalysis(latestAnalysisResult);analysisReady=true;setChatEnabled(activeChatId===currentVideoChatId);renderChatHistory();
+   renderAnalysis(latestAnalysisResult);analysisReady=true;
+   currentVideoChatId=createChatSession((lang==="tr"?"Maç analizi · ":"Match review · ")+file.name.slice(0,42));
+   const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
+   addChatMessage("model",coachMessage,true);
+   renderChatHistory();setChatEnabled(true);
    $("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
   }catch(error){
    debugLog("error","Video analiz süreci başarısız",{elapsedMs:Date.now()-analysisStarted,...describeError(error)});
@@ -138,17 +142,30 @@
   }finally{analysisBusy=false;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
  function renderAnalysis(result){
-  const box=$("#analysisResults");box.hidden=false;box.replaceChildren();const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Gemini video analizi":"Gemini video analysis";box.append(heading);
-  if(result.summary){const p=document.createElement("p");p.className="analysis-summary";p.textContent=result.summary;box.append(p);}
-  const sp=result.spectator||{},mode=document.createElement("div");mode.className="spectator-result";const label=document.createElement("strong");label.textContent=lang==="tr"?"Kamera modu: ":"Camera mode: ";
-  const value=document.createElement("span");value.textContent=sp.mode==="spectator"?"Spectator":sp.mode==="mixed"?(lang==="tr"?"Karma POV":"Mixed POV"):sp.mode==="player"?(lang==="tr"?"Oyuncu POV":"Player POV"):(lang==="tr"?"Belirsiz":"Unknown");
-  const ev=document.createElement("p");ev.textContent=(sp.confidence||"low").toUpperCase()+" · "+(sp.evidence||"");mode.append(label,value,ev);box.append(mode);
-  const rounds=Array.isArray(result.rounds)?result.rounds:[];if(rounds.length){const h=document.createElement("h4");h.textContent=lang==="tr"?"Round zaman çizelgesi":"Round timeline";box.append(h);const list=document.createElement("div");list.className="round-list";
-   rounds.forEach(r=>{const item=document.createElement("div");item.className="round-item";const n=document.createElement("strong");n.textContent="ROUND "+(r.number||"—");const time=document.createElement("span");time.textContent=formatClock(r.startSeconds)+" – "+formatClock(r.endSeconds);const desc=document.createElement("p");desc.textContent=[r.result&&r.result!=="unknown"?(r.result==="won"?"Won":"Lost"):"",r.summary||""].filter(Boolean).join(" · ");item.append(n,time,desc);list.append(item);});box.append(list);}
-  const mistakes=Array.isArray(result.mistakes)?result.mistakes.slice(0,3):[];const mh=document.createElement("h4");mh.textContent=lang==="tr"?"En büyük 3 hata":"Top 3 mistakes";box.append(mh);if(!mistakes.length){const p=document.createElement("p");p.textContent=lang==="tr"?"Gemini doğrulanabilir bir hata bulamadı.":"Gemini could not verify a clear mistake.";box.append(p);}
-  const track=$("#timelineTrack");track.replaceChildren();mistakes.forEach((m,i)=>{const sec=Number(m.timestampSeconds)||0,stamp=formatClock(sec),card=document.createElement("article");card.className="mistake-card";const title=document.createElement("strong");title.textContent=(i+1)+". "+(m.title||"Gameplay review");const time=document.createElement("button");time.type="button";time.className="mistake-time";time.textContent=stamp;time.addEventListener("click",()=>{$("#videoPreview").currentTime=sec;$("#videoPreview").play().catch(()=>{});});const p=document.createElement("p");p.textContent=[m.evidence,m.whyItMatters,lang==="tr"?"Düzeltme: ":"Fix: ",m.correction].filter(Boolean).join(" ");card.append(title,time,p);box.append(card);const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin";pin.style.left=Math.max(0,Math.min(100,sec/Math.max(1,$("#videoPreview").duration||1)*100))+"%";pin.title=stamp+" — "+(m.title||"");pin.addEventListener("click",()=>{$("#videoPreview").currentTime=sec;$("#videoPreview").play().catch(()=>{});});track.append(pin);});
-  rounds.forEach(r=>[r.startSeconds,r.endSeconds].forEach((sec,i)=>{if(!Number.isFinite(Number(sec)))return;const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin round-pin";pin.style.left=Math.max(0,Math.min(100,Number(sec)/Math.max(1,$("#videoPreview").duration||1)*100))+"%";pin.title="Round "+r.number+" "+(i?"end":"start")+" · "+formatClock(sec);pin.addEventListener("click",()=>{$("#videoPreview").currentTime=Number(sec);});track.append(pin);}));
-  if(result.limitations){const p=document.createElement("p");p.className="analysis-limitations";p.textContent=result.limitations;box.append(p);}
+  const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
+  const track=$("#timelineTrack");track.replaceChildren();
+  const events=[];
+  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Çatışma "+(index+1)),kind:"combat"}));
+  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Hata "+(index+1)),kind:"mistake"}));
+  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,title:"Round "+round.number,kind:"round"}));
+  const duration=Math.max(1,$("#videoPreview").duration||1);
+  events.sort((a,b)=>a.sec-b.sec).forEach(event=>{
+   if(!Number.isFinite(event.sec)||event.sec<0)return;
+   const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin "+(event.kind==="combat"?"combat-pin":event.kind==="round"?"round-pin":"");
+   pin.style.left=Math.max(0,Math.min(100,event.sec/duration*100))+"%";pin.title=formatClock(event.sec)+" — "+event.title;
+   pin.addEventListener("click",()=>{$("#videoPreview").currentTime=event.sec;$("#videoPreview").play().catch(()=>{});});track.append(pin);
+  });
+  if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
+ }
+ function buildCoachOpening(result){
+  const lines=[];
+  if(result.summary)lines.push(result.summary);
+  const fights=Array.isArray(result.combatEncounters)?result.combatEncounters:[];
+  if(fights.length){lines.push(lang==="tr"?"**Çatışma incelemesi**":"**Combat review**");fights.slice(0,8).forEach((fight,index)=>lines.push((index+1)+". **"+(fight.title||"Çatışma")+"** ("+formatClock(fight.timestampSeconds)+"): "+[fight.outcome,fight.observation,fight.improvement].filter(Boolean).join(" "))); }
+  const mistakes=Array.isArray(result.mistakes)?result.mistakes:[];
+  if(mistakes.length){lines.push(lang==="tr"?"**Öncelikli geliştirme noktaları**":"**Priority improvements**");mistakes.slice(0,3).forEach((mistake,index)=>lines.push((index+1)+". **"+(mistake.title||"Hata")+"** ("+formatClock(mistake.timestampSeconds)+"): "+[mistake.evidence,mistake.correction].filter(Boolean).join(" ")));}
+  if(result.limitations)lines.push((lang==="tr"?"**Not:** ":"**Note:** ")+result.limitations);
+  return lines.join("\n\n")||(lang==="tr"?"Videoyu inceledim. Belirgin bir çatışma veya hata anını güvenilir şekilde doğrulayamadım.":"I reviewed the video, but could not reliably verify a clear combat or mistake.");
  }
   function setChatEnabled(enabled){
   const ready=!!enabled&&analysisReady&&!!latestAnalysisResult&&!!activeChatId;
