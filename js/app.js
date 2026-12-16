@@ -144,9 +144,8 @@
   const conversion=await mb.Conversion.init({
    input,output,trim:{start,end},tracks:"primary",
    video:async track=>{
-    const sourceWidth=await track.getDisplayWidth(),sourceHeight=await track.getDisplayHeight();
-    const scale=Math.min(1,targetHeight/sourceHeight);
-    return {codec:"avc",width:Math.max(2,Math.floor(sourceWidth*scale/2)*2),height:Math.max(2,Math.floor(sourceHeight*scale/2)*2),quality:new mb.Quality(targetHeight<=480?"low":"medium"),hardwareAcceleration:"prefer-hardware"};
+    const sourceHeight=await track.getDisplayHeight();
+    return {codec:"avc",height:Math.min(sourceHeight,targetHeight),quality:new mb.Quality(targetHeight<=480?"low":"medium"),hardwareAcceleration:"prefer-hardware"};
    },
    audio:{codec:"aac",quality:new mb.Quality("low"),sampleRate:32000,numberOfChannels:2}
   });
@@ -187,7 +186,7 @@
  }
  async function uploadAndAnalyzeVideoSegments(file){
   const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5,duration=selectedVideoDuration,mbSize=file.size/1048576;
-  const shouldSegment=duration>30*60||file.size>450*1048576;
+  const shouldSegment=duration>20*60;
   const shouldCompress=shouldSegment||file.size>150*1048576;
   const count=shouldSegment?Math.max(2,Math.ceil((duration-OVERLAP_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS))):1;
   const targetHeight=shouldCompress?chooseCompressionHeight(file,duration):null;
