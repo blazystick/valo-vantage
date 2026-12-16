@@ -219,7 +219,19 @@
   }
   analyzed.sort((a,b)=>a.index-b.index);
   geminiVideoFile={name:firstUploadedFile.name,uri:firstUploadedFile.uri,mimeType:firstUploadedFile.mimeType||"video/mp4"};
-  return {analysis:mergeSegmentAnalyses(analyzed)};
+  const mergedAnalysis=mergeSegmentAnalyses(analyzed);
+  if(uploads.length>1){
+   $("#analyzeButton").textContent=lang==="tr"?"Tüm bölümler birleştirilip son rapor hazırlanıyor...":"Combining all segments into one final report...";
+   debugLog("info","Tüm bölüm analizleri tek raporda birleştiriliyor",{segmentCount:uploads.length,combatCount:mergedAnalysis.combatEncounters.length,mistakeCount:mergedAnalysis.mistakes.length,roundCount:mergedAnalysis.rounds.length});
+   try{
+    const finalResult=await callAiCoach({action:"synthesize-analysis",language:lang,analysis:mergedAnalysis,segmentCount:uploads.length},140000);
+    if(finalResult?.analysis){debugLog("info","Birleşik nihai analiz tamamlandı",{combatCount:finalResult.analysis.combatEncounters?.length||0,mistakeCount:finalResult.analysis.mistakes?.length||0});return {analysis:finalResult.analysis};}
+    throw new Error("Gemini birleşik rapor döndürmedi.");
+   }catch(synthesisError){
+    debugLog("warn","Birleşik rapor oluşturulamadı; bölüm sonuçları birleştirilmiş haliyle kullanılacak",describeError(synthesisError));
+   }
+  }
+  return {analysis:mergedAnalysis};
  }
  async function waitForGeminiVideo(file){
   const started=Date.now();debugLog("info","Gemini dosya işleme bekleniyor",{fileName:file.name,maxAttempts:40});
