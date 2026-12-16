@@ -497,3 +497,5 @@ footer span:last-child{letter-spacing:0}
  .chat-top-actions .new-chat-button{min-width:0!important;height:32px!important;min-height:32px!important;padding:0 8px!important;font-size:10px!important}
  .chat-top-actions .chat-status{font-size:8px!important}
 }
+
+.chat-sidebar .history-heading[hidden],.chat-sidebar .chat-history-list[hidden]{display:none!important}
