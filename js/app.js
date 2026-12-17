@@ -334,7 +334,7 @@
   const fights=Array.isArray(result.combatEncounters)?result.combatEncounters:[];
   if(fights.length){lines.push(lang==="tr"?"**Çatışma incelemesi**":"**Combat review**");fights.slice(0,8).forEach((fight,index)=>lines.push((index+1)+". **"+(fight.title||"Çatışma")+"** ("+formatClock(fight.timestampSeconds)+"): "+[fight.outcome,fight.observation,fight.improvement].filter(Boolean).join(" "))); }
   const mistakes=Array.isArray(result.mistakes)?result.mistakes:[];
-  if(mistakes.length){lines.push(lang==="tr"?"**Öncelikli geliştirme noktaları**":"**Priority improvements**");mistakes.slice(0,3).forEach((mistake,index)=>lines.push((index+1)+". **"+(mistake.title||"Hata")+"** ("+formatClock(mistake.timestampSeconds)+"): "+[mistake.evidence,mistake.correction].filter(Boolean).join(" ")));}
+  if(mistakes.length){lines.push(lang==="tr"?"**Öncelikli geliştirme noktaları**":"**Priority improvements**");mistakes.slice(0,3).forEach((mistake,index)=>lines.push((index+1)+". **"+(mistake.title||"Hata")+"**: "+[mistake.evidence,mistake.correction].filter(Boolean).join(" ")));}
   if(result.limitations)lines.push((lang==="tr"?"**Not:** ":"**Note:** ")+result.limitations);
   return lines.join("\n\n")||(lang==="tr"?"Videoyu inceledim. Belirgin bir çatışma veya hata anını güvenilir şekilde doğrulayamadım.":"I reviewed the video, but could not reliably verify a clear combat or mistake.");
  }
