@@ -168,7 +168,7 @@
  }
  function chooseCompressionHeight(file,duration){
   const mb=file.size/1048576,minutes=Math.max(1,duration/60),rate=mb/minutes;
-  const height=duration>15*60?480:rate>=30?480:rate>=15?720:1080;
+  const height=duration>15*60?720:rate>=30?720:rate>=15?720:1080;
   debugLog("info","Uyarlamalı video kalitesi seçildi",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
   return height;
  }
@@ -235,7 +235,7 @@
    const batch=uploads.slice(batchStart,batchStart+2);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölümler paralel analiz ediliyor ":"Analysing segments in parallel ")+(batchStart+1)+"-"+(batchStart+batch.length)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
-    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang},140000);
+    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:2},140000);
     if(!result?.analysis)throw new Error("Gemini "+item.index+". segment için analiz sonucu döndürmedi.");
     debugLog("info","Segment analizi tamamlandı",{segment:item.index,total:uploads.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
     return {analysis:result.analysis,offset:item.offset,index:item.index};
