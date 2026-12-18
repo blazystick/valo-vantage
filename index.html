@@ -28,15 +28,6 @@
 <link rel="stylesheet" href="css/styles.css?v=coach-mode-required-1">
 </head>
 <body>
-<div id="siteVerificationGate" role="dialog" aria-modal="true" aria-labelledby="siteVerificationTitle" style="position:fixed;inset:0;z-index:100000;background:#f1f3f5;display:flex;align-items:flex-start;justify-content:flex-start;padding:clamp(18px,4vw,48px);color:#202124;font-family:Arial,sans-serif">
-  <section style="width:min(100%,430px);padding:28px;background:#fff;border:1px solid #dadce0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.08)">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px"><span style="width:28px;height:28px;border:2px solid #4285f4;border-radius:50%;display:grid;place-items:center;color:#4285f4;font-weight:700">✓</span><strong id="siteVerificationTitle" style="font-size:18px">VANTAGE security check</strong></div>
-    <p id="siteVerificationMessage" style="color:#5f6368;line-height:1.55;margin:0 0 22px">Complete the security check to continue to VANTAGE.</p>
-    <div id="siteVerificationWidget" style="min-height:66px"></div>
-    <button id="retrySiteVerification" type="button" hidden style="margin-top:16px;padding:10px 18px;border:0;border-radius:4px;background:#1a73e8;color:#fff;font-weight:600;cursor:pointer">Try again</button>
-    <p style="font-size:12px;color:#80868b;margin:22px 0 0">Protected by Cloudflare Turnstile</p>
-  </section>
-</div>
 <header class="topbar">
   <a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
   <div class="top-actions">
@@ -153,7 +144,6 @@
 <div class="admin-modal-bg" id="adminActionModal" hidden><form id="adminActionForm" class="admin-modal"><small>ACCOUNT ACTION</small><h2 id="adminActionTitle"></h2><p id="adminActionDescription"></p><div id="adminEditOptions" class="admin-edit-options" hidden><label><input type="checkbox" id="adminChangeDuration"> <span data-i18n="adminChangeDurationOnly">Süreyi değiştir</span></label><label><input type="checkbox" id="adminChangeReason"> <span data-i18n="adminChangeReasonOnly">Sebebi değiştir</span></label></div><section id="adminDurationSection"><div class="admin-duration-heading"><label data-i18n="adminDuration">Ban süresi</label><button type="button" id="adminManualToggle" class="admin-manual-toggle" data-i18n="adminManual">Manuel ayarlama</button></div><div class="admin-duration-presets"><button type="button" class="admin-duration-choice is-selected" data-hours="24" data-i18n="adminOneDay">1 gün</button><button type="button" class="admin-duration-choice" data-hours="168" data-i18n="adminSevenDays">7 gün</button><button type="button" class="admin-duration-choice" data-hours="876000" data-i18n="adminUnlimited">Süresiz</button></div><input id="adminDurationInput" class="admin-duration-manual" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Örn: 1m 2d 15h" hidden><p class="admin-duration-help" data-i18n="adminDurationHelp">m = ay (30 gün), d = gün (24 saat), h = saat. Örn: 1m 2d 15h</p></section><div id="adminReasonSection"><label for="adminReasonInput" data-i18n="adminReason">Sebep / not</label><textarea id="adminReasonInput" rows="3" data-i18n-placeholder="adminReasonPlaceholder"></textarea></div><div><button type="button" id="adminCancelButton" class="admin-quiet" data-i18n="adminCancel">Vazgeç</button><button type="submit" id="adminConfirmButton" class="admin-primary" data-i18n="adminApply">Onayla</button></div></form></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="js/app.js?v=turnstile-first-visit-layout-2" defer></script>
+<script src="js/app.js?v=cloudflare-removed-1" defer></script>
 </body>
 </html>
