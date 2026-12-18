@@ -185,15 +185,19 @@ Deno.serve(async (req) => {
         : await adminClient.from("admin_audit_logs").insert(logPayload);
       if (logResult.error) return json({ error: "Ban details could not be saved: " + logResult.error.message }, 500);
 
-      if (hasDuration) {
-        const { error: ipDurationError } = await adminClient.from("ip_bans")
-          .update({ banned_until: bannedUntil }).eq("source_user_id", targetUserId);
-        if (ipDurationError) return json({ error: "Ban updated, but IP-ban duration could not be synced: " + ipDurationError.message }, 500);
-      }
-      if (hasReason) {
-        const { error: ipReasonError } = await adminClient.from("ip_bans")
-          .update({ reason: finalReason }).eq("source_user_id", targetUserId);
-        if (ipReasonError) return json({ error: "Ban updated, but IP-ban reason could not be synced: " + ipReasonError.message }, 500);
+      const { data: accountIps, error: accountIpsError } = await adminClient
+        .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
+      if (accountIpsError) return json({ error: "Ban updated, but account IP history could not be loaded: " + accountIpsError.message }, 500);
+      if (accountIps?.length) {
+        const ipBanRows = accountIps.map((row) => ({
+          ip_hash: row.ip_hash,
+          source_user_id: targetUserId,
+          banned_until: bannedUntil,
+          reason: finalReason,
+        }));
+        const { error: ipBanSyncError } = await adminClient.from("ip_bans")
+          .upsert(ipBanRows, { onConflict: "ip_hash,source_user_id" });
+        if (ipBanSyncError) return json({ error: "Ban updated, but IP bans could not be synced: " + ipBanSyncError.message }, 500);
       }
       return json({ success: true, banned_until: bannedUntil });
     }
