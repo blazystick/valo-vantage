@@ -63,6 +63,11 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const video=$("#videoPreview"),seek=$("#videoSeek"),current=$("#videoCurrentTime"),duration=$("#videoDuration"),toggle=$("#toggleVideoPlayback");
   if(!video||!seek||!current||!duration||!toggle)return;
   const total=Number.isFinite(video.duration)?video.duration:0,now=Number(video.currentTime)||0;
+  seek.disabled=analysisBusy;
+  $("#toggleVideoPlayback").disabled=analysisBusy;
+  $("#rewindVideo10").disabled=analysisBusy;
+  $("#forwardVideo10").disabled=analysisBusy;
+  seek.setAttribute("aria-disabled",String(analysisBusy));
   seek.value=String(total>0?Math.round(now/total*1000):0);
   current.textContent=formatClock(now);duration.textContent=formatClock(total);
   toggle.textContent=video.paused?"▶":"Ⅱ";
@@ -75,12 +80,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  }
  function seekVideoTo(seconds){
   const video=$("#videoPreview"),duration=Number(video?.duration)||0;
-  if(!video||!duration)return;
+  if(analysisBusy||!video||!duration)return;
   video.currentTime=Math.max(0,Math.min(duration,Number(seconds)||0));
   syncVideoControls();
  }
  function toggleVideo(){
-  const video=$("#videoPreview");if(!video?.src)return;
+  const video=$("#videoPreview");if(analysisBusy||!video?.src)return;
   const willPlay=video.paused;
   if(willPlay)video.play().catch(()=>{});else video.pause();
   const feedback=$("#videoPlayerFeedback");
@@ -95,6 +100,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  previewVideo.addEventListener("play",syncVideoControls);
  previewVideo.addEventListener("pause",syncVideoControls);
  $("#videoSeek").addEventListener("input",event=>{
+  if(analysisBusy)return;
   const duration=Number(previewVideo.duration)||0;
   if(duration)seekVideoTo(duration*(Number(event.currentTarget.value)/1000));
  });
@@ -418,7 +424,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(currentAuthUser&&supabaseClient)await supabaseClient.from("analysis_logs").insert({user_id:currentAuthUser.id,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,status,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}});}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
-  analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();$("#videoPreview").pause();syncVideoControls();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
   const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
    const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
@@ -453,7 +459,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    await writeAnalysisLog("failed",error?.message||"Analysis failed");
    const message=wasCancelled?(lang==="tr"?"Analiz iptal edildi. Yüklenmiş geçici dosyalar sağlayıcı tarafında bir süre kalabilir.":"Analysis cancelled. Uploaded temporary files may remain temporarily."):failureType==="memory"?t("memoryError"):failureType==="capacity"||failureType==="storage"?t("capacityError"):String(error.message||t("analysisFailed"));
    $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");notify(message);
-  }finally{analysisBusy=false;analysisInferenceStarted=false;activeAnalysisController=null;$("#cancelAnalysisButton")?.remove();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
+  }finally{analysisBusy=false;analysisInferenceStarted=false;activeAnalysisController=null;syncVideoControls();$("#cancelAnalysisButton")?.remove();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
  function renderAnalysis(result){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
