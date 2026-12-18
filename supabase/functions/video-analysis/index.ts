@@ -1,3 +1,5 @@
+import { FREE_GEMINI_MODEL_ORDER, generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-vantage-action, x-vantage-upload-url, x-vantage-upload-offset, x-vantage-upload-total, x-vantage-upload-command",
@@ -51,7 +53,6 @@ Deno.serve(async (req) => {
   const legacyServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const serviceRoleKey = secretKey || legacyServiceRoleKey;
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY") || "";
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
 
   try {
     if (!authorization.startsWith("Bearer ")) return json({ error: "Önce hesabına giriş yap." }, 401);
@@ -113,17 +114,17 @@ Deno.serve(async (req) => {
       }
 
       const generateWithRetry = async (parts: Array<Record<string, unknown>>, generationConfig: Record<string, unknown>): Promise<Response> => {
-        let response: Response | null = null;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-            method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-            body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
-            signal: AbortSignal.timeout(50000),
-          });
-          if (response.ok || ![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) return response;
-          await new Promise(resolve => setTimeout(resolve, 1400));
+        const attempt = await generateContentWithFreeFallback(
+          geminiApiKey,
+          { contents: [{ role: "user", parts }], generationConfig },
+          50000,
+          "video-analysis:frames",
+        );
+        if (!attempt.response) {
+          if (attempt.timedOut) throw new DOMException("Gemini request timed out.", "TimeoutError");
+          throw new Error(attempt.error || "All free Gemini models were unavailable.");
         }
-        return response as Response;
+        return attempt.response;
       };
 
       const classifyParts: Array<Record<string, unknown>> = [{
@@ -143,6 +144,13 @@ Deno.serve(async (req) => {
       const classifyResult = await classifyResponse.json().catch(() => ({}));
       if (!classifyResponse.ok) {
         console.error("Gemini POV classification failed:", classifyResponse.status, classifyResult?.error?.message || "");
+        if (classifyResponse.status === 429) {
+          const quotaType = detectGeminiQuotaType(classifyResult);
+          return json({
+            code: quotaType === "daily" ? "AI_DAILY_QUOTA_EXCEEDED" : quotaType === "minute" ? "AI_MINUTE_QUOTA_EXCEEDED" : "AI_QUOTA_OR_CAPACITY_EXCEEDED",
+            error: quotaType === "daily" ? "VANTAGE'ın ücretsiz günlük AI kotası doldu. Kota yenilendiğinde tekrar dene." : quotaType === "minute" ? "VANTAGE'ın ücretsiz dakikalık AI kotası doldu. Biraz sonra tekrar dene." : "Şu anda kullanılabilir ücretsiz AI kapasitesi kalmadı. Biraz sonra tekrar dene.",
+          }, 429);
+        }
         return json({ error: "POV kareleri sınıflandırılamadı (HTTP " + classifyResponse.status + "): " + (classifyResult?.error?.message || "") }, 502);
       }
       const classifyText = classifyResult?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
@@ -346,24 +354,27 @@ Deno.serve(async (req) => {
 
       let analysisResponse: Response;
       try {
-        analysisResponse = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+        const attempt = await generateContentWithFreeFallback(
+          geminiApiKey,
           {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-            body: JSON.stringify({
-              contents: [{
-                role: "user",
-                parts: [
-                  { file_data: { mime_type: job.mime_type, file_uri: job.gemini_file_uri } },
-                  { text: prompt },
-                ],
-              }],
-              generationConfig: { temperature: 0.1, maxOutputTokens: 1000, responseMimeType: "application/json" },
-            }),
-            signal: AbortSignal.timeout(65000),
+            contents: [{
+              role: "user",
+              parts: [
+                { file_data: { mime_type: job.mime_type, file_uri: job.gemini_file_uri } },
+                { text: prompt },
+              ],
+            }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 1000, responseMimeType: "application/json" },
           },
+          65000,
+          "video-analysis:full-video",
         );
+        if (!attempt.response) {
+          if (attempt.timedOut) throw new DOMException("Gemini analysis timed out.", "TimeoutError");
+          throw new Error(attempt.error || "All free Gemini models were unavailable.");
+        }
+        analysisResponse = attempt.response;
+        console.info("[VANTAGE][Gemini] Full video model selected: " + attempt.model);
       } catch (error) {
         if (error instanceof Error && error.name === "TimeoutError") {
           await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
@@ -385,6 +396,14 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini HTTP " + analysisResponse.status }),
         });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
+        if (analysisResponse.status === 429) {
+          const quotaType = detectGeminiQuotaType(result);
+          return json({
+            status: "failed",
+            code: quotaType === "daily" ? "AI_DAILY_QUOTA_EXCEEDED" : quotaType === "minute" ? "AI_MINUTE_QUOTA_EXCEEDED" : "AI_QUOTA_OR_CAPACITY_EXCEEDED",
+            error: quotaType === "daily" ? "VANTAGE'ın ücretsiz günlük AI kotası doldu. Kota yenilendiğinde tekrar dene." : quotaType === "minute" ? "VANTAGE'ın ücretsiz dakikalık AI kotası doldu. Biraz sonra tekrar dene." : "Şu anda kullanılabilir ücretsiz AI kapasitesi kalmadı. Biraz sonra tekrar dene.",
+          }, 429);
+        }
         return json({ status: "failed", error: "Gemini video analizini reddetti (HTTP " + analysisResponse.status + "). API model ve kullanım sınırlarını kontrol et." }, 502);
       }
 
