@@ -2,6 +2,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-vantage-action, x-vantage-upload-url, x-vantage-upload-offset, x-vantage-upload-total, x-vantage-upload-command",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "X-Vantage-Upload-Size-Received, X-Vantage-Upload-Status",
 };
 
 const json = (body: unknown, status = 200) =>
@@ -59,28 +60,35 @@ Deno.serve(async (req) => {
       const command = req.headers.get("X-Vantage-Upload-Command") || "";
       if (!uploadUrl.startsWith("https://generativelanguage.googleapis.com/upload/v1beta/files?") ||
           !/^[0-9]+$/.test(offset) || !/^[0-9]+$/.test(total) ||
-          !["upload", "upload, finalize"].includes(command)) {
+          !["upload", "upload, finalize", "query"].includes(command)) {
         return json({ error: "Gemini aktarım parçası parametreleri geçersiz." }, 400);
       }
-      const chunk = await req.arrayBuffer();
-      if (!chunk.byteLength || chunk.byteLength > 8 * 1024 * 1024) {
-        return json({ error: "Video aktarım parçası boş veya 8 MB sınırını aşıyor." }, 400);
+      let chunk: ArrayBuffer | undefined;
+      if (command !== "query") {
+        chunk = await req.arrayBuffer();
+        if (!chunk.byteLength || chunk.byteLength > 8 * 1024 * 1024) {
+          return json({ error: "Video aktarım parçası boş veya 8 MiB sınırını aşıyor." }, 400);
+        }
+      }
+      const upstreamHeaders: Record<string, string> = { "X-Goog-Upload-Command": command };
+      if (command !== "query") {
+        upstreamHeaders["Content-Type"] = "application/octet-stream";
+        upstreamHeaders["X-Goog-Upload-Offset"] = offset;
       }
       const upstream = await fetch(uploadUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "X-Goog-Upload-Offset": offset,
-          "X-Goog-Upload-Command": command,
-        },
-        body: chunk,
+        headers: upstreamHeaders,
+        ...(chunk ? { body: chunk } : {}),
         signal: AbortSignal.timeout(120000),
       });
       const upstreamText = await upstream.text().catch(() => "");
-      return new Response(upstreamText, {
-        status: upstream.status,
-        headers: { ...corsHeaders, "Content-Type": upstream.headers.get("content-type") || "application/json" },
+      const responseHeaders = new Headers({
+        ...corsHeaders,
+        "Content-Type": upstream.headers.get("content-type") || "application/json",
+        "X-Vantage-Upload-Size-Received": upstream.headers.get("x-goog-upload-size-received") || "0",
+        "X-Vantage-Upload-Status": upstream.headers.get("x-goog-upload-status") || "",
       });
+      return new Response(upstreamText, { status: upstream.status, headers: responseHeaders });
     }
     const body = await req.json();
 
@@ -222,7 +230,8 @@ Deno.serve(async (req) => {
       }
       const uploadUrl = startResponse.headers.get("x-goog-upload-url");
       if (!uploadUrl) return json({ error: "Gemini yükleme adresi göndermedi." }, 502);
-      return json({ uploadUrl, status: "ready" });
+      const chunkGranularity = Number(startResponse.headers.get("x-goog-upload-chunk-granularity")) || 8 * 1024 * 1024;
+      return json({ uploadUrl, chunkGranularity, status: "ready" });
     }
 
     if (body?.action === "finish") {
