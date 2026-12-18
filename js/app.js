@@ -64,9 +64,20 @@ function debugLog(level,event,details){
   if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
   const action=payload?.action||"unknown",started=Date.now();
   debugLog("info","Edge Function isteği başladı",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
-  let timer;
+  let timer,stopped=false;
   try{
-   const result=await Promise.race([(async()=>{let response;for(let attempt=0;attempt<66;attempt++){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");response=await supabaseClient.functions.invoke("ai-coach",{body:payload});if(response.data?.status!=="processing")return response;debugLog("info","Sunucudaki analiz isteğinin tamamlanması bekleniyor.",{action,attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,2000));}throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms).")),timeoutMs);})]);
+   const result=await Promise.race([(async()=>{
+    let response;
+    for(let attempt=0;attempt<66;attempt++){
+     if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+     response=await supabaseClient.functions.invoke("ai-coach",{body:payload});
+     if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+     if(response.data?.status!=="processing")return response;
+     debugLog("info","Sunucudaki analiz isteğinin tamamlanması bekleniyor.",{action,attempt:attempt+1});
+     await new Promise(resolve=>setTimeout(resolve,2000));
+    }
+    throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");
+   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{stopped=true;reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms)."));},timeoutMs);})]);
    const {data,error}=result;
    if(error){
     let detail=error.message||"Edge Function hatası.",responseBody=null;
