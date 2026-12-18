@@ -331,7 +331,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     const bitrate=Math.max(350000,Math.min(outputHeight>=1000?5500000:3200000,sourceBitrate*0.88));
     return {codec:"avc",height:outputHeight,bitrate,hardwareAcceleration:"prefer-hardware",process:filterFrame};
    }: {},
-   audio:{discard:true}
+   audio:{},copy:{mode:"preferred"}
   });
   if(!conversion.isValid)throw new Error("Video segmenti "+index+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
   conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Video hazırlanıyor ":"Preparing video ")+index+"/"+total+" · "+Math.round(progress*100)+"%";};
@@ -340,7 +340,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   if(!buffer||!buffer.byteLength)throw new Error("Hazırlanan video segmenti boş döndü ("+index+").");
   const blob=new Blob([buffer],{type:"video/mp4"});
   const segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
-  debugLog("info","Video hazırlandı; ses akışı çıkarıldı",{segment:index,total,startSeconds:start,endSeconds:end,reencoded:reencode,sourceMB:Number((file.size/1048576).toFixed(1)),outputMB:Number((blob.size/1048576).toFixed(1)),framesSeen:seenFrames,nearDuplicateFramesRemoved:droppedFrames});
+  debugLog("info","Video hazırlandı; ses akışı korundu",{segment:index,total,startSeconds:start,endSeconds:end,reencoded:reencode,sourceMB:Number((file.size/1048576).toFixed(1)),outputMB:Number((blob.size/1048576).toFixed(1)),framesSeen:seenFrames,nearDuplicateFramesRemoved:droppedFrames});
   return segmentFile;
  }
  function chooseCompressionHeight(file,duration){
@@ -424,7 +424,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const shouldCompress=true;
   const count=shouldSegment?Math.max(2,Math.ceil((duration-OVERLAP_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS))):1;
   const targetHeight=shouldReencode?chooseCompressionHeight(file,duration):null;
-  debugLog("info","Uyarlamalı analiz akışı başladı",{durationSeconds:duration,sourceSizeMB:Number(mbSize.toFixed(1)),audioStripping:true,shouldCompress,shouldReencode,shouldSegment,segmentCount:count,targetHeight,analysisConcurrency:2,analysisMode,videoFps:analysisMode==="quick"?1:1.5});
+  debugLog("info","Uyarlamalı analiz akışı başladı",{durationSeconds:duration,sourceSizeMB:Number(mbSize.toFixed(1)),audioStripping:false,audioPreserved:true,shouldCompress,shouldReencode,shouldSegment,segmentCount:count,targetHeight,analysisConcurrency:2,analysisMode,videoFps:analysisMode==="quick"?1:1.5});
   const mb=await import("https://esm.sh/mediabunny@1.66.7");
   const uploads=[];
   let firstUploadedFile=null;
@@ -448,8 +448,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     :null;
    $("#analyzeButton").textContent=count>1
     ?(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count
-    :(shouldReencode?(lang==="tr"?"Video sıkıştırılıyor ve hazırlanıyor...":"Compressing and preparing video..."):(lang==="tr"?"Ses kaldırılıyor ve video hazırlanıyor...":"Removing audio and preparing video..."));
-   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,audioRemoved:true,reencoded:shouldReencode,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4",nextSegmentCompressionStarted:Boolean(nextPreparedSegment)});
+    :(shouldReencode?(lang==="tr"?"Video sıkıştırılıyor ve hazırlanıyor...":"Compressing and preparing video..."):(lang==="tr"?"Video hazırlanıyor...":"Preparing video..."));
+   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,audioPreserved:true,reencoded:shouldReencode,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4",nextSegmentCompressionStarted:Boolean(nextPreparedSegment)});
    let uploaded=await uploadVideoToGemini(sourceFile,start,end);
    uploaded=await waitForGeminiVideo(uploaded);
    if(!firstUploadedFile)firstUploadedFile=uploaded;
