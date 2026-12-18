@@ -15,6 +15,28 @@
  let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,latestAnalysisResult=null,selectedVideoDuration=null;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
+
+  const TURNSTILE_SITE_KEY="0x4AAAAAAG12LbjQNM60DRcc";
+  let turnstileApiPromise=null;
+  function loadTurnstile(){
+   if(window.turnstile)return Promise.resolve(window.turnstile);
+   if(!turnstileApiPromise)turnstileApiPromise=new Promise((resolve,reject)=>{
+    const started=Date.now(),check=()=>{if(window.turnstile)return resolve(window.turnstile);if(Date.now()-started>15000)return reject(new Error(lang==="tr"?"Güvenlik doğrulaması yüklenemedi. Sayfayı yenileyip tekrar dene.":"Security verification could not load. Refresh the page and try again."));setTimeout(check,150);};check();
+   });return turnstileApiPromise;
+  }
+  async function requestTurnstileToken(action){
+   const api=await loadTurnstile(),overlay=document.createElement("div");
+   overlay.style.cssText="position:fixed;inset:0;z-index:100001;background:rgba(3,6,12,.82);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px";
+   const panel=document.createElement("section");panel.style.cssText="width:min(100%,420px);padding:26px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:#111722;color:#fff;display:grid;gap:18px;justify-items:center;font-family:inherit";
+   const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Güvenlik kontrolü":"Security check";heading.style.cssText="margin:0;font-size:19px";
+   const description=document.createElement("p");description.textContent=lang==="tr"?"Devam etmek için doğrulamayı tamamla.":"Complete the verification to continue.";description.style.cssText="margin:0;color:#aeb7c7;text-align:center;font-size:14px";
+   const widget=document.createElement("div"),cancel=document.createElement("button");cancel.type="button";cancel.textContent=lang==="tr"?"Vazgeç":"Cancel";cancel.style.cssText="padding:9px 18px;border:1px solid #ffffff30;border-radius:9px;background:transparent;color:#fff;cursor:pointer";
+   panel.append(heading,description,widget,cancel);overlay.append(panel);document.body.append(overlay);
+   return new Promise((resolve,reject)=>{let settled=false,widgetId=null;const finish=(error,token)=>{if(settled)return;settled=true;try{if(widgetId!==null)api.remove(widgetId);}catch{}overlay.remove();error?reject(error):resolve(token);};
+    cancel.addEventListener("click",()=>finish(new Error(lang==="tr"?"İşlem iptal edildi.":"Verification cancelled.")));
+    try{widgetId=api.render(widget,{sitekey:TURNSTILE_SITE_KEY,action,theme:"dark",callback:token=>finish(null,token),"error-callback":()=>finish(new Error(lang==="tr"?"Doğrulama başarısız oldu. Tekrar dene.":"Verification failed. Please try again.")),"expired-callback":()=>finish(new Error(lang==="tr"?"Doğrulamanın süresi doldu. Tekrar dene.":"Verification expired. Please try again."))});}catch(error){finish(error instanceof Error?error:new Error("Turnstile failed."));}
+   });
+  }
   function debugLog(level,event,details){
   const stamp=new Date().toLocaleTimeString("tr-TR",{hour12:false}),prefix="[VANTAGE "+stamp+"]";
   if(level==="error")console.error(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else if(level==="warn")console.warn(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else console.info(prefix,event,details===undefined?"":JSON.stringify(details));
@@ -102,7 +124,8 @@
  async function uploadVideoToGemini(file){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
   debugLog("info","Gemini'ye doğrudan video aktarımı başladı (Supabase üzerinden dosya verisi geçmeyecek)",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → Gemini resumable upload"});
-  const init=await callAiCoach({action:"init-upload",fileSize:file.size,mimeType,fileName:file.name},45000);
+  const turnstileToken=await requestTurnstileToken("video_upload");
+   const init=await callAiCoach({action:"init-upload",fileSize:file.size,mimeType,fileName:file.name,turnstileToken},45000);
   if(!init.uploadUrl)throw new Error("Gemini yükleme oturumu başlatılamadı.");
   const chunkSize=8*1024*1024;
   let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
@@ -841,8 +864,9 @@
   setAuthBusy(true);
   try{
    const action=authMode==="register"?"register":"login";
+   const turnstileToken=action==="register"?await requestTurnstileToken("register"):null;
    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
-    body:{action,email:internalAuthEmail(username),password,username}
+    body:{action,email:internalAuthEmail(username),password,username,...(turnstileToken?{turnstileToken}:{})}
    });
    if(error){
     let details=null;
