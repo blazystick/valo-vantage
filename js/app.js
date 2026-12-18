@@ -419,9 +419,9 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(video.readyState<1)await waitFor("loadedmetadata");
    const duration=Number(video.duration)||selectedVideoDuration||0;
    if(!duration)throw new Error("Video süresi okunamadı.");
-   const interval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?90:120;
-   const times=[];for(let sec=0;sec<duration&&times.length<maxFrames;sec+=interval)times.push(sec);
-   if(!times.length||times[times.length-1]<duration-0.25)times.push(Math.max(0,duration-0.05));
+   const baseInterval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?90:120;
+   const desiredCount=Math.max(2,Math.ceil(duration/baseInterval)+1),sampleCount=Math.min(maxFrames,desiredCount);
+   const times=Array.from({length:sampleCount},(_,index)=>duration*index/Math.max(1,sampleCount-1));
    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
    const frames=[];let previous=null;
    for(let i=0;i<times.length;i++){
