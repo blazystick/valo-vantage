@@ -16,7 +16,7 @@
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
 
-level,event,details){
+function debugLog(level,event,details){
   const stamp=new Date().toLocaleTimeString("tr-TR",{hour12:false}),prefix="[VANTAGE "+stamp+"]";
   if(level==="error")console.error(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else if(level==="warn")console.warn(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else console.info(prefix,event,details===undefined?"":JSON.stringify(details));
  }
