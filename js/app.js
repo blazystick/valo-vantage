@@ -69,6 +69,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   $("#forwardVideo10").disabled=analysisBusy;
   seek.setAttribute("aria-disabled",String(analysisBusy));
   seek.value=String(total>0?Math.round(now/total*1000):0);
+  seek.style.setProperty("--seek-progress",(total>0?Math.max(0,Math.min(100,now/total*100)):0)+"%");
   current.textContent=formatClock(now);duration.textContent=formatClock(total);
   toggle.textContent=video.paused?"▶":"Ⅱ";
   toggle.setAttribute("aria-label",video.paused?(lang==="tr"?"Videoyu oynat":"Play video"):(lang==="tr"?"Videoyu duraklat":"Pause video"));
