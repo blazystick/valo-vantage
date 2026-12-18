@@ -1,4 +1,4 @@
-import { FREE_GEMINI_MODEL_ORDER, generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
+import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
