@@ -79,30 +79,22 @@ function debugLog(level,event,details){
   }catch(error){debugLog("error","Edge Function exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
   finally{clearTimeout(timer);}
  }
- function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress){
-  return new Promise((resolve,reject)=>{
-   const xhr=new XMLHttpRequest();
-   xhr.open("POST",uploadUrl,true);
-   xhr.timeout=5*60*1000;
-   xhr.setRequestHeader("Content-Type","application/octet-stream");
-   xhr.setRequestHeader("X-Goog-Upload-Offset",String(offset));
-   xhr.setRequestHeader("X-Goog-Upload-Command",isFinal?"upload, finalize":"upload");
-   xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(offset+event.loaded,totalBytes);};
-   xhr.onload=()=>{
-    const raw=xhr.responseText||"";let result={};
-    try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
-    if(xhr.status>=200&&xhr.status<300)resolve(result);
-    else reject(Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini doğrudan yükleme hatası (HTTP "+xhr.status+").")), {status:xhr.status,response:result}));
-   };
-   xhr.onerror=()=>reject(new Error("Gemini'ye doğrudan bağlantı kurulamadı. Tarayıcı CORS veya ağ hatası verdi; konsoldaki ayrıntıları kontrol et."));
-   xhr.ontimeout=()=>reject(new Error("Gemini'ye doğrudan video aktarımı zaman aşımına uğradı."));
-   xhr.onabort=()=>reject(new Error("Gemini video aktarımı iptal edildi."));
-   xhr.send(chunk);
+ async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress){
+  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
+  const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/octet-stream","X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":String(offset),"X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":isFinal?"upload, finalize":"upload"},
+   body:chunk
   });
+  const raw=await response.text();let result={};try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
+  if(!response.ok)throw Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini aktarım hatası (HTTP "+response.status+").")),{status:response.status,response:result});
+  if(isFinal&&result.file)return result;
+  onProgress(offset+chunk.size,totalBytes);return result;
  }
  async function uploadVideoToGemini(file){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
-  debugLog("info","Gemini'ye doğrudan video aktarımı başladı (Supabase üzerinden dosya verisi geçmeyecek)",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → Gemini resumable upload"});
+  debugLog("info","Güvenli Edge Function üzerinden Gemini video aktarımı başladı",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → VANTAGE Edge Function → Gemini"});
 
   const {data:init,error:initError}=await supabaseClient.functions.invoke("video-analysis",{
    body:{action:"start",mimeType,size:file.size}
