@@ -642,6 +642,7 @@ body :not(.chat-card):not(.chat-card *){animation:none!important;transition:none
   font-weight:750;
 }
 
+.coach-personality-switch{position:relative}.coach-personality-switch.needs-selection{border-color:#e05b66!important;box-shadow:0 0 0 3px rgba(224,91,102,.18)!important;background:#2a1d20!important}
 .coach-personality-switch{display:flex;align-items:center;gap:4px;padding:3px;background:#121516;border:1px solid #30383b;border-radius:6px;flex:none}.personality-option{border:1px solid transparent;border-radius:4px;background:transparent;color:#9ba3a6;padding:7px 11px;font:600 11px/1.2 var(--font);cursor:pointer;transition:background .15s,border-color .15s,color .15s}.personality-option:hover{color:#fff;border-color:#454d51}.personality-option.active{background:#303638;border-color:#596267;color:#fff}.personality-option:disabled{opacity:.55;cursor:not-allowed}@media(max-width:600px){.coach-personality-switch{align-self:flex-start}.chat-topline{flex-wrap:wrap}}
 
 @keyframes profileDropdownIn {
