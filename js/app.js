@@ -236,7 +236,8 @@ level,event,details){
    const batch=uploads.slice(batchStart,batchStart+2);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölümler paralel analiz ediliyor ":"Analysing segments in parallel ")+(batchStart+1)+"-"+(batchStart+batch.length)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
-    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:2},140000);
+    const idempotencyKey=item.idempotencyKey||(item.idempotencyKey=crypto.randomUUID());
+    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:2,idempotencyKey},140000);
     if(!result?.analysis)throw new Error("Gemini "+item.index+". segment için analiz sonucu döndürmedi.");
     debugLog("info","Segment analizi tamamlandı",{segment:item.index,total:uploads.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
     return {analysis:result.analysis,offset:item.offset,index:item.index};
