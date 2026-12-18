@@ -108,7 +108,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  $("#rewindVideo10").addEventListener("click",()=>seekVideoTo((Number(previewVideo.currentTime)||0)-10));
  $("#forwardVideo10").addEventListener("click",()=>seekVideoTo((Number(previewVideo.currentTime)||0)+10));
  let geminiVideoFile=null;
- async function callAiCoach(payload,timeoutMs=140000){
+ async function callAiCoach(payload,timeoutMs=148000){
   if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
   const action=payload?.action||"unknown",started=Date.now();
   debugLog("info","Edge Function isteği başladı",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
@@ -116,7 +116,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   try{
    const result=await Promise.race([(async()=>{
     let response;
-    for(let attempt=0;attempt<66;attempt++){
+    for(let attempt=0;attempt<74;attempt++){
      if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
      response=await supabaseClient.functions.invoke("ai-coach",{body:payload});
      if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
@@ -373,7 +373,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
     const idempotencyKey=item.idempotencyKey||(item.idempotencyKey=crypto.randomUUID());
-    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:2,idempotencyKey},140000);
+    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:1.5,idempotencyKey},148000);
     if(!result?.analysis)throw new Error("Gemini "+item.index+". segment için analiz sonucu döndürmedi.");
     debugLog("info","Segment analizi tamamlandı",{segment:item.index,total:uploads.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
     return {analysis:result.analysis,offset:item.offset,index:item.index};
@@ -391,7 +391,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    $("#analyzeButton").textContent=lang==="tr"?"Tüm bölümler birleştirilip son rapor hazırlanıyor...":"Combining all segments into one final report...";
    debugLog("info","Tüm bölüm analizleri tek raporda birleştiriliyor",{segmentCount:uploads.length,combatCount:mergedAnalysis.combatEncounters.length,mistakeCount:mergedAnalysis.mistakes.length,roundCount:mergedAnalysis.rounds.length});
    try{
-    const finalResult=await callAiCoach({action:"synthesize-analysis",language:lang,analysis:mergedAnalysis,segmentCount:uploads.length},140000);
+    const finalResult=await callAiCoach({action:"synthesize-analysis",language:lang,analysis:mergedAnalysis,segmentCount:uploads.length},148000);
     if(finalResult?.analysis){debugLog("info","Birleşik nihai analiz tamamlandı",{combatCount:finalResult.analysis.combatEncounters?.length||0,mistakeCount:finalResult.analysis.mistakes?.length||0});return {analysis:finalResult.analysis};}
     throw new Error("Gemini birleşik rapor döndürmedi.");
    }catch(synthesisError){
