@@ -287,16 +287,20 @@ function debugLog(level,event,details){
   return {analysis:mergedAnalysis};
  }
  async function waitForGeminiVideo(file){
-  const started=Date.now();debugLog("info","Gemini dosya işleme bekleniyor",{fileName:file.name,maxAttempts:40});
-  for(let attempt=0;attempt<40;attempt++){
+  const started=Date.now();debugLog("info","Gemini dosya işleme bekleniyor",{fileName:file.name,maxAttempts:60,pollIntervalMs:5000});
+  for(let attempt=0;attempt<60;attempt++){
    const result=await callAiCoach({action:"file-status",name:file.name},30000),current=result.file||{};
    debugLog("info","Gemini dosya durumu",{attempt:attempt+1,state:current.state||"unknown",elapsedMs:Date.now()-started});
    if(current.state==="ACTIVE"){debugLog("info","Gemini dosyası hazır",{elapsedMs:Date.now()-started});return current;}
-   if(current.state==="FAILED"){debugLog("error","Gemini dosyası FAILED durumunda",current);throw new Error("Gemini video dosyasını işleyemedi.");}
+   if(current.state==="FAILED"){
+    const detail=current.error?.message||current.error?.details||"Gemini dosyayı işleyemedi.";
+    debugLog("error","Gemini dosyası FAILED durumunda",current);
+    throw new Error("Gemini video dosyasını işleyemedi: "+detail);
+   }
    $("#analyzeButton").textContent=lang==="tr"?"Gemini hazırlıyor...":"Gemini is processing...";
-   await new Promise(resolve=>setTimeout(resolve,3000));
+   await new Promise(resolve=>setTimeout(resolve,5000));
   }
-  throw new Error("Gemini videoyu hazırlamak için çok uzun süre bekledi. Tekrar deneyebilirsin.");
+  throw new Error("Gemini videoyu hazırlamak için 5 dakika bekledi ancak işlem tamamlanmadı. Biraz sonra tekrar deneyebilirsin.");
  }
  async function startVideoAnalysis(file){
   if(analysisBusy||analysisReady)return;
