@@ -461,19 +461,22 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const frames=await extractFrameIntelligence(file);
   const sceneChanges=frames.filter(frame=>frame.sceneChange);
   debugLog("info","Frame Intelligence yerel tarama tamamlandı",{totalFrames:frames.length,sceneChanges:sceneChanges.length,videoUploaded:false,audioAnalyzed:false,mode:analysisMode});
-  const analyzed=[];
-  const batchSize=8,totalBatches=Math.ceil(frames.length/batchSize);
-  analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Görüntü kareleri kanıt olarak inceleniyor...":"Reviewing visual frames as evidence...";$("#momentsStatus").hidden=false;
-  for(let offset=0,batchIndex=0;offset<frames.length;offset+=batchSize,batchIndex++){
-   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   const batch=frames.slice(offset,offset+batchSize);
-   $("#analyzeButton").textContent=(lang==="tr"?"Görsel kanıtlar inceleniyor ":"Reviewing visual evidence ")+(batchIndex+1)+"/"+totalBatches;
-   const payloadFrames=batch.map(({timestampSeconds,sceneChange,visualChange,image})=>({timestampSeconds,sceneChange,visualChange,image}));
-   const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:crypto.randomUUID(),videoDurationSeconds:selectedVideoDuration},148000);
-   if(!result?.analysis)throw new Error("Görsel kanıt analizi "+(batchIndex+1)+". grupta sonuç döndürmedi.");
-   analyzed.push({analysis:result.analysis,offset:0,index:batchIndex+1});
-   debugLog("info","Görsel kanıt grubu tamamlandı",{batch:batchIndex+1,totalBatches,frameCount:batch.length,mistakes:result.analysis.mistakes?.length||0,combat:result.analysis.combatEncounters?.length||0,elapsedMs:Date.now()-started});
-  }
+  const batchSize=4,totalBatches=Math.ceil(frames.length/batchSize),batches=Array.from({length:totalBatches},(_,index)=>frames.slice(index*batchSize,(index+1)*batchSize));
+  analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Görsel kanıtlar paralel inceleniyor...":"Reviewing visual evidence in parallel...";$("#momentsStatus").hidden=false;
+  const analyzed=new Array(totalBatches);let nextBatch=0,completedBatches=0;
+  const worker=async()=>{
+   while(true){
+    const batchIndex=nextBatch++;if(batchIndex>=totalBatches)return;
+    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const batch=batches[batchIndex],payloadFrames=batch.map(({timestampSeconds,sceneChange,visualChange,image})=>({timestampSeconds,sceneChange,visualChange,image}));
+    const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:crypto.randomUUID(),videoDurationSeconds:selectedVideoDuration},148000);
+    if(!result?.analysis)throw new Error("Görsel kanıt analizi "+(batchIndex+1)+". grupta sonuç döndürmedi.");
+    analyzed[batchIndex]={analysis:result.analysis,offset:0,index:batchIndex+1};completedBatches++;
+    $("#analyzeButton").textContent=(lang==="tr"?"Paralel analiz ":"Parallel analysis ")+completedBatches+"/"+totalBatches;
+    debugLog("info","Paralel görsel kanıt grubu tamamlandı",{batch:batchIndex+1,totalBatches,frameCount:batch.length,mistakes:result.analysis.mistakes?.length||0,combat:result.analysis.combatEncounters?.length||0,elapsedMs:Date.now()-started,parallelWorkers:2});
+   }
+  };
+  await Promise.all(Array.from({length:Math.min(2,totalBatches)},()=>worker()));
   const merged=mergeSegmentAnalyses(analyzed);
   merged.frameIntelligence={sampledFrames:frames.length,sceneChanges:sceneChanges.map(frame=>frame.timestampSeconds),method:"local-frame-extraction",videoUploadedToGemini:false,audioAnalyzed:false};
   if(cacheKey)await saveCachedVideoAnalysis(cacheKey,merged).catch(error=>debugLog("warn","Frame Intelligence önbelleği kaydedilemedi",describeError(error)));
