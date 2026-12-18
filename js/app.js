@@ -84,7 +84,7 @@ function debugLog(level,event,details){
   if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
    method:"POST",
-   headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/octet-stream","X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":String(offset),"X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":isFinal?"upload, finalize":"upload"},
+   headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/octet-stream","X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":String(offset),"X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":isFinal?"upload, finalize":"upload"},
    body:chunk
   });
   const raw=await response.text();let result={};try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
