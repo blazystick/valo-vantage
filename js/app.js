@@ -919,10 +919,15 @@ function debugLog(level,event,details){
  }
  $("#authForm").addEventListener("submit",handleAuthSubmit);
  $("#logoutButton").addEventListener("click",async()=>{
-  if(!supabaseClient)return;
-  const {error}=await supabaseClient.auth.signOut();
-  if(error){notify(t("authError"));return}
-  updateAuthUI(null);notify(t("logoutSuccess"));
+  const button=$("#logoutButton");
+  if(!supabaseClient||button.disabled)return;
+  button.disabled=true;
+  try{
+   const {error}=await supabaseClient.auth.signOut();
+   if(error)throw error;
+   updateAuthUI(null);notify(t("logoutSuccess"));
+  }catch(error){debugLog("error","Çıkış işlemi başarısız",describeError(error));notify(t("authError"));}
+  finally{button.disabled=false;}
  });
  if(supabaseClient){
   supabaseClient.auth.getSession().then(({data})=>updateAuthUI(data.session?.user||null));
