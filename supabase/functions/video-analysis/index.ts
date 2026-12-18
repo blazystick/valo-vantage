@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
       const total = req.headers.get("X-Vantage-Upload-Total") || "";
       const command = req.headers.get("X-Vantage-Upload-Command") || "";
       if (!uploadUrl.startsWith("https://generativelanguage.googleapis.com/upload/v1beta/files?") ||
-          !/^\\d+$/.test(offset) || !/^\\d+$/.test(total) ||
+          !/^[0-9]+$/.test(offset) || !/^[0-9]+$/.test(total) ||
           !["upload", "upload, finalize"].includes(command)) {
         return json({ error: "Gemini aktarım parçası parametreleri geçersiz." }, 400);
       }
