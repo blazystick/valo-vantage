@@ -46,14 +46,22 @@ export async function generateContentWithFreeFallback(
   let lastModel = FREE_GEMINI_MODEL_ORDER[0];
   let lastError = "";
   let timedOut = false;
-  let quotaPeriod: GeminiQuotaPeriod = null;
+  let lastAttemptHadNetworkError = false;
+  let lastQuotaPeriod: GeminiQuotaPeriod = null;
   let lastQuotaResponse: Response | null = null;
   let lastQuotaData: any = {};
   let lastQuotaModel = "";
   let lastQuotaError = "";
+  const deadline = Date.now() + timeoutMs;
 
   for (const model of FREE_GEMINI_MODEL_ORDER) {
     lastModel = model;
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      timedOut = true;
+      lastError = "Overall Gemini fallback deadline exceeded.";
+      break;
+    }
     try {
       const response = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
@@ -64,7 +72,7 @@ export async function generateContentWithFreeFallback(
             "x-goog-api-key": apiKey,
           },
           body: requestBody,
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(remainingMs),
         },
       );
 
@@ -77,7 +85,7 @@ export async function generateContentWithFreeFallback(
         lastQuotaData = data;
         lastQuotaModel = model;
         lastQuotaError = lastError;
-        quotaPeriod = detectGeminiQuotaType(data) || quotaPeriod;
+        lastQuotaPeriod = detectGeminiQuotaType(data) || lastQuotaPeriod;
       }
 
       if (response.ok) {
@@ -93,15 +101,15 @@ export async function generateContentWithFreeFallback(
 
       if (!canTryNext) {
         console.error("[VANTAGE][Gemini] " + label + " geri dönüş yapmadı. model=" + model + " status=" + response.status);
-        return { response, data, model, error: lastError, timedOut: false, quotaPeriod };
+        return { response, data, model, error: lastError, timedOut: false, quotaPeriod: null };
       }
 
       console.warn("[VANTAGE][Gemini] " + label + " için " + model + " kullanılamıyor (HTTP " + response.status + "); sonraki ücretsiz model deneniyor.");
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
       timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      lastAttemptHadNetworkError = true;
       console.warn("[VANTAGE][Gemini] " + label + " model=" + model + " ağ/zaman aşımı hatası: " + lastError);
-      quotaPeriod = null;
     }
   }
 
@@ -113,10 +121,17 @@ export async function generateContentWithFreeFallback(
       model: lastQuotaModel,
       error: lastQuotaError,
       timedOut: false,
-      quotaPeriod,
+      quotaPeriod: lastQuotaPeriod,
     };
   }
 
   console.error("[VANTAGE][Gemini] " + label + " için ücretsiz model zinciri tükendi. Son model=" + lastModel + " hata=" + lastError);
-  return { response: lastResponse, data: lastData, model: lastModel, error: lastError, timedOut, quotaPeriod };
+  return {
+    response: lastAttemptHadNetworkError ? null : lastResponse,
+    data: lastData,
+    model: lastModel,
+    error: lastError,
+    timedOut: lastAttemptHadNetworkError && timedOut,
+    quotaPeriod: null,
+  };
 }
