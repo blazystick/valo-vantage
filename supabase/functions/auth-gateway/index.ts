@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
- || !anonKey || !serviceKey || !hashSecret) {
+    if (!url || !anonKey || !serviceKey || !hashSecret) {
       return json({ error: "Authentication gateway is not configured." }, 500);
     }
 
