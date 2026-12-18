@@ -100,8 +100,9 @@ function debugLog(level,event,details){
    headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY,"X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":"0","X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":"query"}
   });
   if(!response.ok)throw new Error("Gemini yükleme durumu doğrulanamadı (HTTP "+response.status+").");
-  const received=Number(response.headers.get("X-Vantage-Upload-Size-Received"));
-  if(!Number.isSafeInteger(received)||received<0||received>totalBytes)throw new Error("Gemini geçersiz yükleme konumu bildirdi.");
+  const receivedHeader=response.headers.get("X-Vantage-Upload-Size-Received");
+  const received=Number(receivedHeader);
+  if(!receivedHeader||!Number.isSafeInteger(received)||received<0||received>totalBytes)throw new Error("Gemini yükleme konumunu doğrulayamadı.");
   return received;
  }
  async function uploadVideoToGemini(file){
@@ -115,7 +116,8 @@ function debugLog(level,event,details){
   if(!init?.uploadUrl)throw new Error(init?.error||"Gemini yükleme oturumu başlatılamadı.");
   const minimumChunkSize=8*1024*1024;
   const serverGranularity=Number(init.chunkGranularity)||minimumChunkSize;
-  const chunkSize=Math.max(minimumChunkSize,Math.ceil(serverGranularity/minimumChunkSize)*minimumChunkSize);
+  const chunkSize=Math.max(minimumChunkSize,serverGranularity);
+  if(chunkSize>32*1024*1024)throw new Error("Gemini sunucusunun istediği parça boyutu desteklenen aktarım sınırını aşıyor.");
   let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
   while(uploaded<file.size){
    const nextOffset=Math.min(file.size,uploaded+chunkSize),chunk=file.slice(uploaded,nextOffset),isFinal=nextOffset===file.size;
