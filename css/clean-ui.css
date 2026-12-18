@@ -1,0 +1,121 @@
+/* VANTAGE — restrained interface refresh. Admin panel and chat message bubbles are intentionally untouched. */
+:root{
+  --bg:#111314;
+  --panel:#191c1e;
+  --panel2:#202426;
+  --line:#303638;
+  --text:#eceeed;
+  --muted:#9a a1a3;
+}
+body{background:#111314;color:#eceeed;font-family:'DM Sans',Arial,sans-serif}
+.topbar{min-height:64px;padding-inline:max(28px,calc((100vw - 1120px)/2));background:#151819;border-bottom:1px solid #2b3032}
+.brand{font-size:18px;letter-spacing:1px}
+.brand-mark{transform:none}
+.brand-mark i{width:3px}
+.top-actions{gap:8px}
+.language-label{font-size:12px}
+#languageSelect,.header-button{height:35px;border:1px solid #3a4144;border-radius:4px;background:transparent;color:#e5e8e8;font-size:12px}
+#languageSelect{padding:0 10px}
+.header-button{padding:0 13px}
+.header-button:hover{border-color:#727a7d;background:#202527}
+.register-trigger{background:#d94350;border-color:#d94350;color:#fff}
+.register-trigger:hover{background:#c83b47;border-color:#c83b47}
+.page-wrap{width:min(100% - 48px,980px);padding:48px 0 28px}
+.intro{margin-bottom:22px}
+.intro h1{font-size:30px;font-weight:600;letter-spacing:-.7px}
+.intro>p{margin-top:7px;color:#a3aaac;font-size:13px}
+.upload-card,.review-card,.chat-card{background:#191c1e;border:1px solid #303638;border-radius:7px;box-shadow:none}
+.upload-card,.review-card{padding:22px;margin-bottom:16px}
+.upload-zone{min-height:190px;border:1px dashed #51595c;border-radius:5px;background:#16191a;transition:border-color .15s,background .15s}
+.upload-zone:hover,.upload-zone.dragover{border-color:#c94b56;background:#1b1d1e}
+.upload-icon{width:38px;height:38px;margin-bottom:12px;border:0;border-radius:5px;background:#292d2f;color:#d7dcdd}
+.upload-zone strong{font-size:14px;font-weight:600}
+.upload-zone>span:nth-of-type(2){color:#a7adaf;font-size:12px}
+.upload-zone u{color:#e2a0a5}
+.upload-zone small{margin-top:14px;color:#858e91;font-size:10px}
+.file-row{padding:12px 1px 1px}
+.file-badge{border-radius:3px;background:#292e30;color:#d6dcdd}
+.remove-file{color:#c0c6c8;font-size:12px}
+.analyze-button{height:42px;margin-top:15px;border-radius:4px;background:#d94350;font-size:12px;font-weight:600}
+.analyze-button:hover:not(:disabled){background:#c83b47}
+.analyze-button:disabled{background:#343a3c;color:#939b9e}
+.setup-note{color:#8b9497;font-size:11px}
+.section-heading{margin-bottom:13px}
+.section-heading h2{font-size:17px;font-weight:600;letter-spacing:-.2px}
+.coming-label{border:1px solid #51483a;border-radius:4px;color:#d5bd91;background:transparent;padding:5px 8px;font-size:10px}
+.video-player-shell{border-radius:5px;background:#080909}
+#videoPreview{border-radius:5px}
+.video-controls{background:linear-gradient(180deg,transparent,rgba(0,0,0,.76));}
+.video-transport button{border-radius:4px}
+.video-transport .video-play-button{border-radius:4px;background:rgba(255,255,255,.18)}
+.notes-empty{margin-top:22px;padding-top:14px;border-color:#303638}
+.pin-icon{width:25px;height:25px;border-radius:4px;background:#292e30;color:#d7dcdd}
+.notes-empty strong{font-size:12px}
+.notes-empty p{color:#9da5a7;font-size:11px}
+.analysis-results{border-color:#303638}
+.analysis-results h3,.analysis-results h4{font-weight:600}
+.analysis-summary{color:#c1c7c8}
+.ai-coach-card{padding:13px 14px;border:1px solid #3a4143;border-left:2px solid #b94a54;border-radius:4px;background:#1c2021}
+.ai-coach-card h3{color:#e3b3b7}
+.ai-coach-card h3:before{content:none}
+.ai-coach-card p{color:#cbd0d1}
+.spectator-result,.round-item{border:1px solid #343b3d;border-radius:4px;background:#171a1b}
+.spectator-result span,.round-item span{color:#d58c93}
+.mistake-card{border-color:#303638}
+.mistake-time{border:1px solid #514044;border-radius:3px;background:#292124;color:#e6a4aa}
+.chat-card{margin:22px 0 20px!important;border:1px solid #303638!important;border-radius:7px!important;background:#191c1e!important;box-shadow:none!important}
+.chat-workspace{background:#191c1e!important}
+.chat-sidebar{background:#171a1b!important;border-right:1px solid #303638!important}
+.chat-sidebar .new-chat-button,.chat-top-actions .new-chat-button{height:38px!important;min-height:38px!important;border:1px solid #41494c!important;border-radius:4px!important;background:#222729!important;color:#e7eaea!important;box-shadow:none!important;font-size:11px!important}
+.chat-sidebar .new-chat-button:hover,.chat-top-actions .new-chat-button:hover{background:#2a3032!important;border-color:#697275!important}
+.chat-sidebar .new-chat-button>span:first-child,.chat-top-actions .new-chat-button>span:first-child{background:transparent!important;color:#e2a0a5!important}
+.chat-sidebar .history-heading{color:#939c9f!important;border-color:#303638!important;font-size:10px!important;letter-spacing:.7px!important}
+.chat-sidebar .history-item{min-height:35px!important;border:1px solid transparent!important;border-radius:4px!important;color:#b5bdc0!important;background:transparent!important;font-size:11px!important}
+.chat-sidebar .history-item:hover{background:#222729!important;color:#f0f2f2!important}
+.chat-sidebar .history-item.active{background:#292e30!important;border-color:#3a4245!important;color:#fff!important}
+.chat-sidebar .history-delete{border-radius:4px!important}
+.chat-main{background:#191c1e!important}
+.chat-topline{background:#191c1e!important;border-bottom:1px solid #303638!important}
+.chat-eyebrow{color:#a5adaf!important;font-size:9px!important;letter-spacing:1px!important}
+.chat-topline h2{font-size:17px!important;font-weight:600!important;letter-spacing:-.2px!important}
+.coach-personality-switch{filter:saturate(.45)}
+.chat-compose-area{background:#191c1e!important;border-top:1px solid #303638!important}
+.chat-form{border:1px solid #41494c!important;border-radius:5px!important;background:#151819!important;box-shadow:none!important}
+.chat-form:focus-within{border-color:#858e91!important;box-shadow:0 0 0 2px rgba(220,225,226,.05)!important}
+.chat-form button#sendChatButton{border-radius:4px!important;background:#d94350!important;box-shadow:none!important}
+.chat-form button#sendChatButton:hover:not(:disabled){background:#c83b47!important;transform:none!important}
+.chat-form button#sendChatButton:disabled{background:#343a3c!important;color:#929a9d!important}
+.chat-footnote{color:#858e91!important}
+.chat-empty-mark{border:1px solid #41494c!important;border-radius:5px!important;background:#222729!important;color:#d9dfe0!important;box-shadow:none!important}
+.chat-empty strong{letter-spacing:.8px!important}
+.chat-empty p{color:#9da5a7!important}
+.account-dropdown{background:#1b1f20;border:1px solid #3b4245;border-radius:5px;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.account-section{border-color:#343a3c}
+.account-field-label,.account-edit-form label{color:#a3abad}
+.account-edit-form input{background:#141718;border-color:#3b4245;border-radius:4px}
+.edit-link,.account-form-actions button{border-color:#777f82;color:#e4e8e8}
+.modal-backdrop{background:rgba(0,0,0,.68)}
+.auth-modal{background:#1a1e1f;border:1px solid #3b4245;border-radius:6px;box-shadow:0 16px 45px rgba(0,0,0,.32)}
+.auth-modal h2{font-size:21px;letter-spacing:-.3px}
+.auth-description,.auth-note{color:#a2aaac}
+.auth-tabs{background:#141819;border:1px solid #353c3f;border-radius:4px}
+.auth-tab{border-radius:3px}
+.auth-tab.active{background:#303739}
+.auth-modal form input{background:#141819;border:1px solid #3b4245;border-radius:4px}
+.auth-modal form input:focus{border-color:#858e91}
+.auth-submit{height:41px;border-radius:4px;background:#d94350}
+.auth-submit:hover{background:#c83b47}
+.toast{border:1px solid #454d50;border-radius:4px;background:#252b2d;box-shadow:none}
+footer{color:#858d90;font-size:10px;letter-spacing:.2px}
+@media(max-width:700px){
+ .topbar{padding:12px 15px}
+ .page-wrap{width:calc(100% - 28px);padding:30px 0 22px}
+ .intro h1{font-size:26px}
+ .upload-card,.review-card{padding:15px}
+ .upload-zone{min-height:170px}
+ .chat-card{margin:18px 0!important;border-radius:6px!important}
+ .chat-sidebar{padding:10px 12px 9px!important}
+ .chat-topline{padding:12px 15px!important}
+ .chat-compose-area{padding:12px!important}
+ footer{font-size:9px}
+}
