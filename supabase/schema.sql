@@ -99,10 +99,9 @@ create table if not exists public.video_analysis_jobs (
 
 alter table public.video_analysis_jobs enable row level security;
 
-drop policy if exists "Users can create their own video analysis jobs" on public.video_analysis_jobs;
-create policy "Users can create their own video analysis jobs"
-on public.video_analysis_jobs for insert to authenticated
-with check (auth.uid() = user_id);
+-- Jobs are created only by the authenticated video-analysis Edge Function using service_role.
+revoke insert on table public.video_analysis_jobs from anon, authenticated;
+grant insert on table public.video_analysis_jobs to service_role;
 
 drop policy if exists "Users can read their own video analysis jobs" on public.video_analysis_jobs;
 create policy "Users can read their own video analysis jobs"
