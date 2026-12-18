@@ -328,7 +328,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    video:reencode?async track=>{
     const sourceHeight=await track.getDisplayHeight(),outputHeight=Math.min(sourceHeight,targetHeight||sourceHeight);
     const sourceBitrate=file.size*8/Math.max(1,selectedVideoDuration||end-start);
-    const bitrate=Math.max(350000,Math.min(outputHeight>=1000?5500000:3200000,sourceBitrate*0.88));
+    const bitrate=Math.max(350000,Math.min(2400000,sourceBitrate*0.82));
     return {codec:"avc",height:outputHeight,bitrate,hardwareAcceleration:"prefer-hardware",process:filterFrame};
    }: {},
    audio:{},copy:{mode:"preferred"}
@@ -345,7 +345,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  }
  function chooseCompressionHeight(file,duration){
   const mb=file.size/1048576,minutes=Math.max(1,duration/60),rate=mb/minutes;
-  const height=duration>15*60||rate>=15?720:1080;
+  const height=720;
   debugLog("info","Uyarlamalı video kalitesi seçildi",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
   return height;
  }
@@ -419,8 +419,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const fingerprint=await fingerprintVideoFile(file);
    if(fingerprint){analysisCacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":"+fingerprint;const cached=await getCachedVideoAnalysis(analysisCacheKey);if(cached){debugLog("info","Aynı video için hesaba özel analiz önbelleği bulundu; Gemini yeniden çağrılmayacak",{mode:analysisMode,language:lang});return {analysis:cached,cached:true};}}
   }catch(cacheError){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");debugLog("warn","Güvenli video önbelleği kontrol edilemedi; normal analiz sürdürülecek",{message:cacheError?.message||String(cacheError)});}
-  const shouldSegment=duration>20*60;
-  const shouldReencode=duration>15*60||file.size>150*1048576;
+  const shouldSegment=duration>10*60;
+  const shouldReencode=duration>8*60||file.size>60*1048576;
   const shouldCompress=true;
   const count=shouldSegment?Math.max(2,Math.ceil((duration-OVERLAP_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS))):1;
   const targetHeight=shouldReencode?chooseCompressionHeight(file,duration):null;
