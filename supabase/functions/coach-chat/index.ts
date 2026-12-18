@@ -1,3 +1,5 @@
+import { FREE_GEMINI_MODEL_ORDER, generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -21,7 +23,6 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
-    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
 
     if (!supabaseUrl || !supabaseAnonKey || !geminiApiKey) {
       console.error("Coach function is missing required environment variables.");
@@ -51,34 +52,50 @@ Deno.serve(async (req) => {
       contents.push({ role: item.role, parts: [{ text }] });
     }
 
-    const systemText = `You are Vantage, a personal Valorant coach. Reply in ${language}. Give practical, accurate advice about Valorant mechanics, maps, agents, utility, positioning, decisions, crosshair placement, aim and practice. Be friendly, concise and specific. Ask a short follow-up question when important context is missing. Never claim you watched or analyzed a video unless video content is explicitly provided in the conversation. Do not invent patch details or game facts; say when you are unsure. Keep the answer appropriate for a young audience.`;
-
-    let geminiResponse: Response;
-    try {
-      geminiResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemText }] },
-            contents,
-            generationConfig: { temperature: 0.5, maxOutputTokens: 500 },
-          }),
-          signal: AbortSignal.timeout(35000),
-        },
-      );
-    } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
-        return json({ error: "Yanıt 35 saniye içinde gelmedi. Tekrar deneyebilirsin." }, 504);
-      }
-      throw error;
+    const limitResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/claim_ai_chat_rate_limit`, {
+      method: "POST",
+      headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!limitResponse.ok) {
+      console.error("Coach chat rate-limit RPC failed:", limitResponse.status);
+      return json({ error: "Sohbet şu anda kullanılamıyor. Biraz sonra tekrar dene." }, 503);
+    }
+    const limit = await limitResponse.json().catch(() => ({}));
+    if (limit?.status === "unauthorized") return json({ error: "Oturumun geçerli değil. Yeniden giriş yap." }, 401);
+    if (limit?.allowed !== true) {
+      const retryAfterSeconds = Math.max(1, Number(limit?.retry_after_seconds) || 60);
+      return json({ code: "AI_USER_RATE_LIMIT", error: "Dakikada 20 sohbet mesajı sınırına ulaştın. Biraz sonra tekrar dene.", retryAfterSeconds }, 429);
     }
 
-    const result = await geminiResponse.json().catch(() => ({}));
+    const systemText = `You are Vantage, a personal Valorant coach. Reply in ${language}. Give practical, accurate advice about Valorant mechanics, maps, agents, utility, positioning, decisions, crosshair placement, aim and practice. Be friendly, concise and specific. Ask a short follow-up question when important context is missing. Never claim you watched or analyzed a video unless video content is explicitly provided in the conversation. Do not invent patch details or game facts; say when you are unsure. Keep the answer appropriate for a young audience.`;
+
+    const attempt = await generateContentWithFreeFallback(
+      geminiApiKey,
+      {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents,
+        generationConfig: { temperature: 0.5, maxOutputTokens: 500 },
+      },
+      35000,
+      "coach-chat",
+    );
+    const geminiResponse = attempt.response;
+    const result = attempt.data || {};
+    if (!geminiResponse) {
+      return json({ error: attempt.timedOut ? "Yanıt zaman aşımına uğradı. Tekrar deneyebilirsin." : "Ücretsiz Gemini modelleri şu anda yanıt veremiyor." }, attempt.timedOut ? 504 : 502);
+    }
     if (!geminiResponse.ok) {
-      console.error("Gemini request failed:", geminiResponse.status, result?.error?.status || "unknown");
-      return json({ error: "Gemini yanıt veremedi. Biraz sonra tekrar dene." }, 502);
+      console.error("Gemini request failed:", geminiResponse.status, result?.error?.status || "unknown", "model=" + attempt.model);
+      if (geminiResponse.status === 429) {
+        const quotaType = detectGeminiQuotaType(result);
+        return json({
+          code: quotaType === "daily" ? "AI_DAILY_QUOTA_EXCEEDED" : quotaType === "minute" ? "AI_MINUTE_QUOTA_EXCEEDED" : "AI_QUOTA_OR_CAPACITY_EXCEEDED",
+          error: quotaType === "daily" ? "VANTAGE'ın ücretsiz günlük AI kotası doldu. Kota yenilendiğinde tekrar dene." : quotaType === "minute" ? "VANTAGE'ın ücretsiz dakikalık AI kotası doldu. Biraz sonra tekrar dene." : "Şu anda kullanılabilir ücretsiz AI kapasitesi kalmadı. Biraz sonra tekrar dene.",
+        }, 429);
+      }
+      return json({ error: "Ücretsiz Gemini modelleri yanıt veremedi. Biraz sonra tekrar dene." }, 502);
     }
 
     const reply = result?.candidates?.[0]?.content?.parts
