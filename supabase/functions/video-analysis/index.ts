@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
       let chunk: ArrayBuffer | undefined;
       if (command !== "query") {
         chunk = await req.arrayBuffer();
-        if (!chunk.byteLength || chunk.byteLength > 8 * 1024 * 1024) {
+        if (!chunk.byteLength || chunk.byteLength > 32 * 1024 * 1024) {
           return json({ error: "Video aktarım parçası boş veya 8 MiB sınırını aşıyor." }, 400);
         }
       }
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       const responseHeaders = new Headers({
         ...corsHeaders,
         "Content-Type": upstream.headers.get("content-type") || "application/json",
-        "X-Vantage-Upload-Size-Received": upstream.headers.get("x-goog-upload-size-received") || "0",
+        "X-Vantage-Upload-Size-Received": upstream.headers.get("x-goog-upload-size-received") || "",
         "X-Vantage-Upload-Status": upstream.headers.get("x-goog-upload-status") || "",
       });
       return new Response(upstreamText, { status: upstream.status, headers: responseHeaders });
