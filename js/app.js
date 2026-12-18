@@ -167,8 +167,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   track.replaceChildren();track.classList.add("is-uploading");
   const fill=document.createElement("span");fill.className="upload-progress-fill";
   const head=document.createElement("span");head.className="upload-progress-head";
-  const label=document.createElement("span");label.className="upload-progress-label";label.textContent=lang==="tr"?"Yükleme konumu: 0:00":"Upload position: 0:00";
-  track.append(fill,head,label);
+  track.append(fill,head);
  }
  function formatVideoTime(seconds){
   const value=Math.max(0,Math.floor(Number(seconds)||0));
@@ -180,10 +179,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const targetTime=Math.max(0,segmentStart+(segmentEnd-segmentStart)*fraction);
   const duration=Math.max(1,Number(selectedVideoDuration||video.duration||segmentEnd||1));
   const overall=Math.max(0,Math.min(1,targetTime/duration));
-  const fill=track.querySelector(".upload-progress-fill"),head=track.querySelector(".upload-progress-head"),label=track.querySelector(".upload-progress-label");
+  const fill=track.querySelector(".upload-progress-fill"),head=track.querySelector(".upload-progress-head");
   if(fill)fill.style.width=(overall*100)+"%";
   if(head)head.style.left=(overall*100)+"%";
-  if(label)label.textContent=(lang==="tr"?"Yükleme konumu: ":"Upload position: ")+formatVideoTime(targetTime)+" / "+formatVideoTime(duration);
+
   if(Number.isFinite(targetTime)&&Math.abs((video.currentTime||0)-targetTime)>0.2){try{video.currentTime=targetTime;}catch{}}
  }
  async function queryGeminiUploadOffset(uploadUrl,totalBytes){
