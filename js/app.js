@@ -67,8 +67,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   current.textContent=formatClock(now);duration.textContent=formatClock(total);
   toggle.textContent=video.paused?"▶":"Ⅱ";
   toggle.setAttribute("aria-label",video.paused?(lang==="tr"?"Videoyu oynat":"Play video"):(lang==="tr"?"Videoyu duraklat":"Pause video"));
-  $("#rewindVideo10").textContent=lang==="tr"?"↶ 10 sn":"↶ 10 sec";
-  $("#forwardVideo10").textContent=lang==="tr"?"10 sn ↷":"10 sec ↷";
+  $("#rewindVideo10").textContent="↶";
+  $("#forwardVideo10").textContent="↷";
   seek.setAttribute("aria-label",lang==="tr"?"Video konumu":"Video position");
   $("#rewindVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye geri sar":"Rewind 10 seconds");
   $("#forwardVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye ileri sar":"Forward 10 seconds");
