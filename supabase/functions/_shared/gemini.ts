@@ -92,6 +92,23 @@ export async function generateContentWithFreeFallback(
 
       if (response.ok) {
         console.info("[VANTAGE][Gemini] " + label + " başarılı. model=" + model);
+        // Best-effort server-side telemetry. A logging failure must never fail the AI request.
+        const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+        const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+        if (supabaseUrl && serviceRoleKey) {
+          const usageType = /chat/i.test(label) ? "chat" : "analysis";
+          fetch(supabaseUrl + "/rest/v1/gemini_usage_events", {
+            method: "POST",
+            headers: {
+              apikey: serviceRoleKey,
+              Authorization: "Bearer " + serviceRoleKey,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal",
+            },
+            body: JSON.stringify({ model, usage_type: usageType, label }),
+            signal: AbortSignal.timeout(3000),
+          }).catch((error) => console.warn("[VANTAGE][Usage] Could not record Gemini usage:", error));
+        }
         return { response, data, model, error: "", timedOut: false, quotaPeriod: null };
       }
 
