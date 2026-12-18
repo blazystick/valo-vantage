@@ -804,10 +804,8 @@ function debugLog(level,event,details){
   }else{
    loadChatSessions();
    const accountMode=user.user_metadata?.vantage_personality_mode;
-   if(accountMode==="friendly"||accountMode==="professional"){
-    selectedPersonalityMode=accountMode;
-    try{localStorage.setItem(PERSONALITY_STORAGE_KEY,accountMode);}catch{}
-   }
+   selectedPersonalityMode=accountMode==="professional"?"professional":"friendly";
+   try{localStorage.setItem(PERSONALITY_STORAGE_KEY,selectedPersonalityMode);}catch{}
    activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
    currentVideoChatId=activeChatId;renderChatHistory();renderActiveChat();
    if(activeChatId)activateChatSession(activeChatId);else setChatEnabled(false);
