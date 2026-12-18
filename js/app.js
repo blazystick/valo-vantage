@@ -95,15 +95,54 @@ function debugLog(level,event,details){
  async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal){
   const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
-  const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
-   method:"POST",
-   headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/octet-stream","X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":String(offset),"X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":isFinal?"upload, finalize":"upload"},
-   body:chunk,signal
+  return await new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();
+   xhr.open("POST",SUPABASE_URL+"/functions/v1/video-analysis",true);
+   xhr.timeout=120000;
+   xhr.setRequestHeader("Authorization","Bearer "+session.access_token);
+   xhr.setRequestHeader("apikey",SUPABASE_PUBLISHABLE_KEY);
+   xhr.setRequestHeader("Content-Type","application/octet-stream");
+   xhr.setRequestHeader("X-Vantage-Action","upload-chunk");
+   xhr.setRequestHeader("X-Vantage-Upload-Url",uploadUrl);
+   xhr.setRequestHeader("X-Vantage-Upload-Offset",String(offset));
+   xhr.setRequestHeader("X-Vantage-Upload-Total",String(totalBytes));
+   xhr.setRequestHeader("X-Vantage-Upload-Command",isFinal?"upload, finalize":"upload");
+   xhr.upload.addEventListener("progress",event=>{if(event.lengthComputable)onProgress(Math.min(totalBytes,offset+event.loaded),totalBytes);});
+   xhr.addEventListener("load",()=>{
+    let result={};try{result=xhr.responseText?JSON.parse(xhr.responseText):{};}catch{result={raw:xhr.responseText};}
+    if(xhr.status<200||xhr.status>=300){reject(Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini aktarım hatası (HTTP "+xhr.status+").")),{status:xhr.status,response:result}));return;}
+    onProgress(Math.min(totalBytes,offset+chunk.size),totalBytes);resolve(result);
+   });
+   xhr.addEventListener("error",()=>reject(new Error("Video aktarımı sırasında ağ hatası oluştu.")));
+   xhr.addEventListener("timeout",()=>reject(new Error("Video aktarımı zaman aşımına uğradı.")));
+   xhr.addEventListener("abort",()=>reject(new DOMException("Cancelled","AbortError")));
+   if(signal){if(signal.aborted){xhr.abort();return;}signal.addEventListener("abort",()=>xhr.abort(),{once:true});}
+   xhr.send(chunk);
   });
-  const raw=await response.text();let result={};try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
-  if(!response.ok)throw Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini aktarım hatası (HTTP "+response.status+").")),{status:response.status,response:result});
-  if(isFinal&&result.file)return result;
-  onProgress(offset+chunk.size,totalBytes);return result;
+ }
+ function beginUploadTimeline(){
+  const track=$("#timelineTrack");if(!track)return;
+  track.replaceChildren();track.classList.add("is-uploading");
+  const fill=document.createElement("span");fill.className="upload-progress-fill";
+  const head=document.createElement("span");head.className="upload-progress-head";
+  const label=document.createElement("span");label.className="upload-progress-label";label.textContent=lang==="tr"?"Yükleme konumu: 0:00":"Upload position: 0:00";
+  track.append(fill,head,label);
+ }
+ function formatVideoTime(seconds){
+  const value=Math.max(0,Math.floor(Number(seconds)||0));
+  return Math.floor(value/60)+":"+String(value%60).padStart(2,"0");
+ }
+ function updateUploadTimeline(sent,total,segmentStart=0,segmentEnd=selectedVideoDuration||0){
+  const video=$("#videoPreview"),track=$("#timelineTrack");if(!video||!track)return;
+  const fraction=total>0?Math.max(0,Math.min(1,sent/total)):0;
+  const targetTime=Math.max(0,segmentStart+(segmentEnd-segmentStart)*fraction);
+  const duration=Math.max(1,Number(selectedVideoDuration||video.duration||segmentEnd||1));
+  const overall=Math.max(0,Math.min(1,targetTime/duration));
+  const fill=track.querySelector(".upload-progress-fill"),head=track.querySelector(".upload-progress-head"),label=track.querySelector(".upload-progress-label");
+  if(fill)fill.style.width=(overall*100)+"%";
+  if(head)head.style.left=(overall*100)+"%";
+  if(label)label.textContent=(lang==="tr"?"Yükleme konumu: ":"Upload position: ")+formatVideoTime(targetTime)+" / "+formatVideoTime(duration);
+  if(Number.isFinite(targetTime)&&Math.abs((video.currentTime||0)-targetTime)>0.2){try{video.currentTime=targetTime;}catch{}}
  }
  async function queryGeminiUploadOffset(uploadUrl,totalBytes){
   const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
@@ -118,7 +157,7 @@ function debugLog(level,event,details){
   if(!receivedHeader||!Number.isSafeInteger(received)||received<0||received>totalBytes)throw new Error("Gemini yükleme konumunu doğrulayamadı.");
   return {received,status};
  }
- async function uploadVideoToGemini(file){
+ async function uploadVideoToGemini(file,segmentStart=0,segmentEnd=selectedVideoDuration||0){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
   debugLog("info","Güvenli Edge Function üzerinden Gemini video aktarımı başladı",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → VANTAGE Edge Function → Gemini"});
 
@@ -142,6 +181,7 @@ function debugLog(level,event,details){
     try{
      result=await uploadGeminiChunk(init.uploadUrl,chunk,uploaded,file.size,isFinal,(sent,total)=>{
       const percent=Math.min(100,Math.floor(sent/total*100));
+      updateUploadTimeline(sent,total,segmentStart,segmentEnd);
       if(percent!==lastLoggedPercent){
        lastLoggedPercent=percent;
        $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
@@ -259,7 +299,7 @@ function debugLog(level,event,details){
     ?(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count
     :(shouldCompress?(lang==="tr"?"Sıkıştırılmış video yükleniyor...":"Uploading compressed video..."):(lang==="tr"?"Video yükleniyor...":"Uploading video..."));
    debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,compressed:shouldCompress,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4",nextSegmentCompressionStarted:Boolean(nextPreparedSegment)});
-   let uploaded=await uploadVideoToGemini(sourceFile);
+   let uploaded=await uploadVideoToGemini(sourceFile,start,end);
    uploaded=await waitForGeminiVideo(uploaded);
    if(!firstUploadedFile)firstUploadedFile=uploaded;
    uploads.push({file:uploaded,offset:start,index:i+1});
@@ -324,7 +364,7 @@ function debugLog(level,event,details){
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(currentAuthUser&&supabaseClient)await supabaseClient.from("analysis_logs").insert({user_id:currentAuthUser.id,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,status,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}});}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
-  analysisBusy=true;activeAnalysisController=new AbortController();$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  analysisBusy=true;activeAnalysisController=new AbortController();beginUploadTimeline();$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
   const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
    const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
