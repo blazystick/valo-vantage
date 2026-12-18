@@ -66,8 +66,9 @@ Deno.serve(async (req) => {
       let chunk: ArrayBuffer | undefined;
       if (command !== "query") {
         chunk = await req.arrayBuffer();
-        if (!chunk.byteLength || chunk.byteLength > 32 * 1024 * 1024) {
-          return json({ error: "Video aktarım parçası boş veya 8 MiB sınırını aşıyor." }, 400);
+        if (!chunk || !chunk.byteLength || chunk.byteLength > 32 * 1024 * 1024 ||
+            Number(offset) + chunk.byteLength > Number(total)) {
+          return json({ error: "Video aktarım parçası boş, sınırı aşıyor veya toplam dosya boyutuyla uyuşmuyor." }, 400);
         }
       }
       const upstreamHeaders: Record<string, string> = { "X-Goog-Upload-Command": command };
