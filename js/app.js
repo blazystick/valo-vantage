@@ -107,7 +107,7 @@ function debugLog(level,event,details){
    xhr.setRequestHeader("X-Vantage-Upload-Offset",String(offset));
    xhr.setRequestHeader("X-Vantage-Upload-Total",String(totalBytes));
    xhr.setRequestHeader("X-Vantage-Upload-Command",isFinal?"upload, finalize":"upload");
-   xhr.upload.addEventListener("progress",event=>{if(event.lengthComputable)onProgress(Math.min(totalBytes,offset+event.loaded),totalBytes);});
+   xhr.upload.addEventListener("progress",event=>{if(event.lengthComputable)onProgress(Math.min(totalBytes-1,offset+event.loaded),totalBytes);});
    xhr.addEventListener("load",()=>{
     let result={};try{result=xhr.responseText?JSON.parse(xhr.responseText):{};}catch{result={raw:xhr.responseText};}
     if(xhr.status<200||xhr.status>=300){reject(Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini aktarım hatası (HTTP "+xhr.status+").")),{status:xhr.status,response:result}));return;}
@@ -403,7 +403,7 @@ function debugLog(level,event,details){
  }
  function renderAnalysis(result){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
-  const track=$("#timelineTrack");track.replaceChildren();
+  const track=$("#timelineTrack");track.classList.remove("is-uploading");track.replaceChildren();
   const events=[];
   (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Çatışma "+(index+1)),kind:"combat"}));
   (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Hata "+(index+1)),kind:"mistake"}));
