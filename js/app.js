@@ -64,7 +64,7 @@ function debugLog(level,event,details){
   debugLog("info","Edge Function isteği başladı",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
   let timer;
   try{
-   const result=await Promise.race([(async()=>{let response;for(let attempt=0;attempt<66;attempt++){response=await supabaseClient.functions.invoke("ai-coach",{body:payload});if(response.data?.status!=="processing")return response;debugLog("info","Sunucudaki analiz isteğinin tamamlanması bekleniyor.",{action,attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,2000));}throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms).")),timeoutMs);})]);
+   const result=await Promise.race([(async()=>{let response;for(let attempt=0;attempt<66;attempt++){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");response=await supabaseClient.functions.invoke("ai-coach",{body:payload});if(response.data?.status!=="processing")return response;debugLog("info","Sunucudaki analiz isteğinin tamamlanması bekleniyor.",{action,attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,2000));}throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms).")),timeoutMs);})]);
    const {data,error}=result;
    if(error){
     let detail=error.message||"Edge Function hatası.",responseBody=null;
@@ -255,6 +255,7 @@ function debugLog(level,event,details){
   }
   const analyzed=[];
   for(let batchStart=0;batchStart<uploads.length;batchStart+=1){
+   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    const batch=uploads.slice(batchStart,batchStart+1);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
