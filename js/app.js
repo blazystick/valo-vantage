@@ -253,7 +253,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
       debugLog("info","Kesilen aktarımın sunucu konumu doğrulandı",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
       if(serverOffset<uploaded||serverOffset>nextOffset&&serverOffset!==file.size)throw new Error("Gemini aktarım konumu beklenen aralıkta değil.");
       if(isFinal&&serverOffset===file.size)throw new Error("Gemini son parçayı almış olabilir ancak tamamlanma yanıtı doğrulanamadı. Aynı parçayı tekrar göndermedim; videoyu yeniden seçip tekrar dene.");
-      if(serverOffset>uploaded){if(serverOffset!==file.size&&serverOffset%chunkSize!==0)throw new Error("Gemini aktarım konumu parça sınırıyla uyuşmuyor.");uploaded=serverOffset;lastError=null;recovered=true;break;}
+      if(serverOffset>uploaded){if(serverOffset!==file.size&&serverOffset%serverGranularity!==0)throw new Error("Gemini aktarım konumu sunucu parça sınırıyla uyuşmuyor.");uploaded=serverOffset;lastError=null;recovered=true;break;}
      }catch(statusError){if(signal?.aborted)throw new DOMException("Cancelled","AbortError");if(isFinal)throw new Error("Son video parçasının Gemini sunucusuna ulaşıp ulaşmadığı doğrulanamadı. Çift yükleme riskini önlemek için tekrar göndermedim. Videoyu yeniden seçip tekrar dene.");debugLog("warn","Gemini aktarım konumu sorgulanamadı",{message:statusError?.message||String(statusError)});}
      await new Promise(resolve=>setTimeout(resolve,900*Math.pow(2,attempt-1)));
     }
@@ -290,25 +290,51 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   }
   throw new Error("Gemini doğrudan yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
  }
- async function createCompressedVideoSegment(file,start,end,index,total,mb,targetHeight){
+
+ async function createCompressedVideoSegment(file,start,end,index,total,mb,targetHeight,reencode=true){
   const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
   const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
+  let seenFrames=0,droppedFrames=0,lastKeptPixels=null,lastKeptTimestamp=-Infinity,frameCanvas=null,frameContext=null;
+  const filterFrame=sample=>{
+   seenFrames++;
+   try{
+    if(!frameCanvas){frameCanvas=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(48,27):document.createElement("canvas");frameCanvas.width=48;frameCanvas.height=27;frameContext=frameCanvas.getContext("2d",{willReadFrequently:true});}
+    if(!frameContext)return sample;
+    sample.draw(frameContext,0,0,48,27);
+    const pixels=frameContext.getImageData(0,0,48,27).data;
+    if(lastKeptPixels){
+     let totalDiff=0,regionSums=new Float64Array(18),regionCounts=new Uint16Array(18);
+     for(let y=0;y<27;y++)for(let x=0;x<48;x++){
+      const pixel=(y*48+x)*4,region=Math.floor(y/9)*6+Math.floor(x/8);
+      for(let channel=0;channel<3;channel++){const diff=Math.abs(pixels[pixel+channel]-lastKeptPixels[pixel+channel]);totalDiff+=diff;regionSums[region]+=diff;regionCounts[region]++;}
+     }
+     const averageDiff=totalDiff/(48*27*3),largestRegionDiff=Math.max(...regionSums.map((value,i)=>value/Math.max(1,regionCounts[i])));
+     const meaningfulChange=averageDiff>2.5||largestRegionDiff>7.5;
+     const contextRefresh=Number(sample.timestamp)-lastKeptTimestamp>=0.8;
+     if(!meaningfulChange&&!contextRefresh){droppedFrames++;return null;}
+    }
+    lastKeptPixels=new Uint8ClampedArray(pixels);lastKeptTimestamp=Number(sample.timestamp)||0;
+    return sample;
+   }catch(error){lastKeptPixels=null;lastKeptTimestamp=Number(sample.timestamp)||0;return sample;}
+  };
   const conversion=await mb.Conversion.init({
    input,output,trim:{start,end},tracks:"primary",
-   video:async track=>{
-    const sourceHeight=await track.getDisplayHeight();
-    return {codec:"avc",height:Math.min(sourceHeight,targetHeight),quality:new mb.Quality(targetHeight<=480?"low":"medium"),hardwareAcceleration:"prefer-hardware"};
-   },
-   audio:{codec:"aac",quality:new mb.Quality("low"),sampleRate:32000,numberOfChannels:2}
+   video:reencode?async track=>{
+    const sourceHeight=await track.getDisplayHeight(),outputHeight=Math.min(sourceHeight,targetHeight||sourceHeight);
+    const sourceBitrate=file.size*8/Math.max(1,selectedVideoDuration||end-start);
+    const bitrate=Math.max(350000,Math.min(outputHeight>=1000?5500000:3200000,sourceBitrate*0.88));
+    return {codec:"avc",height:outputHeight,bitrate,hardwareAcceleration:"prefer-hardware",process:filterFrame};
+   }: {},
+   audio:{discard:true}
   });
   if(!conversion.isValid)throw new Error("Video segmenti "+index+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
-  conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Sıkıştırılıyor ":"Compressing ")+index+"/"+total+" · "+Math.round(progress*100)+"%";};
-  try{await conversion.execute();}catch(error){throw new Error("Video sıkıştırma "+index+"/"+total+" segmentinde başarısız: "+(error?.message||String(error)));}
+  conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Video hazırlanıyor ":"Preparing video ")+index+"/"+total+" · "+Math.round(progress*100)+"%";};
+  try{await conversion.execute();}catch(error){throw new Error("Video hazırlama "+index+"/"+total+" segmentinde başarısız: "+(error?.message||String(error)));}
   const buffer=output.target.buffer;
-  if(!buffer||!buffer.byteLength)throw new Error("Sıkıştırılmış video segmenti boş döndü ("+index+").");
+  if(!buffer||!buffer.byteLength)throw new Error("Hazırlanan video segmenti boş döndü ("+index+").");
   const blob=new Blob([buffer],{type:"video/mp4"});
   const segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
-  debugLog("info","Video sıkıştırıldı ve yeniden boyutlandırıldı",{segment:index,total,startSeconds:start,endSeconds:end,targetHeight,compressedMB:Number((blob.size/1048576).toFixed(1))});
+  debugLog("info","Video hazırlandı; ses akışı çıkarıldı",{segment:index,total,startSeconds:start,endSeconds:end,reencoded:reencode,sourceMB:Number((file.size/1048576).toFixed(1)),outputMB:Number((blob.size/1048576).toFixed(1)),framesSeen:seenFrames,nearDuplicateFramesRemoved:droppedFrames});
   return segmentFile;
  }
  function chooseCompressionHeight(file,duration){
@@ -336,14 +362,64 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   merged.playerPovSegments.sort((a,b)=>a.startSeconds-b.startSeconds);merged.rounds.sort((a,b)=>a.startSeconds-b.startSeconds);merged.combatEncounters.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.mistakes.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.editSegments.sort((a,b)=>a.startSeconds-b.startSeconds);
   return merged;
  }
+
+ async function fingerprintVideoFile(file){
+  if(!crypto?.subtle)return null;
+  const chunkBytes=8*1024*1024,digests=[],prefix=new TextEncoder().encode("VANTAGE_VIDEO_FINGERPRINT_V1|"+file.size+"|"+(file.type||"")+"|"+chunkBytes);
+  for(let offset=0;offset<file.size;offset+=chunkBytes){
+   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+   const bytes=await file.slice(offset,Math.min(file.size,offset+chunkBytes)).arrayBuffer();
+   digests.push(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)));
+   if(offset===0||Math.floor(offset/chunkBytes)%8===0)debugLog("info","Video güvenli parmak izi hesaplanıyor",{processedMB:Number((Math.min(file.size,offset+chunkBytes)/1048576).toFixed(1)),totalMB:Number((file.size/1048576).toFixed(1))});
+  }
+  const combined=new Uint8Array(prefix.length+digests.length*32);combined.set(prefix);
+  digests.forEach((digest,index)=>combined.set(digest,prefix.length+index*32));
+  const finalDigest=new Uint8Array(await crypto.subtle.digest("SHA-256",combined));
+  return Array.from(finalDigest,value=>value.toString(16).padStart(2,"0")).join("");
+ }
+ async function getCachedVideoAnalysis(id){
+  if(!currentAuthUser)return null;
+  const db=await openVideoDb();
+  try{
+   const record=await new Promise((resolve,reject)=>{const request=db.transaction(VIDEO_CACHE_STORE,"readonly").objectStore(VIDEO_CACHE_STORE).get(id);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});
+   if(!record||record.userId!==currentAuthUser.id||record.expiresAt<=Date.now()||!record.analysis)return null;
+   return record.analysis;
+  }finally{db.close();}
+ }
+ async function saveCachedVideoAnalysis(id,analysis){
+  if(!currentAuthUser||!analysis)return;
+  const db=await openVideoDb();
+  try{
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(VIDEO_CACHE_STORE,"readwrite"),store=tx.objectStore(VIDEO_CACHE_STORE);
+    store.put({id,userId:currentAuthUser.id,analysis,createdAt:Date.now(),expiresAt:Date.now()+14*24*60*60*1000});
+    const request=store.getAll();
+    request.onsuccess=()=>{
+     const own=(request.result||[]).filter(item=>item.userId===currentAuthUser.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+     own.slice(20).forEach(item=>store.delete(item.id));
+     (request.result||[]).filter(item=>item.expiresAt<=Date.now()).forEach(item=>store.delete(item.id));
+    };
+    request.onerror=()=>reject(request.error);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Video analiz önbelleği kaydedilemedi."));tx.onabort=()=>reject(tx.error||new Error("Video analiz önbelleği kaydı iptal edildi."));
+   });
+   debugLog("info","Analiz sonucu hesaba özel yerel önbelleğe kaydedildi",{retentionDays:14,maxEntriesPerAccount:20});
+  }finally{db.close();}
+ }
  async function uploadAndAnalyzeVideoSegments(file){
   const SEGMENT_SECONDS=600,OVERLAP_SECONDS=5,duration=selectedVideoDuration,mbSize=file.size/1048576;
+  let analysisCacheKey=null;
+  try{
+   $("#analyzeButton").textContent=lang==="tr"?"Önbellek kontrol ediliyor...":"Checking analysis cache...";
+   const fingerprint=await fingerprintVideoFile(file);
+   if(fingerprint){analysisCacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":"+fingerprint;const cached=await getCachedVideoAnalysis(analysisCacheKey);if(cached){debugLog("info","Aynı video için hesaba özel analiz önbelleği bulundu; Gemini yeniden çağrılmayacak",{mode:analysisMode,language:lang});return {analysis:cached,cached:true};}}
+  }catch(cacheError){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");debugLog("warn","Güvenli video önbelleği kontrol edilemedi; normal analiz sürdürülecek",{message:cacheError?.message||String(cacheError)});}
   const shouldSegment=duration>20*60;
-  const shouldCompress=duration>15*60||file.size>150*1048576;
+  const shouldReencode=duration>15*60||file.size>150*1048576;
+  const shouldCompress=true;
   const count=shouldSegment?Math.max(2,Math.ceil((duration-OVERLAP_SECONDS)/(SEGMENT_SECONDS-OVERLAP_SECONDS))):1;
-  const targetHeight=shouldCompress?chooseCompressionHeight(file,duration):null;
-  debugLog("info","Uyarlamalı analiz akışı başladı",{durationSeconds:duration,sourceSizeMB:Number(mbSize.toFixed(1)),shouldCompress,shouldSegment,segmentCount:count,targetHeight,analysisConcurrency:1,analysisMode,videoFps:analysisMode==="quick"?1:1.5});
-  const mb=shouldCompress?await import("https://esm.sh/mediabunny@1.66.7"):null;
+  const targetHeight=shouldReencode?chooseCompressionHeight(file,duration):null;
+  debugLog("info","Uyarlamalı analiz akışı başladı",{durationSeconds:duration,sourceSizeMB:Number(mbSize.toFixed(1)),audioStripping:true,shouldCompress,shouldReencode,shouldSegment,segmentCount:count,targetHeight,analysisConcurrency:2,analysisMode,videoFps:analysisMode==="quick"?1:1.5});
+  const mb=await import("https://esm.sh/mediabunny@1.66.7");
   const uploads=[];
   let firstUploadedFile=null;
   const getSegmentBounds=i=>({
@@ -352,7 +428,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   });
   const compressSegment=i=>{
    const bounds=getSegmentBounds(i);
-   return shouldCompress?createCompressedVideoSegment(file,bounds.start,bounds.end,i+1,count,mb,targetHeight):Promise.resolve(file);
+   return createCompressedVideoSegment(file,bounds.start,bounds.end,i+1,count,mb,targetHeight,shouldReencode);
   };
 
   let preparedSegment=compressSegment(0).then(value=>({value}),error=>({error}));
@@ -366,8 +442,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     :null;
    $("#analyzeButton").textContent=count>1
     ?(lang==="tr"?"Bölüm yükleniyor ":"Uploading segment ")+(i+1)+"/"+count
-    :(shouldCompress?(lang==="tr"?"Sıkıştırılmış video yükleniyor...":"Uploading compressed video..."):(lang==="tr"?"Video yükleniyor...":"Uploading video..."));
-   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,compressed:shouldCompress,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4",nextSegmentCompressionStarted:Boolean(nextPreparedSegment)});
+    :(shouldReencode?(lang==="tr"?"Video sıkıştırılıyor ve hazırlanıyor...":"Compressing and preparing video..."):(lang==="tr"?"Ses kaldırılıyor ve video hazırlanıyor...":"Removing audio and preparing video..."));
+   debugLog("info","Gemini'ye aktarım başlıyor",{segment:i+1,total:count,startSeconds:start,endSeconds:end,audioRemoved:true,reencoded:shouldReencode,sizeMB:Number((sourceFile.size/1048576).toFixed(1)),mimeType:sourceFile.type||file.type||"video/mp4",nextSegmentCompressionStarted:Boolean(nextPreparedSegment)});
    let uploaded=await uploadVideoToGemini(sourceFile,start,end);
    uploaded=await waitForGeminiVideo(uploaded);
    if(!firstUploadedFile)firstUploadedFile=uploaded;
@@ -376,10 +452,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    debugLog("info","Parça yükleme ve hazırlık aşaması tamamlandı",{segment:i+1,total:count,nextSegmentCompressing:Boolean(nextPreparedSegment)});
   }
   const analyzed=[];
-  for(let batchStart=0;batchStart<uploads.length;batchStart+=1){
+  for(let batchStart=0;batchStart<uploads.length;batchStart+=2){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    analysisInferenceStarted=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;
-   const batch=uploads.slice(batchStart,batchStart+1);
+   const batch=uploads.slice(batchStart,batchStart+2);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
     const idempotencyKey=item.idempotencyKey||(item.idempotencyKey=crypto.randomUUID());
@@ -402,12 +478,13 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    debugLog("info","Tüm bölüm analizleri tek raporda birleştiriliyor",{segmentCount:uploads.length,combatCount:mergedAnalysis.combatEncounters.length,mistakeCount:mergedAnalysis.mistakes.length,roundCount:mergedAnalysis.rounds.length});
    try{
     const finalResult=await callAiCoach({action:"synthesize-analysis",language:lang,analysis:mergedAnalysis,segmentCount:uploads.length},148000);
-    if(finalResult?.analysis){debugLog("info","Birleşik nihai analiz tamamlandı",{combatCount:finalResult.analysis.combatEncounters?.length||0,mistakeCount:finalResult.analysis.mistakes?.length||0});return {analysis:finalResult.analysis};}
+    if(finalResult?.analysis){debugLog("info","Birleşik nihai analiz tamamlandı",{combatCount:finalResult.analysis.combatEncounters?.length||0,mistakeCount:finalResult.analysis.mistakes?.length||0});if(analysisCacheKey)await saveCachedVideoAnalysis(analysisCacheKey,finalResult.analysis).catch(error=>debugLog("warn","Analiz önbelleği kaydedilemedi",{message:error?.message||String(error)}));return {analysis:finalResult.analysis};}
     throw new Error("Gemini birleşik rapor döndürmedi.");
    }catch(synthesisError){
     debugLog("warn","Birleşik rapor oluşturulamadı; bölüm sonuçları birleştirilmiş haliyle kullanılacak",describeError(synthesisError));
    }
   }
+  if(analysisCacheKey)await saveCachedVideoAnalysis(analysisCacheKey,mergedAnalysis).catch(error=>debugLog("warn","Analiz önbelleği kaydedilemedi",{message:error?.message||String(error)}));
   return {analysis:mergedAnalysis};
  }
  async function waitForGeminiVideo(file){
@@ -525,12 +602,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
  let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
 
- const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=1,VIDEO_STORE="archives";
+ const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=2,VIDEO_STORE="archives",VIDEO_CACHE_STORE="analysis-cache";
  function openVideoDb(){
   return new Promise((resolve,reject)=>{
    if(!("indexedDB" in window)){reject(new Error("Bu tarayıcı yerel video depolamasını desteklemiyor."));return;}
    const request=indexedDB.open(VIDEO_DB_NAME,VIDEO_DB_VERSION);
-   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});};
+   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});if(!db.objectStoreNames.contains(VIDEO_CACHE_STORE))db.createObjectStore(VIDEO_CACHE_STORE,{keyPath:"id"});};
    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Yerel video deposu açılamadı."));
   });
  }
