@@ -67,6 +67,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   current.textContent=formatClock(now);duration.textContent=formatClock(total);
   toggle.textContent=video.paused?"▶":"Ⅱ";
   toggle.setAttribute("aria-label",video.paused?(lang==="tr"?"Videoyu oynat":"Play video"):(lang==="tr"?"Videoyu duraklat":"Pause video"));
+  $("#rewindVideo10").textContent=lang==="tr"?"↶ 10 sn":"↶ 10 sec";
+  $("#forwardVideo10").textContent=lang==="tr"?"10 sn ↷":"10 sec ↷";
   seek.setAttribute("aria-label",lang==="tr"?"Video konumu":"Video position");
   $("#rewindVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye geri sar":"Rewind 10 seconds");
   $("#forwardVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye ileri sar":"Forward 10 seconds");
@@ -79,9 +81,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  }
  function toggleVideo(){
   const video=$("#videoPreview");if(!video?.src)return;
-  if(video.paused)video.play().catch(()=>{});else video.pause();
+  const willPlay=video.paused;
+  if(willPlay)video.play().catch(()=>{});else video.pause();
   const feedback=$("#videoPlayerFeedback");
-  if(feedback){feedback.textContent=video.paused?"▶":"Ⅱ";feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
+  if(feedback){feedback.textContent=willPlay?"▶":"Ⅱ";feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
  }
  let videoFeedbackTimer=null;
  const previewVideo=$("#videoPreview");
