@@ -75,6 +75,8 @@ export async function generateContentWithFreeFallback(
           signal: AbortSignal.timeout(remainingMs),
         },
       );
+      lastAttemptHadNetworkError = false;
+      timedOut = false;
 
       const data = await response.clone().json().catch(() => ({}));
       lastResponse = response;
