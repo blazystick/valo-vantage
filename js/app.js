@@ -34,9 +34,9 @@ function debugLog(level,event,details){
   function notify(msg){const adminModal=$("#adminActionModal");if(adminModal&&!adminModal.hidden){let notice=$("#adminInlineNotice",adminModal);if(!notice){notice=document.createElement("div");notice.id="adminInlineNotice";notice.className="admin-inline-notice";notice.setAttribute("role","alert");$("#adminActionForm",adminModal).prepend(notice);}notice.textContent=msg;notice.classList.remove("is-visible");void notice.offsetWidth;notice.classList.add("is-visible");return;}toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
  function setLanguage(value){
   lang=value==="en"?"en":"tr";try{localStorage.setItem("vantage_language",lang);}catch{}document.documentElement.lang=lang;document.title=lang==="tr"?"VANTAGE — Maç Analizi":"VANTAGE — Match Review";
-  $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
-  $$("[data-i18n-html]").forEach(el=>el.innerHTML=t(el.dataset.i18nHtml));
-  $$("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
+  $document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
+  $document.querySelectorAll("[data-i18n-html]").forEach(el=>el.innerHTML=t(el.dataset.i18nHtml));
+  $document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
   $("#languageSelect").value=lang;
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
@@ -48,7 +48,7 @@ function debugLog(level,event,details){
 
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
- $("[data-analysis-mode]", $("#analysisModeSwitch")).forEach(button=>button.addEventListener("click",()=>{analysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";$("[data-analysis-mode]", $("#analysisModeSwitch")).forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});debugLog("info","Analiz modu seçildi",{mode:analysisMode});}));
+ $("[data-analysis-mode]", document.querySelectorAll("#analysisModeSwitch")).forEach(button=>button.addEventListener("click",()=>{analysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";$("[data-analysis-mode]", document.querySelectorAll("#analysisModeSwitch")).forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});debugLog("info","Analiz modu seçildi",{mode:analysisMode});}));
  function choose(file){
   if(!file)return;
   const valid=["video/mp4","video/webm","video/quicktime"].includes(file.type)||/\.(mp4|webm|mov)$/i.test(file.name);
@@ -718,13 +718,13 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  async function chooseInitialPersonality(mode){
   if(!currentAuthUser||!supabaseClient)return;
   const selected=mode==="professional"?"professional":"friendly";
-  $$("[data-personality-setup]").forEach(button=>button.disabled=true);
+  $document.querySelectorAll("[data-personality-setup]").forEach(button=>button.disabled=true);
   const {data,error}=await supabaseClient.auth.updateUser({data:{
    vantage_personality_setup_done:true,
    vantage_personality_mode:selected
   }});
   if(error){
-   $$("[data-personality-setup]").forEach(button=>button.disabled=false);
+   $document.querySelectorAll("[data-personality-setup]").forEach(button=>button.disabled=false);
    notify(lang==="tr"?"Tercih kaydedilemedi. Tekrar dene.":"Could not save your preference. Please try again.");
    debugLog("error","İlk konuşma tercihi kaydedilemedi",{message:error.message});
    return;
@@ -736,12 +736,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   try{localStorage.setItem(PERSONALITY_STORAGE_KEY,selected);}catch{}
   const session=activeChat();if(session){session.personalityMode=selected;saveChatSessions();}
   $("#personalitySetupModal").hidden=true;document.body.classList.remove("personality-setup-open");
-  $$("[data-personality-setup]").forEach(button=>button.disabled=false);
+  $document.querySelectorAll("[data-personality-setup]").forEach(button=>button.disabled=false);
   renderPersonalityMode();
  }
  function renderPersonalityMode(){
   const session=activeChat(),mode=session?(session.personalityMode==="professional"?"professional":"friendly"):selectedPersonalityMode;
-  $$("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!!session&&chatBusy;});
+  $document.querySelectorAll("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!!session&&chatBusy;});
  }
  function createChatSession(title){
   if(!currentAuthUser)return null;
@@ -832,8 +832,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    row.append(button,remove);list.append(row);
   });
  }
- $$("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
- $$("[data-personality-setup]").forEach(button=>button.addEventListener("click",()=>chooseInitialPersonality(button.dataset.personalitySetup)));
+ $document.querySelectorAll("[data-personality]").forEach(button=>button.addEventListener("click",()=>setPersonalityMode(button.dataset.personality)));
+ $document.querySelectorAll("[data-personality-setup]").forEach(button=>button.addEventListener("click",()=>chooseInitialPersonality(button.dataset.personalitySetup)));
  $("#newChatButton").addEventListener("click",()=>{const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");if(id){currentVideoChatId=id;latestAnalysisResult=null;analysisReady=false;geminiVideoFile=null;setChatEnabled(true);}});
  renderChatHistory();renderActiveChat();
  cleanupExpiredVideoArchives();
@@ -886,12 +886,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   $("#authDescription").textContent=t(registering?"registerDescription":"loginDescription");
   $("#authSubmit").textContent=t(registering?"register":"login");
   $("#authPassword").autocomplete=registering?"new-password":"current-password";
-  $$("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
+  $document.querySelectorAll("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
  }
  function openAuth(mode){setAuthMode(mode);const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
  function closeAuth(){modal.hidden=true;document.body.classList.remove("modal-open")}
- $$("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth(button.dataset.openAuth)));
- $$("[data-auth-tab]").forEach(button=>button.addEventListener("click",()=>setAuthMode(button.dataset.authTab)));
+ $document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth(button.dataset.openAuth)));
+ $document.querySelectorAll("[data-auth-tab]").forEach(button=>button.addEventListener("click",()=>setAuthMode(button.dataset.authTab)));
  $("#closeAuth").addEventListener("click",closeAuth);
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAccountDropdown()});
  function internalAuthEmail(username){return username.toLowerCase()+"@users.vantage.invalid"}
@@ -991,17 +991,17 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  function hideAdmin(){adminPanel.hidden=true;$(".intro").hidden=false;$(".upload-card").hidden=false;$(".chat-card").hidden=false;$("main.page-wrap>footer").hidden=false;if($("#videoPreview").src)$("#reviewCard").hidden=false;}
  $(".brand").addEventListener("click",e=>{if(!currentAuthUser)return;e.preventDefault();closeAccountDropdown();hideAdmin();window.scrollTo({top:0,behavior:"smooth"});});
  function askAdminAction(type,id){$("#adminInlineNotice")?.remove();adminTarget=adminUsers.find(u=>u.id===id);if(!adminTarget||adminTarget.is_admin)return;adminAction=type;const alreadyBanned=!!(adminTarget.banned_until&&new Date(adminTarget.banned_until)>new Date());$("#adminActionTitle").textContent=t(type==="ban"?(alreadyBanned?"adminChangeDuration":"adminBan"):type==="unban"?"adminUnban":"adminDelete");$("#adminActionDescription").textContent=t(type==="ban"?"adminBanConfirm":type==="unban"?"adminUnbanConfirm":"adminDeleteConfirm");const editing=type==="ban"&&alreadyBanned;$("#adminEditOptions").hidden=!editing;$("#adminChangeDuration").checked=!editing;$("#adminChangeReason").checked=!editing;$("#adminDurationSection").hidden=type!=="ban"||(editing&&!$("#adminChangeDuration").checked);$("#adminReasonSection").hidden=type!=="ban"||(editing&&!$("#adminChangeReason").checked);$("#adminReasonInput").value=type==="ban"?(adminTarget.ban_reason||""):"";$("#adminDurationInput").value="";setAdminDurationPreset("24");$("#adminManualToggle").hidden=false;$("#adminActionModal").hidden=false;}
- function setAdminDurationPreset(hours){document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.toggle("is-selected",Number(b.dataset.hours)===hours));$("#adminDurationInput").hidden=true;$("#adminManualToggle").classList.remove("is-active");}
+ function setAdminDurationPreset(hours){document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.toggle("is-selected",Number(b.dataset.hours)===hours));document.querySelectorAll("#adminDurationInput").hidden=true;document.querySelectorAll("#adminManualToggle").classList.remove("is-active");}
  function parseAdminDuration(raw){const value=raw.trim().toLowerCase();if(!value)throw new Error(t("adminDurationInvalid"));const re=/(\d+)\s*([mdh])/g;let match,total=0,last=0,seen=new Set();while((match=re.exec(value))){if(value.slice(last,match.index).trim())throw new Error(t("adminDurationInvalid"));const unit=match[2];if(seen.has(unit)||Number(match[1])<1)throw new Error(t("adminDurationInvalid"));seen.add(unit);total+=Number(match[1])*(unit==="m"?720:unit==="d"?24:1);last=re.lastIndex;}if(!seen.size||value.slice(last).trim()||!Number.isSafeInteger(total)||total>876000)throw new Error(t("adminDurationInvalid"));return total;}
  function closeAdminModal(){$("#adminActionModal").hidden=true;adminTarget=null;adminAction=null;}
- adminButton.addEventListener("click",showAdmin);document.querySelectorAll("[data-admin-view]").forEach(b=>b.addEventListener("click",()=>setAdminView(b.dataset.adminView)));$("#adminLogsRefresh").addEventListener("click",refreshAdminLogs);$("#adminUsageRefresh").addEventListener("click",refreshAdminUsage);$("#adminBackButton").addEventListener("click",hideAdmin);$("#adminRefreshButton").addEventListener("click",refreshAdmin);$("#adminSearchInput").addEventListener("input",renderAdminUsers);
+ adminButton.addEventListener("click",showAdmin);document.querySelectorAll("[data-admin-view]").forEach(b=>b.addEventListener("click",()=>setAdminView(b.dataset.adminView)));document.querySelectorAll("#adminLogsRefresh").addEventListener("click",refreshAdminLogs);document.querySelectorAll("#adminUsageRefresh").addEventListener("click",refreshAdminUsage);document.querySelectorAll("#adminBackButton").addEventListener("click",hideAdmin);document.querySelectorAll("#adminRefreshButton").addEventListener("click",refreshAdmin);document.querySelectorAll("#adminSearchInput").addEventListener("input",renderAdminUsers);
  $("#adminUsersBody").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b)askAdminAction(b.dataset.act,b.dataset.id);});
  $("#adminCancelButton").addEventListener("click",closeAdminModal);
   $("#adminChangeDuration").addEventListener("change",e=>{$("#adminDurationSection").hidden=!e.target.checked;});
   $("#adminChangeReason").addEventListener("change",e=>{$("#adminReasonSection").hidden=!e.target.checked;});
 
  document.querySelectorAll(".admin-duration-choice").forEach(b=>b.addEventListener("click",()=>{setAdminDurationPreset(Number(b.dataset.hours));}));
- $("#adminManualToggle").addEventListener("click",()=>{const input=$("#adminDurationInput");const opening=input.hidden;input.hidden=!opening;$("#adminManualToggle").classList.toggle("is-active",opening);document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.remove("is-selected"));if(opening)input.focus();});
+ document.querySelectorAll("#adminManualToggle").addEventListener("click",()=>{const input=document.querySelectorAll("#adminDurationInput");const opening=input.hidden;input.hidden=!opening;document.querySelectorAll("#adminManualToggle").classList.toggle("is-active",opening);document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.remove("is-selected"));if(opening)input.focus();});
  $("#adminActionForm").addEventListener("submit",async e=>{e.preventDefault();if(!adminTarget||!adminAction||adminBusy)return;const action=adminAction,user=adminTarget;adminBusy=true;$("#adminConfirmButton").disabled=true;try{const body={action,userId:user.id};if(action==="ban"){const editing=!!(user.banned_until&&new Date(user.banned_until)>new Date());const changeDuration=!editing||$("#adminChangeDuration").checked,changeReason=!editing||$("#adminChangeReason").checked;if(changeReason)body.reason=$("#adminReasonInput").value.trim();if(changeDuration){const selected=document.querySelector(".admin-duration-choice.is-selected");body.durationHours=selected?Number(selected.dataset.hours):parseAdminDuration($("#adminDurationInput").value);if(!Number.isFinite(body.durationHours)||body.durationHours<1||body.durationHours>876000)throw new Error(t("adminDurationInvalid"));}if(editing&&!changeDuration&&!changeReason)throw new Error(lang==="tr"?"En az bir değişiklik seç.":"Select at least one change.");}if(action==="delete")body.confirm=true;await adminCall(body);closeAdminModal();notify(t("adminDone"));}catch(err){notify(err.message);}finally{adminBusy=false;$("#adminConfirmButton").disabled=false;await refreshAdmin();}});
 
  function updateAuthUI(user){
@@ -1009,7 +1009,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   personalitySelectionConfirmed=!!(user?.user_metadata?.vantage_personality_setup_done===true||user?.user_metadata?.vantage_personality_mode==="friendly"||user?.user_metadata?.vantage_personality_mode==="professional");
   const loggedIn=!!user;
   if(!loggedIn){adminVerified=false;adminUsers=[];adminButton.hidden=true;if(!adminPanel.hidden)hideAdmin();}else checkAdmin(user);
-  $$(".login-trigger, .register-trigger").forEach(el=>el.hidden=loggedIn);
+  $document.querySelectorAll(".login-trigger, .register-trigger").forEach(el=>el.hidden=loggedIn);
   $("#accountWrap").hidden=!loggedIn;
   $("#signedInLabel").replaceChildren();if(loggedIn){const icon=document.createElement("span");icon.className="profile-icon";icon.textContent=(user.user_metadata?.username||"U").slice(0,1).toUpperCase();const copy=document.createElement("span");copy.className="profile-copy";const label=document.createElement("small");label.textContent=lang==="tr"?"PROFİL":"PROFILE";const username=document.createElement("strong");username.textContent=user.user_metadata?.username||"Oyuncu";copy.append(label,username);const chevron=document.createElement("span");chevron.className="profile-chevron";chevron.textContent="⌄";$("#signedInLabel").append(icon,copy,chevron);$("#signedInLabel").setAttribute("aria-label",(lang==="tr"?"Profil: ":"Profile: ")+(user.user_metadata?.username||""));}else $("#signedInLabel").removeAttribute("aria-label");
   $("#accountUsernameValue").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
@@ -1055,7 +1055,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   $("#usernameSection").hidden=true;$("#passwordSection").hidden=true;
   $("#passwordEditForm").hidden=false;$("#oldPasswordInput").focus();
  });
- $$("[data-cancel-edit]").forEach(button=>button.addEventListener("click",resetAccountEditor));
+ $document.querySelectorAll("[data-cancel-edit]").forEach(button=>button.addEventListener("click",resetAccountEditor));
  $("#usernameEditForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!currentAuthUser||authBusy)return;
   const oldUsername=currentAuthUser.user_metadata?.username||"";
@@ -1091,7 +1091,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  });
  function showAccountMessage(message,isError=false){const el=$("#accountMessage");el.textContent=message;el.style.color=isError?"#ff7777":"";}
  function setAccountBusy(busy){
-  authBusy=busy;$$(".account-edit-form button").forEach(button=>button.disabled=busy);
+  authBusy=busy;$document.querySelectorAll(".account-edit-form button").forEach(button=>button.disabled=busy);
  }
  async function handleAuthSubmit(e){
   e.preventDefault();
