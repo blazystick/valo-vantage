@@ -909,4 +909,32 @@
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
 
+ async function verifyInitialSiteVisit(){
+  const gate=$("#siteVerificationGate"),message=$("#siteVerificationMessage"),retry=$("#retrySiteVerification");
+  if(!gate||!message||!retry)return;
+  try{if(sessionStorage.getItem("vantage_site_verified_v1")==="1"){gate.remove();return;}}catch{}
+  const run=async()=>{
+   retry.disabled=true;
+   retry.textContent=lang==="tr"?"Doğrulanıyor...":"Verifying...";
+   message.textContent=lang==="tr"?"Siteyi kullanmadan önce güvenlik doğrulamasını tamamla.":"Complete the security check before using the site.";
+   try{
+    if(!supabaseClient)throw new Error(lang==="tr"?"Güvenlik servisine bağlanılamadı.":"Could not connect to the security service.");
+    await loadTurnstile();
+    gate.hidden=true;
+    const token=await requestTurnstileToken("site_visit");
+    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"site-verify",turnstileToken:token}});
+    if(error||data?.verified!==true)throw new Error(lang==="tr"?"Doğrulama tamamlanamadı. Tekrar dene.":"Verification could not be completed. Please try again.");
+    try{sessionStorage.setItem("vantage_site_verified_v1","1");}catch{}
+    gate.remove();
+   }catch(error){
+    gate.hidden=false;
+    message.textContent=error?.message||(lang==="tr"?"Güvenlik doğrulaması başarısız oldu.":"Security verification failed.");
+    retry.hidden=false;retry.disabled=false;retry.textContent=lang==="tr"?"Tekrar dene":"Try again";
+   }
+  };
+  retry.addEventListener("click",run);
+  run();
+ }
+ verifyInitialSiteVisit();
+
 })();
