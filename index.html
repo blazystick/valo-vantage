@@ -28,12 +28,14 @@
 <link rel="stylesheet" href="css/styles.css?v=coach-mode-required-1">
 </head>
 <body>
-<div id="siteVerificationGate" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:100000;background:rgba(5,8,14,.96);display:grid;place-items:center;padding:24px;color:#fff;font-family:'DM Sans',sans-serif;text-align:center">
-  <div style="width:min(100%,420px);padding:28px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:#111722">
-    <strong style="display:block;font-size:20px;margin-bottom:10px">VANTAGE<span style="color:#ff4655">.</span></strong>
-    <p id="siteVerificationMessage" style="color:#b9c2d0;line-height:1.6">Complete the security check before using the site.</p>
-    <button id="retrySiteVerification" type="button" hidden style="padding:10px 18px;border:0;border-radius:9px;background:#ff4655;color:white;font-weight:700;cursor:pointer">Try again</button>
-  </div>
+<div id="siteVerificationGate" role="dialog" aria-modal="true" aria-labelledby="siteVerificationTitle" style="position:fixed;inset:0;z-index:100000;background:#f1f3f5;display:flex;align-items:flex-start;justify-content:flex-start;padding:clamp(18px,4vw,48px);color:#202124;font-family:Arial,sans-serif">
+  <section style="width:min(100%,430px);padding:28px;background:#fff;border:1px solid #dadce0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.08)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px"><span style="width:28px;height:28px;border:2px solid #4285f4;border-radius:50%;display:grid;place-items:center;color:#4285f4;font-weight:700">✓</span><strong id="siteVerificationTitle" style="font-size:18px">VANTAGE security check</strong></div>
+    <p id="siteVerificationMessage" style="color:#5f6368;line-height:1.55;margin:0 0 22px">Complete the security check to continue to VANTAGE.</p>
+    <div id="siteVerificationWidget" style="min-height:66px"></div>
+    <button id="retrySiteVerification" type="button" hidden style="margin-top:16px;padding:10px 18px;border:0;border-radius:4px;background:#1a73e8;color:#fff;font-weight:600;cursor:pointer">Try again</button>
+    <p style="font-size:12px;color:#80868b;margin:22px 0 0">Protected by Cloudflare Turnstile</p>
+  </section>
 </div>
 <header class="topbar">
   <a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
@@ -152,6 +154,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="js/app.js?v=first-visit-turnstile-1" defer></script>
+<script src="js/app.js?v=turnstile-first-visit-layout-2" defer></script>
 </body>
 </html>
