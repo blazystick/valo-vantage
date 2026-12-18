@@ -262,8 +262,12 @@ Deno.serve(async (req) => {
         signal: AbortSignal.timeout(15000),
       });
       if (!fileResponse.ok) {
+        await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+          method: "POST",
+          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini yüklenen videoyu bulamadı." }),
+        });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
-        await removeJob(jobId, supabaseUrl, supabaseKey, authorization);
         return json({ status: "failed", error: "Gemini yüklenen videoyu bulamadı. Tekrar yükle." }, 502);
       }
       const file = await fileResponse.json();
