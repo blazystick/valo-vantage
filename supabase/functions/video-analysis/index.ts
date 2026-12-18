@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY") || "";
   const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
 
@@ -252,12 +253,15 @@ Deno.serve(async (req) => {
       if (!verifyResponse.ok) return json({ error: "Gemini yüklenen videoyu doğrulayamadı." }, 502);
       const file = await verifyResponse.json();
       if (file.uri !== fileUri || file.name !== fileName) return json({ error: "Yüklenen video doğrulanamadı." }, 400);
+      const expectedDisplayName = "VANTAGE match " + user.id.slice(0, 8);
+      if (file.displayName !== expectedDisplayName) return json({ error: "Bu Gemini videosu bu hesaba ait değil." }, 403);
+      if (!serviceRoleKey) return json({ error: "Video kayıt servisi yapılandırılmamış." }, 503);
 
       const jobResponse = await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs", {
         method: "POST",
         headers: {
-          apikey: supabaseKey,
-          Authorization: authorization,
+          apikey: serviceRoleKey,
+          Authorization: "Bearer " + serviceRoleKey,
           "Content-Type": "application/json",
           Prefer: "return=representation",
         },
