@@ -241,14 +241,21 @@ Deno.serve(async (req) => {
     if (body?.action === "check") {
       const jobId = String(body?.jobId || "");
       if (!/^[0-9a-f-]{36}$/i.test(jobId)) return json({ error: "Analiz numarası geçersiz." }, 400);
-      const jobResponse = await fetch(
-        supabaseUrl + "/rest/v1/video_analysis_jobs?id=eq." + encodeURIComponent(jobId) + "&select=id,gemini_file_name,gemini_file_uri,mime_type",
-        { headers: { apikey: supabaseKey, Authorization: authorization } },
-      );
-      if (!jobResponse.ok) return json({ error: "Analiz kaydı okunamadı." }, 500);
-      const jobs = await jobResponse.json();
-      const job = jobs?.[0];
-      if (!job) return json({ error: "Analiz kaydı bulunamadı. Videoyu yeniden yükle." }, 404);
+      const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_video_analysis_job", {
+        method: "POST",
+        headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_job_id: jobId }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!claimResponse.ok) return json({ error: "Analiz kilidi alınamadı. Veritabanı migration'ını kontrol et." }, 503);
+      const claim = await claimResponse.json();
+      if (claim?.status === "not_found") return json({ error: "Analiz kaydı bulunamadı. Videoyu yeniden yükle." }, 404);
+      if (claim?.status === "unauthorized") return json({ error: "Bu analiz hesabına ait değil." }, 403);
+      if (claim?.status === "processing") return json({ status: "processing" });
+      if (claim?.status === "completed") return json({ status: "complete", mistakes: claim.result?.mistakes || [] });
+      if (claim?.status === "failed") return json({ status: "failed", error: claim.error || "Analiz başarısız oldu." });
+      if (claim?.status !== "claimed") return json({ error: "Analiz durumu okunamadı." }, 500);
+      const job = claim;
 
       const fileResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/" + job.gemini_file_name, {
         headers: { "x-goog-api-key": geminiApiKey },
@@ -260,10 +267,21 @@ Deno.serve(async (req) => {
         return json({ status: "failed", error: "Gemini yüklenen videoyu bulamadı. Tekrar yükle." }, 502);
       }
       const file = await fileResponse.json();
-      if (file.state === "PROCESSING") return json({ status: "processing" });
+      if (file.state === "PROCESSING") {
+        await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+          method: "POST",
+          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_job_id: jobId, p_status: "pending" }),
+        });
+        return json({ status: "processing" });
+      }
       if (file.state !== "ACTIVE") {
+        await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+          method: "POST",
+          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini video dosyasını işleyemedi." }),
+        });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
-        await removeJob(jobId, supabaseUrl, supabaseKey, authorization);
         return json({ status: "failed", error: "Gemini video dosyasını işleyemedi. MP4 formatında daha kısa bir kayıt dene." }, 502);
       }
 
@@ -291,6 +309,11 @@ Deno.serve(async (req) => {
         );
       } catch (error) {
         if (error instanceof Error && error.name === "TimeoutError") {
+          await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+            method: "POST",
+            headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+            body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini analizi zaman aşımına uğradı." }),
+          });
           return json({ status: "failed", error: "Gemini analizi 65 saniyeyi aştı. Daha kısa bir video ile tekrar dene." }, 504);
         }
         throw error;
@@ -299,15 +322,23 @@ Deno.serve(async (req) => {
       const result = await analysisResponse.json().catch(() => ({}));
       if (!analysisResponse.ok) {
         console.error("Gemini video analysis failed:", analysisResponse.status, result?.error?.status || "unknown", result?.error?.message || "");
+        await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+          method: "POST",
+          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini HTTP " + analysisResponse.status }),
+        });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
-        await removeJob(jobId, supabaseUrl, supabaseKey, authorization);
         return json({ status: "failed", error: "Gemini video analizini reddetti (HTTP " + analysisResponse.status + "). API model ve kullanım sınırlarını kontrol et." }, 502);
       }
 
       const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
       if (!rawText) {
+        await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+          method: "POST",
+          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini boş analiz sonucu döndürdü." }),
+        });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
-        await removeJob(jobId, supabaseUrl, supabaseKey, authorization);
         return json({ status: "failed", error: "Gemini videodan analiz sonucu üretemedi." }, 502);
       }
       let parsed;
@@ -315,8 +346,12 @@ Deno.serve(async (req) => {
         parsed = JSON.parse(rawText);
       } catch {
         console.error("Gemini returned invalid analysis JSON.");
+        await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+          method: "POST",
+          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Analiz sonucu geçerli JSON değildi." }),
+        });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
-        await removeJob(jobId, supabaseUrl, supabaseKey, authorization);
         return json({ status: "failed", error: "Analiz sonucu okunamadı. Tekrar dene." }, 502);
       }
 
@@ -330,8 +365,17 @@ Deno.serve(async (req) => {
         explanation: (item.explanation + (item.improvement ? " " + item.improvement : "")).slice(0, 900),
       })) : [];
 
+      const finishResponse = await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
+        method: "POST",
+        headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_job_id: jobId, p_status: "completed", p_result: { mistakes } }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!finishResponse.ok || (await finishResponse.json()) !== true) {
+        console.error("Could not persist completed video analysis job:", finishResponse.status);
+        return json({ error: "Analiz tamamlandı ancak sonucu güvenli şekilde kaydedilemedi. Biraz sonra tekrar dene." }, 503);
+      }
       await removeGeminiFile(job.gemini_file_name, geminiApiKey);
-      await removeJob(jobId, supabaseUrl, supabaseKey, authorization);
       return json({ status: "complete", mistakes });
     }
 
