@@ -142,14 +142,14 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   }catch(error){debugLog("error","Edge Function exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
   finally{clearTimeout(timer);}
  }
- async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal){
-  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
-  if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
+ async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal,accessToken){
+  let token=accessToken;
+  if(!token){const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");token=session.access_token;}
   return await new Promise((resolve,reject)=>{
    const xhr=new XMLHttpRequest();
    xhr.open("POST",SUPABASE_URL+"/functions/v1/video-analysis",true);
    xhr.timeout=120000;
-   xhr.setRequestHeader("Authorization","Bearer "+session.access_token);
+   xhr.setRequestHeader("Authorization","Bearer "+token);
    xhr.setRequestHeader("apikey",SUPABASE_PUBLISHABLE_KEY);
    xhr.setRequestHeader("Content-Type","application/octet-stream");
    xhr.setRequestHeader("X-Vantage-Action","upload-chunk");
@@ -193,12 +193,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
 
   if(Number.isFinite(targetTime)&&Math.abs((video.currentTime||0)-targetTime)>0.2){try{video.currentTime=targetTime;}catch{}}
  }
- async function queryGeminiUploadOffset(uploadUrl,totalBytes){
-  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
-  if(sessionError||!session?.access_token)throw new Error("Video yükleme oturumu doğrulanamadı.");
+ async function queryGeminiUploadOffset(uploadUrl,totalBytes,accessToken){
+  let token=accessToken;
+  if(!token){const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Video yükleme oturumu doğrulanamadı.");token=session.access_token;}
   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
    method:"POST",
-   headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY,"X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":"0","X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":"query"}
+   headers:{"Authorization":"Bearer "+token,"apikey":SUPABASE_PUBLISHABLE_KEY,"X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":"0","X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":"query"}
   });
   if(!response.ok)throw new Error("Gemini yükleme durumu doğrulanamadı (HTTP "+response.status+").");
   const receivedHeader=response.headers.get("X-Vantage-Upload-Size-Received");
@@ -214,6 +214,9 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    body:{action:"start",mimeType,size:file.size}
   });
   if(initError)throw new Error(initError.message||"Gemini yükleme oturumu başlatılamadı.");
+  const {data:{session:uploadSession},error:uploadSessionError}=await supabaseClient.auth.getSession();
+  if(uploadSessionError||!uploadSession?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
+  const uploadAccessToken=uploadSession.access_token;
   if(!init?.uploadUrl)throw new Error(init?.error||"Gemini yükleme oturumu başlatılamadı.");
   const minimumChunkSize=8*1024*1024;
   const serverGranularity=Number(init.chunkGranularity)||minimumChunkSize;
@@ -223,7 +226,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   let chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,initialTarget));
   debugLog("info","İnternet bağlantısına göre aktarım parçası seçildi",{effectiveType:effectiveType||"unknown",downlinkMbps:downlink||null,chunkSizeMB:Number((chunkSize/1048576).toFixed(1)),serverGranularityMB:Number((serverGranularity/1048576).toFixed(1))});
   if(chunkSize>32*1024*1024)throw new Error("Gemini sunucusunun istediği parça boyutu desteklenen aktarım sınırını aşıyor.");
-  let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
+  let uploaded=0,lastLoggedPercent=-1,lastUiPercent=-1,lastUiUpdate=0,chunkNumber=0;
   const signal=activeAnalysisController?.signal;
   while(uploaded<file.size){
    if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
@@ -234,13 +237,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    for(let attempt=1;attempt<=3;attempt++){
     try{
      result=await uploadGeminiChunk(init.uploadUrl,chunk,uploaded,file.size,isFinal,(sent,total)=>{
-      const percent=Math.min(100,Math.floor(sent/total*100));
-      updateUploadTimeline(sent,total,segmentStart,segmentEnd);
-      if(percent!==lastLoggedPercent){
-       lastLoggedPercent=percent;
-       $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
-      }
-     },signal);
+      const percent=Math.min(100,Math.floor(sent/total*100)),now=performance.now();
+      if(percent!==lastUiPercent||now-lastUiUpdate>=150){updateUploadTimeline(sent,total,segmentStart,segmentEnd);lastUiPercent=percent;lastUiUpdate=now;}
+      if(percent!==lastLoggedPercent){lastLoggedPercent=percent;$("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";}
+     },signal,uploadAccessToken);
      lastError=null;break;
     }catch(error){
      lastError=error;
@@ -249,7 +249,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      debugLog("warn","Gemini aktarım parçası başarısız",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
      if(!retryable||attempt===3)break;
      try{
-      const state=await queryGeminiUploadOffset(init.uploadUrl,file.size),serverOffset=state.received;
+      const state=await queryGeminiUploadOffset(init.uploadUrl,file.size,uploadAccessToken),serverOffset=state.received;
       debugLog("info","Kesilen aktarımın sunucu konumu doğrulandı",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
       if(serverOffset<uploaded||serverOffset>nextOffset&&serverOffset!==file.size)throw new Error("Gemini aktarım konumu beklenen aralıkta değil.");
       if(isFinal&&serverOffset===file.size)throw new Error("Gemini son parçayı almış olabilir ancak tamamlanma yanıtı doğrulanamadı. Aynı parçayı tekrar göndermedim; videoyu yeniden seçip tekrar dene.");
