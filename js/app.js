@@ -266,6 +266,10 @@ function debugLog(level,event,details){
    analyzed.push(...batchResults);
   }
   analyzed.sort((a,b)=>a.index-b.index);
+  for(const item of uploads.slice(1)){
+   try{await callAiCoach({action:"delete-file",name:item.file.name},25000);debugLog("info","Artık kullanılmayan Gemini video parçası temizlendi",{segment:item.index});}
+   catch(cleanupError){debugLog("warn","Geçici Gemini video parçası temizlenemedi.",{segment:item.index,message:cleanupError?.message||String(cleanupError)});}
+  }
   geminiVideoFile={name:firstUploadedFile.name,uri:firstUploadedFile.uri,mimeType:firstUploadedFile.mimeType||"video/mp4"};
   const mergedAnalysis=mergeSegmentAnalyses(analyzed);
   if(uploads.length>1){
