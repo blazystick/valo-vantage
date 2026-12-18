@@ -194,8 +194,7 @@ footer span:last-child{letter-spacing:0}
 .mistake-card strong{font-size:12px;line-height:1.5}
 .mistake-card p{grid-column:1/-1;color:#a8adaf;font-size:11px;line-height:1.65;margin:0}
 .mistake-time{border:1px solid #514044;border-radius:4px;background:#2b1d20;color:#ff9ba2;padding:4px 8px;font-size:10px}
-.timeline-track{min-height:5px}
-.timeline-pin{position:absolute;top:50%;transform:translate(-50%,-50%);width:11px;height:15px;border:2px solid #ff4655;border-radius:3px;background:#ff4655;padding:0;cursor:pointer}
+.timeline-track{min-height:0}
 #analyzeButton:disabled{opacity:.8;cursor:pointer}#analyzeButton.is-loading{cursor:pointer}#analyzeButton:disabled:hover{cursor:pointer}
 
 .ai-coach-card{margin-top:18px;padding:15px 16px;border:1px solid #514044;border-left:3px solid #ff4655;border-radius:6px;background:linear-gradient(120deg,rgba(255,70,85,.075),rgba(255,255,255,.015))}
@@ -884,7 +883,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-.timeline-track.is-uploading{height:7px;background:#34393c;margin-bottom:30px}
+.timeline-track.is-uploading{height:7px;background:#34393c;margin:0}
 .upload-progress-fill{position:absolute;inset:0 auto 0 0;width:0;background:#ff4655;border-radius:5px;transition:width .08s linear}
 .upload-progress-head{position:absolute;top:50%;left:0;width:13px;height:13px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#ff4655;box-shadow:0 0 0 2px rgba(255,70,85,.28);transition:left .08s linear}
 .upload-progress-label{position:absolute;top:17px;left:0;color:#aeb5b8;font-size:10px;white-space:nowrap}
