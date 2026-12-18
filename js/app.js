@@ -543,8 +543,17 @@
   return out.replace(/\n/g,"<br>");
  }
  async function animateCoachText(element,message){
-  element.innerHTML=renderMarkdown(String(message||""));
-  $("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
+  const fullText=String(message||"");
+  element.textContent="";
+  const chatBox=$("#chatMessages");
+  // Reveal the reply character by character, in small batches for a natural typing effect.
+  for(let i=0;i<fullText.length;i+=2){
+   element.textContent=fullText.slice(0,i+2);
+   chatBox.scrollTop=chatBox.scrollHeight;
+   await new Promise(resolve=>setTimeout(resolve,12));
+  }
+  element.innerHTML=renderMarkdown(fullText);
+  chatBox.scrollTop=chatBox.scrollHeight;
  }
  function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
