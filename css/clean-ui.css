@@ -119,3 +119,12 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
  .chat-compose-area{padding:12px!important}
  footer{font-size:9px}
 }
+
+.personality-setup-overlay{background:rgba(10,12,13,.82);backdrop-filter:none;-webkit-backdrop-filter:none}
+.personality-setup-panel{padding:24px;border:1px solid #3b4245;border-radius:6px;background:#1b1f20;box-shadow:0 14px 38px rgba(0,0,0,.3)}
+.personality-setup-panel h3{font-size:19px;font-weight:600}
+.personality-setup-panel>p{color:#aab1b3;font-size:12px}
+.personality-setup-choices button{min-height:88px;padding:13px;border:1px solid #41494c;border-radius:4px;background:#222729;transition:background .15s,border-color .15s}
+.personality-setup-choices button:hover:not(:disabled){border-color:#727c80;background:#292f31}
+.personality-setup-choices button strong{font-size:13px}
+.personality-setup-choices button span{color:#a8b0b2}
