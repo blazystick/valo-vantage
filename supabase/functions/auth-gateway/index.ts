@@ -46,22 +46,26 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const hashSecret = Deno.env.get("IP_HASH_SECRET") || "";
-    if (!url || !anonKey || !serviceKey || !hashSecret) {
-      return json({ error: "Authentication gateway is not configured." }, 500);
-    }
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
-    const username = String(body.username || "");
 
+    // A first-visit challenge only needs the Turnstile secret; do not make it
+    // depend on authentication, service-role, or IP-hashing configuration.
     if (action === "site-verify") {
       const verified = await verifyTurnstile(String(body.turnstileToken || ""), "site_visit");
       return verified
         ? json({ verified: true })
-        : json({ error: "Security verification failed. Please try again." }, 403);
+        : json({ error: "Cloudflare verification was rejected. Please retry." }, 403);
     }
+
+    if (!url || !anonKey || !serviceKey || !hashSecret) {
+      return json({ error: "Authentication gateway is not configured." }, 500);
+    }
+
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const username = String(body.username || "");
 
     if (!["login", "register"].includes(action) || !email || !password) {
       return json({ error: "Invalid authentication request." }, 400);
