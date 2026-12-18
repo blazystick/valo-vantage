@@ -694,7 +694,7 @@ function debugLog(level,event,details){
   $("#authPassword").autocomplete=registering?"new-password":"current-password";
   $$("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
  }
- function openAuth(mode){setAuthMode(mode);$("#authMessage").textContent=t("authNote");modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
+ function openAuth(mode){setAuthMode(mode);const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
  function closeAuth(){modal.hidden=true;document.body.classList.remove("modal-open")}
  $$("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth(button.dataset.openAuth)));
  $$("[data-auth-tab]").forEach(button=>button.addEventListener("click",()=>setAuthMode(button.dataset.authTab)));
