@@ -12,7 +12,7 @@
  const SUPABASE_URL="https://axeefmvzbgskwlaslvtf.supabase.co";
  const SUPABASE_PUBLISHABLE_KEY="sb_publishable_KBbbiT78MyXkDN4HAx502Q_eUpEKNW1";
  const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,latestAnalysisResult=null,selectedVideoDuration=null,activeAnalysisController=null;
+ let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,analysisInferenceStarted=false,latestAnalysisResult=null,selectedVideoDuration=null,activeAnalysisController=null;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
 
@@ -41,7 +41,7 @@ function debugLog(level,event,details){
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
-  if(analysisBusy){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
+  if(analysisBusy&&analysisInferenceStarted){analysisInferenceStarted=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
   if(adminVerified)renderAdminUsers();
@@ -419,7 +419,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(currentAuthUser&&supabaseClient)await supabaseClient.from("analysis_logs").insert({user_id:currentAuthUser.id,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,status,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}});}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
-  analysisBusy=true;activeAnalysisController=new AbortController();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
   const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
    const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
@@ -454,7 +454,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    await writeAnalysisLog("failed",error?.message||"Analysis failed");
    const message=wasCancelled?(lang==="tr"?"Analiz iptal edildi. Yüklenmiş geçici dosyalar sağlayıcı tarafında bir süre kalabilir.":"Analysis cancelled. Uploaded temporary files may remain temporarily."):failureType==="memory"?t("memoryError"):failureType==="capacity"||failureType==="storage"?t("capacityError"):String(error.message||t("analysisFailed"));
    $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");notify(message);
-  }finally{analysisBusy=false;activeAnalysisController=null;$("#cancelAnalysisButton")?.remove();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
+  }finally{analysisBusy=false;analysisInferenceStarted=false;activeAnalysisController=null;$("#cancelAnalysisButton")?.remove();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
  function renderAnalysis(result){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
