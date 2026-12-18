@@ -41,7 +41,7 @@ function debugLog(level,event,details){
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
-  if(analysisBusy&&analysisInferenceStarted){analysisInferenceStarted=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
+  if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
   if(adminVerified)renderAdminUsers();
@@ -363,7 +363,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const analyzed=[];
   for(let batchStart=0;batchStart<uploads.length;batchStart+=1){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   $("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;
+   analysisInferenceStarted=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;
    const batch=uploads.slice(batchStart,batchStart+1);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
