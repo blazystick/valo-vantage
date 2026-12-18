@@ -137,6 +137,7 @@ function debugLog(level,event,details){
      lastError=null;break;
     }catch(error){
      lastError=error;
+     if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
      const retryable=!error.status||[408,429,500,502,503,504].includes(error.status);
      debugLog("warn","Gemini aktarım parçası başarısız",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
      if(!retryable||attempt===3)break;
@@ -144,9 +145,9 @@ function debugLog(level,event,details){
       const state=await queryGeminiUploadOffset(init.uploadUrl,file.size),serverOffset=state.received;
       debugLog("info","Kesilen aktarımın sunucu konumu doğrulandı",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
       if(serverOffset<uploaded||serverOffset>nextOffset&&serverOffset!==file.size)throw new Error("Gemini aktarım konumu beklenen aralıkta değil.");
-      if(isFinal&&state.status==="finalized"&&serverOffset===file.size)throw new Error("Gemini son parçayı almış ancak yanıt kaybolmuş. Aynı parçayı tekrar göndermedim; dosya kimliği doğrulanamadığı için videoyu yeniden seçip tekrar dene.");
+      if(isFinal&&serverOffset===file.size)throw new Error("Gemini son parçayı almış olabilir ancak tamamlanma yanıtı doğrulanamadı. Aynı parçayı tekrar göndermedim; videoyu yeniden seçip tekrar dene.");
       if(serverOffset>uploaded){if(serverOffset!==file.size&&serverOffset%chunkSize!==0)throw new Error("Gemini aktarım konumu parça sınırıyla uyuşmuyor.");uploaded=serverOffset;lastError=null;recovered=true;break;}
-     }catch(statusError){if(isFinal&&/yanıt kaybolmuş/.test(statusError?.message||""))throw statusError;debugLog("warn","Gemini aktarım konumu sorgulanamadı",{message:statusError?.message||String(statusError)});}
+     }catch(statusError){if(signal?.aborted)throw new DOMException("Cancelled","AbortError");if(isFinal)throw new Error("Son video parçasının Gemini sunucusuna ulaşıp ulaşmadığı doğrulanamadı. Çift yükleme riskini önlemek için tekrar göndermedim. Videoyu yeniden seçip tekrar dene.");debugLog("warn","Gemini aktarım konumu sorgulanamadı",{message:statusError?.message||String(statusError)});}
      await new Promise(resolve=>setTimeout(resolve,900*Math.pow(2,attempt-1)));
     }
    }
