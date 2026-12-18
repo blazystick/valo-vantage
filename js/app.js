@@ -913,16 +913,20 @@
   const gate=$("#siteVerificationGate"),message=$("#siteVerificationMessage"),retry=$("#retrySiteVerification"),widget=$("#siteVerificationWidget");
   if(!gate||!message||!retry||!widget)return;
   try{const verifiedAt=Number(localStorage.getItem("vantage_site_verified_at")||0);if(verifiedAt>0&&Date.now()-verifiedAt<12*60*60*1000){gate.remove();return;}}catch{}
-  let widgetId=null,attempting=false;
+  let widgetId=null,attempting=false,apiRef=null;
   const setMessage=text=>{message.textContent=text;};
+  const showRetry=text=>{
+   if(text)setMessage(text);
+   retry.hidden=false;retry.disabled=false;
+   retry.textContent=lang==="tr"?"Yeniden dene":"Try again";
+  };
   const renderChallenge=async()=>{
    if(attempting)return;attempting=true;retry.hidden=true;retry.disabled=true;
    setMessage(lang==="tr"?"Güvenlik kontrolü yükleniyor...":"Loading security check...");
    try{
-    const api=await loadTurnstile();
-    if(widgetId!==null){try{api.remove(widgetId);}catch{}widgetId=null;}
-    widget.replaceChildren();gate.hidden=false;
-    widgetId=api.render(widget,{sitekey:TURNSTILE_SITE_KEY,theme:"light",size:"normal",appearance:"always",action:"site_visit",callback:async token=>{
+    apiRef=await loadTurnstile();
+    gate.hidden=false;
+    widgetId=apiRef.render(widget,{sitekey:TURNSTILE_SITE_KEY,theme:"light",size:"normal",appearance:"always",action:"site_visit",callback:async token=>{
      setMessage(lang==="tr"?"Doğrulama kontrol ediliyor...":"Checking verification...");
      try{
       const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"site-verify",turnstileToken:token}});
@@ -930,32 +934,34 @@
        let detail="";
        try{const payload=error.context?.clone?await error.context.clone().json():await error.context?.json?.();detail=payload?.error||payload?.message||"";}catch{}
        console.error("[VANTAGE] Site verification endpoint error",error,detail);
-       throw new Error(detail||(lang==="tr"?"Güvenlik sunucusuna ulaşılamadı. Tekrar dene.":"Could not reach verification server. Try again."));
+       throw new Error(detail||(lang==="tr"?"Sunucuya ulaşılamadı. Widget'ı sıfırlamadan yeniden deneyebilirsin.":"Could not reach the server. You can retry without restarting the widget."));
       }
-      if(data?.verified!==true)throw new Error(data?.error||(lang==="tr"?"Cloudflare doğrulaması kabul edilmedi.":"Cloudflare did not accept verification."));
+      if(data?.verified!==true)throw new Error(data?.error||(lang==="tr"?"Doğrulama sunucu tarafından kabul edilmedi.":"The server did not accept verification."));
       try{localStorage.setItem("vantage_site_verified_at",String(Date.now()));}catch{}
       gate.remove();
      }catch(error){
       console.error("[VANTAGE] Site verification failed",error);
-      setMessage(error?.message||(lang==="tr"?"Doğrulama başarısız oldu.":"Verification failed."));
-      try{api.reset(widgetId);}catch{}
-      retry.hidden=false;retry.disabled=false;retry.textContent=lang==="tr"?"Tekrar dene":"Try again";
+      showRetry(error?.message||(lang==="tr"?"Doğrulama tamamlanamadı.":"Verification could not be completed."));
      }
     },"error-callback":code=>{
      console.warn("[VANTAGE] Turnstile widget error",code);
-     setMessage(lang==="tr"?"Cloudflare kontrolü yüklenemedi. Bağlantını kontrol edip tekrar dene.":"Cloudflare check could not load. Check your connection and retry.");
-     retry.hidden=false;retry.disabled=false;retry.textContent=lang==="tr"?"Tekrar dene":"Try again";
+     showRetry(lang==="tr"?"Cloudflare kontrolünde geçici bir sorun oluştu. Tekrar denemek için aşağıdaki düğmeye bas.":"A temporary Cloudflare check error occurred. Press the button below to retry.");
     },"expired-callback":()=>{
-     setMessage(lang==="tr"?"Doğrulamanın süresi doldu. Tekrar doğrula.":"Verification expired. Please verify again.");
-     try{api.reset(widgetId);}catch{}
+     showRetry(lang==="tr"?"Doğrulama süresi doldu. Yeniden denemek için aşağıdaki düğmeye bas.":"Verification expired. Press the button below to retry.");
     }});
    }catch(error){
     console.error("[VANTAGE] Turnstile initialization failed",error);
-    setMessage(error?.message||(lang==="tr"?"Güvenlik kontrolü başlatılamadı.":"Could not start security check."));
-    retry.hidden=false;retry.disabled=false;retry.textContent=lang==="tr"?"Tekrar dene":"Try again";
+    showRetry(error?.message||(lang==="tr"?"Güvenlik kontrolü başlatılamadı.":"Could not start security check."));
    }finally{attempting=false;}
   };
-  retry.addEventListener("click",renderChallenge);
+  retry.addEventListener("click",()=>{
+   if(attempting)return;
+   retry.hidden=true;retry.disabled=true;
+   if(apiRef&&widgetId!==null){
+    setMessage(lang==="tr"?"Mevcut doğrulama yeniden deneniyor...":"Retrying the existing verification...");
+    try{apiRef.reset(widgetId);}catch(error){console.warn("[VANTAGE] Turnstile reset failed",error);showRetry(lang==="tr"?"Doğrulama yenilenemedi. Sayfayı yenileyip tekrar dene.":"Could not refresh verification. Refresh the page and try again.");}
+   }else renderChallenge();
+  });
   await renderChallenge();
  }
  verifyInitialSiteVisit();
