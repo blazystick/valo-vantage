@@ -912,7 +912,7 @@
  async function verifyInitialSiteVisit(){
   const gate=$("#siteVerificationGate"),message=$("#siteVerificationMessage"),retry=$("#retrySiteVerification");
   if(!gate||!message||!retry)return;
-  try{if(sessionStorage.getItem("vantage_site_verified_v1")==="1"){gate.remove();return;}}catch{}
+  try{const verifiedAt=Number(localStorage.getItem("vantage_site_verified_at")||0);if(verifiedAt>0&&Date.now()-verifiedAt<12*60*60*1000){gate.remove();return;}}catch{}
   const run=async()=>{
    retry.disabled=true;
    retry.textContent=lang==="tr"?"Doğrulanıyor...":"Verifying...";
@@ -924,7 +924,7 @@
     const token=await requestTurnstileToken("site_visit");
     const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"site-verify",turnstileToken:token}});
     if(error||data?.verified!==true)throw new Error(lang==="tr"?"Doğrulama tamamlanamadı. Tekrar dene.":"Verification could not be completed. Please try again.");
-    try{sessionStorage.setItem("vantage_site_verified_v1","1");}catch{}
+    try{localStorage.setItem("vantage_site_verified_at",String(Date.now()));}catch{}
     gate.remove();
    }catch(error){
     gate.hidden=false;
