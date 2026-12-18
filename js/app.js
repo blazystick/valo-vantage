@@ -302,6 +302,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     if(!frameContext)return sample;
     sample.draw(frameContext,0,0,48,27);
     const pixels=frameContext.getImageData(0,0,48,27).data;
+    let lumaSum=0,lumaSquareSum=0;
+    for(let pixel=0;pixel<pixels.length;pixel+=4){const luma=pixels[pixel]*0.2126+pixels[pixel+1]*0.7152+pixels[pixel+2]*0.0722;lumaSum+=luma;lumaSquareSum+=luma*luma;}
+    const meanLuma=lumaSum/(48*27),lumaVariance=Math.max(0,lumaSquareSum/(48*27)-meanLuma*meanLuma);
+    const blankFrame=meanLuma<8&&lumaVariance<25;
+    const elapsedSinceKept=Number(sample.timestamp)-lastKeptTimestamp;
+    if(blankFrame&&elapsedSinceKept<2.5){droppedFrames++;return null;}
     if(lastKeptPixels){
      let totalDiff=0,regionSums=new Float64Array(18),regionCounts=new Uint16Array(18);
      for(let y=0;y<27;y++)for(let x=0;x<48;x++){
@@ -310,7 +316,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      }
      const averageDiff=totalDiff/(48*27*3),largestRegionDiff=Math.max(...regionSums.map((value,i)=>value/Math.max(1,regionCounts[i])));
      const meaningfulChange=averageDiff>2.5||largestRegionDiff>7.5;
-     const contextRefresh=Number(sample.timestamp)-lastKeptTimestamp>=0.8;
+     const contextRefresh=elapsedSinceKept>=0.8;
      if(!meaningfulChange&&!contextRefresh){droppedFrames++;return null;}
     }
     lastKeptPixels=new Uint8ClampedArray(pixels);lastKeptTimestamp=Number(sample.timestamp)||0;
