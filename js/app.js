@@ -435,7 +435,15 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     if(previous){for(let p=0;p<pixels.length;p+=4)change+=(Math.abs(pixels[p]-previous[p])+Math.abs(pixels[p+1]-previous[p+1])+Math.abs(pixels[p+2]-previous[p+2]))/3;change/=32*18;}
     const sceneChange=previous!==null&&change>34;
     previous=pixels;
-    const dataUrl=canvas.toDataURL("image/jpeg",0.68);
+    const evidenceCanvas=document.createElement("canvas");evidenceCanvas.width=880;evidenceCanvas.height=540;
+    const evidenceContext=evidenceCanvas.getContext("2d");evidenceContext.fillStyle="#10131a";evidenceContext.fillRect(0,0,880,540);
+    evidenceContext.drawImage(canvas,0,0,640,360);
+    evidenceContext.fillStyle="#ffffff";evidenceContext.font="bold 13px sans-serif";evidenceContext.fillText("ENLARGED HUD STRIP",10,382);
+    evidenceContext.drawImage(canvas,0,Math.round(canvas.height*0.68),canvas.width,Math.max(1,canvas.height-Math.round(canvas.height*0.68)),0,390,640,140);
+    evidenceContext.fillText("MINIMAP",650,18);evidenceContext.drawImage(canvas,0,0,Math.max(1,Math.round(canvas.width*0.27)),Math.max(1,Math.round(canvas.height*0.34)),640,26,230,150);
+    evidenceContext.fillText("CROSSHAIR / CENTER",650,198);const cropSize=Math.max(1,Math.round(Math.min(canvas.width,canvas.height)*0.38)),cropX=Math.max(0,Math.round(canvas.width/2-cropSize/2)),cropY=Math.max(0,Math.round(canvas.height/2-cropSize/2));
+    evidenceContext.drawImage(canvas,cropX,cropY,cropSize,cropSize,640,208,230,170);
+    const dataUrl=evidenceCanvas.toDataURL("image/jpeg",0.72);
     frames.push({timestampSeconds:Number(sec.toFixed(2)),sceneChange,visualChange:Number(change.toFixed(1)),image:dataUrl});
     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=(lang==="tr"?"Yerel kareler çıkarılıyor ":"Extracting local frames ")+pct+"%";debugLog("info","Frame Intelligence kare çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec,sceneChange,visualChange:Number(change.toFixed(1))});}
    }
