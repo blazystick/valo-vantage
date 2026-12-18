@@ -58,7 +58,7 @@ button{cursor:pointer}
 .timeline-heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 11px}
 .timeline-heading h3{font-size:11px;margin:0;font-weight:600;color:#c8ced0}
 .timeline-heading span{font-size:10px;color:#858c8f}
-.timeline{padding:5px 0 13px}
+.timeline{padding:5px 0 30px}
 .timeline-track{height:5px;background:#34393c;border-radius:5px;position:relative}
 .timeline-empty{position:absolute;top:-2px;left:0;color:#858c8f;font-size:10px;white-space:nowrap}
 .timeline-pin{z-index:2;display:flex;align-items:center;justify-content:center}
