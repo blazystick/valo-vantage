@@ -47,6 +47,10 @@ export async function generateContentWithFreeFallback(
   let lastError = "";
   let timedOut = false;
   let quotaPeriod: GeminiQuotaPeriod = null;
+  let lastQuotaResponse: Response | null = null;
+  let lastQuotaData: any = {};
+  let lastQuotaModel = "";
+  let lastQuotaError = "";
 
   for (const model of FREE_GEMINI_MODEL_ORDER) {
     lastModel = model;
@@ -68,7 +72,13 @@ export async function generateContentWithFreeFallback(
       lastResponse = response;
       lastData = data;
       lastError = String(data?.error?.message || "HTTP " + response.status);
-      quotaPeriod = response.status === 429 ? detectGeminiQuotaType(data) : null;
+      if (response.status === 429) {
+        lastQuotaResponse = response;
+        lastQuotaData = data;
+        lastQuotaModel = model;
+        lastQuotaError = lastError;
+        quotaPeriod = detectGeminiQuotaType(data) || quotaPeriod;
+      }
 
       if (response.ok) {
         console.info("[VANTAGE][Gemini] " + label + " başarılı. model=" + model);
@@ -93,6 +103,18 @@ export async function generateContentWithFreeFallback(
       console.warn("[VANTAGE][Gemini] " + label + " model=" + model + " ağ/zaman aşımı hatası: " + lastError);
       quotaPeriod = null;
     }
+  }
+
+  if (lastQuotaResponse) {
+    console.error("[VANTAGE][Gemini] " + label + " için tüm uygun ücretsiz modeller tükendi; son kota hatası model=" + lastQuotaModel);
+    return {
+      response: lastQuotaResponse,
+      data: lastQuotaData,
+      model: lastQuotaModel,
+      error: lastQuotaError,
+      timedOut: false,
+      quotaPeriod,
+    };
   }
 
   console.error("[VANTAGE][Gemini] " + label + " için ücretsiz model zinciri tükendi. Son model=" + lastModel + " hata=" + lastError);
