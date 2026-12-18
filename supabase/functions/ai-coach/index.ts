@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
         for (const frame of frames) {
           const timestamp = Number(frame?.timestampSeconds);
           const image = String(frame?.image || "");
-          const match = image.match(/^data:image\\/(jpeg|webp|png);base64,([A-Za-z0-9+/=]+)$/);
+          const match = image.match(/^data:image\/(jpeg|webp|png);base64,([A-Za-z0-9+/=]+)$/);
           if (!Number.isFinite(timestamp) || timestamp < 0 || !match || match[2].length > 700000) return json({ error: "Invalid frame evidence payload." }, 400);
           allowedTimes.push(timestamp);
           parts.push({ text: "FRAME_TIMESTAMP_SECONDS=" + timestamp + "; LOCAL_SCENE_CHANGE_FLAG=" + Boolean(frame.sceneChange) + "; LOCAL_VISUAL_CHANGE_SCORE=" + Number(frame.visualChange || 0) });
@@ -238,14 +238,32 @@ Deno.serve(async (req) => {
             const refs = Array.isArray(item?.evidenceFrames) ? item.evidenceFrames.map(Number) : [];
             const matched = refs.filter((time: number) => validTimes.some((allowed: number) => Math.abs(allowed - time) <= 0.15));
             const evidence = String(item?.evidence || "").trim();
-            const multiFrameRequired = /movement|tracking|trade|first.?contact|reaction|swing|peek|reposition/i.test(String(item?.title || "") + " " + String(item?.improvement || ""));
+            const multiFrameRequired = Boolean(item?.trade || item?.firstContact || item?.angleHolding) || /movement|tracking|trade|first.?contact|reaction|swing|peek|reposition/i.test(String(item?.title || "") + " " + String(item?.improvement || ""));
             return confidence >= 0.78 && evidence.length >= 18 && matched.length >= (multiFrameRequired ? 2 : 1);
-          }).map((item: any) => ({ ...item, evidenceFrames: item.evidenceFrames.map(Number).filter((time: number) => validTimes.some((allowed: number) => Math.abs(allowed - time) <= 0.15)) }));
+          }).map((item: any) => {
+            const evidenceFrames = item.evidenceFrames.map(Number).filter((time: number) => validTimes.some((allowed: number) => Math.abs(allowed - time) <= 0.15));
+            const timestamp = Number(item.timestampSeconds);
+            return { ...item, timestampSeconds: validTimes.some((allowed: number) => Math.abs(allowed - timestamp) <= 0.15) ? timestamp : evidenceFrames[0], evidenceFrames };
+          });
           if (parsed && typeof parsed === "object") {
             const checked = parsed as Record<string, any>;
             checked.mistakes = validEvidence(Array.isArray(checked.mistakes) ? checked.mistakes : []);
             checked.combatEncounters = validEvidence(Array.isArray(checked.combatEncounters) ? checked.combatEncounters : []);
             checked.rounds = (Array.isArray(checked.rounds) ? checked.rounds : []).filter((item: any) => String(item?.evidence || "").trim().length >= 18 && Number(item?.confidenceScore || 0) >= 0.78 && Array.isArray(item?.evidenceFrames) && item.evidenceFrames.some((time: number) => validTimes.some((allowed: number) => Math.abs(allowed - Number(time)) <= 0.15)));
+            checked.playerPovSegments = (Array.isArray(checked.playerPovSegments) ? checked.playerPovSegments : []).filter((item: any) => String(item?.evidence || "").trim().length >= 18 && Number(item?.confidenceScore || 0) >= 0.78 && Array.isArray(item?.evidenceFrames) && item.evidenceFrames.some((time: number) => validTimes.some((allowed: number) => Math.abs(allowed - Number(time)) <= 0.15)));
+            if (!checked.spectator || !String(checked.spectator.evidence || "").trim() || !["high", "medium"].includes(String(checked.spectator.confidence || "").toLowerCase())) checked.spectator = { mode: "unknown", confidence: "low", evidence: "Insufficient visual evidence to confirm POV." };
+            checked.editSegments = [];
+            const verifiedMistakes = checked.mistakes;
+            const verifiedEncounters = checked.combatEncounters;
+            const languageIsEnglish = language === "English";
+            const lines = verifiedMistakes.slice(0, 4).map((item: any) => "- " + String(item.title || "Confirmed mistake") + ": " + String(item.evidence) + " " + String(item.correction || item.improvement || ""));
+            const encounterLines = verifiedEncounters.slice(0, 5).map((item: any) => "- " + String(item.title || "Confirmed encounter") + ": " + String(item.evidence) + " " + String(item.improvement || ""));
+            checked.coachMessage = lines.length || encounterLines.length
+              ? (languageIsEnglish ? "Only findings supported by the selected frames are included.\n" : "Yalnızca seçilen karelerle desteklenen bulgular eklendi.\n") + [...lines, ...encounterLines].join("\n")
+              : (languageIsEnglish ? "No gameplay mistake or combat event passed the visual-evidence and confidence checks in the selected frames. This does not prove that no mistake occurred between sampled frames." : "Seçilen karelerde görsel kanıt ve güven kontrollerini geçen bir oyun hatası veya çatışma doğrulanamadı. Bu, örneklenmeyen kareler arasında hata olmadığı anlamına gelmez.");
+            checked.summary = languageIsEnglish
+              ? verifiedMistakes.length + " confirmed mistakes and " + verifiedEncounters.length + " confirmed encounters passed evidence checks."
+              : verifiedMistakes.length + " doğrulanmış hata ve " + verifiedEncounters.length + " doğrulanmış çatışma kanıt kontrollerini geçti.";
             checked.limitations = [String(checked.limitations || "").trim(), "Only selected local frames were reviewed; events between frames cannot be verified."].filter(Boolean).join(" ");
           }
         }
