@@ -9,6 +9,18 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
   status, headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
+async function verifyTurnstile(token: string, expectedAction: string): Promise<boolean> {
+  const secret = Deno.env.get("TURNSTILE_SECRET_KEY") || "";
+  if (!secret || !token || token.length > 2048) return false;
+  try {
+    const form = new URLSearchParams({ secret, response: token });
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:form, signal:AbortSignal.timeout(10000) });
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.success === true && result.hostname === "blazystick.github.io" && result.action === expectedAction;
+  } catch { return false; }
+}
+
 async function hashIp(ip: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
@@ -47,6 +59,7 @@ Deno.serve(async (req) => {
     if (!["login", "register"].includes(action) || !email || !password) {
       return json({ error: "Invalid authentication request." }, 400);
     }
+    if (action === "register" && !(await verifyTurnstile(String(body.turnstileToken || ""), "register"))) return json({ error: "Security verification failed. Please try again." }, 403);
 
     const ip = requestIp(req);
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
