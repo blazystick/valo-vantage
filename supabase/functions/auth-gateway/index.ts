@@ -56,6 +56,13 @@ Deno.serve(async (req) => {
     const password = String(body.password || "");
     const username = String(body.username || "");
 
+    if (action === "site-verify") {
+      const verified = await verifyTurnstile(String(body.turnstileToken || ""), "site_visit");
+      return verified
+        ? json({ verified: true })
+        : json({ error: "Security verification failed. Please try again." }, 403);
+    }
+
     if (!["login", "register"].includes(action) || !email || !password) {
       return json({ error: "Invalid authentication request." }, 400);
     }
