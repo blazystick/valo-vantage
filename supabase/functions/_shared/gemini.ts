@@ -43,7 +43,7 @@ export async function generateContentWithFreeFallback(
   const requestBody = typeof payload === "string" ? payload : JSON.stringify(payload);
   let lastResponse: Response | null = null;
   let lastData: any = {};
-  let lastModel = FREE_GEMINI_MODEL_ORDER[0];
+  let lastModel: string = FREE_GEMINI_MODEL_ORDER[0];
   let lastError = "";
   let timedOut = false;
   let lastAttemptHadNetworkError = false;
