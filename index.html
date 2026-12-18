@@ -28,6 +28,13 @@
 <link rel="stylesheet" href="css/styles.css?v=coach-mode-required-1">
 </head>
 <body>
+<div id="siteVerificationGate" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:100000;background:rgba(5,8,14,.96);display:grid;place-items:center;padding:24px;color:#fff;font-family:'DM Sans',sans-serif;text-align:center">
+  <div style="width:min(100%,420px);padding:28px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:#111722">
+    <strong style="display:block;font-size:20px;margin-bottom:10px">VANTAGE<span style="color:#ff4655">.</span></strong>
+    <p id="siteVerificationMessage" style="color:#b9c2d0;line-height:1.6">Complete the security check before using the site.</p>
+    <button id="retrySiteVerification" type="button" hidden style="padding:10px 18px;border:0;border-radius:9px;background:#ff4655;color:white;font-weight:700;cursor:pointer">Try again</button>
+  </div>
+</div>
 <header class="topbar">
   <a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
   <div class="top-actions">
