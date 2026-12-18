@@ -56,10 +56,13 @@ button{cursor:pointer}
 .video-seek-row input::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.55)}
 .video-seek-row input::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;margin-top:-3px;border:0;border-radius:50%;background:#ff4655}
 .video-seek-row input::-moz-range-thumb{width:9px;height:9px;border:0;border-radius:50%;background:#ff4655}
-.video-transport{display:flex;justify-content:flex-start;align-items:center;gap:9px;margin-top:5px}
-.video-transport button{min-width:48px;height:28px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:#fff;font:inherit;font-size:11px;cursor:pointer}
-.video-transport button:hover{background:rgba(255,255,255,.12)}
-.video-transport #toggleVideoPlayback{min-width:34px;font-size:16px}
+.video-transport{display:flex;justify-content:flex-start;align-items:center;gap:7px;margin-top:5px}
+.video-transport button{display:grid;place-items:center;width:34px;min-width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:#f4f4f4;font:inherit;font-size:23px;font-weight:400;line-height:1;cursor:pointer;transition:background .12s ease,color .12s ease}
+.video-transport button:hover{background:rgba(255,255,255,.13);color:#fff}
+.video-transport .video-play-button{width:36px;min-width:36px;height:36px;font-size:17px;background:rgba(255,255,255,.14)}
+.video-transport .video-play-button:hover{background:rgba(255,255,255,.24)}
+.video-transport .video-skip-button:first-child{font-size:25px}
+.video-transport .video-skip-button:last-child{font-size:25px}
 .video-controls #momentsStatus{display:none!important}
 .timeline-track{position:absolute;z-index:2;left:0;right:0;top:50%;height:14px;transform:translateY(-50%);background:transparent;pointer-events:none}
 .timeline-empty{display:none}
@@ -890,5 +893,5 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 
 @media(max-width:600px){.video-controls{padding:30px 10px 8px}.timeline-pin-label{max-width:100px;font-size:8px}.video-transport{margin-top:5px}}
 
-@media(hover:none){.video-controls{opacity:1;transform:none;pointer-events:auto;padding:30px 10px 8px}.video-transport button{height:27px}}
+@media(hover:none){.video-controls{opacity:1;transform:none;pointer-events:auto;padding:30px 10px 8px}.video-transport button{height:32px;width:32px;min-width:32px}.video-transport .video-play-button{height:34px;width:34px;min-width:34px}}
 @media(max-width:600px){.video-controls{padding-left:10px;padding-right:10px}.timeline-pin-label{max-width:90px;font-size:8px}}
