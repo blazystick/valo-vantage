@@ -900,3 +900,42 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .admin-view-tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}.admin-view-tabs button{padding:9px 13px;border:1px solid #354044;border-radius:5px;background:#171d1f;color:#aeb9bd;font:600 11px var(--font);cursor:pointer}.admin-view-tabs button.is-active{border-color:#744047;background:#342126;color:#f1c2c5}
 .admin-usage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}.admin-usage-model{min-width:0;padding:15px;border:1px solid #303a3e;border-radius:7px;background:#111719}.admin-usage-model h3{margin:0 0 12px;color:#f0f3f4;font-size:12px;font-weight:600;overflow-wrap:anywhere}.admin-usage-period{padding:11px 0;border-top:1px solid #2b3539}.admin-usage-period h4{margin:0 0 8px;color:#d99da2;font-size:10px;font-weight:600}.admin-usage-period>div:not(.admin-usage-split){display:flex;justify-content:space-between;gap:10px;margin:5px 0;color:#8e9a9f;font-size:10px}.admin-usage-period b{color:#e8eeee;font-size:11px;font-weight:600}.admin-usage-split{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;color:#77858a;font-size:9px}.admin-usage-footnote{margin:0;padding:0 16px 16px;color:#78858a;font-size:10px;line-height:1.5}.admin-usage-error{padding:16px;color:#ff9da2;font-size:12px}#adminUsageView .admin-table-head{align-items:flex-start}#adminUsageView .admin-table-head small{display:block;margin-top:5px;color:#829095;font-size:10px;line-height:1.5}
 @media(max-width:720px){.admin-usage-grid{grid-template-columns:1fr}.admin-view-tabs{overflow-x:auto;flex-wrap:nowrap}.admin-view-tabs button{white-space:nowrap}}
+
+/* Gemini quota dashboard — clear, compact AI Studio-inspired layout */
+#adminUsageView{overflow:hidden}
+#adminUsageView .admin-table-head{padding:20px 22px;align-items:center;background:#171d20;border-bottom:1px solid #303a3e}
+#adminUsageView .admin-table-head h2{font-size:17px;color:#edf2f3;letter-spacing:-.2px}
+#adminUsageView .admin-table-head small{max-width:540px;color:#89969b;font-size:11px;line-height:1.55}
+#adminUsageView .admin-usage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;padding:18px}
+#adminUsageView .admin-usage-model{min-width:0;padding:0;border:1px solid #303a3e;border-radius:9px;background:#151b1e;overflow:hidden;transition:border-color .18s,background .18s}
+#adminUsageView .admin-usage-model:hover{transform:none!important;border-color:#526168!important;box-shadow:none!important}
+#adminUsageView .quota-model-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 18px;border-bottom:1px solid #2a3438;background:#1a2225}
+#adminUsageView .quota-model-label{display:block;margin-bottom:6px;color:#859399;font-size:9px;font-weight:700;letter-spacing:1.2px}
+#adminUsageView .quota-model-head h3{margin:0;color:#f1f5f6;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+#adminUsageView .quota-model-status{flex:none;padding:5px 8px;border:1px solid #365345;border-radius:4px;background:#1b2b24;color:#9bc9ae;font-size:9px;font-weight:600}
+#adminUsageView .quota-periods{display:grid;grid-template-columns:1fr 1fr}
+#adminUsageView .quota-period{min-width:0;padding:17px 18px}
+#adminUsageView .quota-period+.quota-period{border-left:1px solid #2b3539}
+#adminUsageView .quota-period-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:17px}
+#adminUsageView .quota-period-head h4{margin:0 0 4px;color:#dce4e6;font-size:12px;font-weight:650}
+#adminUsageView .quota-period-head small{color:#829095;font-size:9px;line-height:1.4}
+#adminUsageView .quota-limit{flex:none;padding:4px 6px;border:1px solid #3a464b;border-radius:4px;color:#c4ced1;font-size:9px}
+#adminUsageView .quota-main{display:flex;justify-content:space-between;gap:12px;margin-bottom:13px}
+#adminUsageView .quota-main>div{display:flex;flex-direction:column;gap:3px}
+#adminUsageView .quota-main strong{color:#f1f5f6;font-size:25px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+#adminUsageView .quota-main span{color:#89969b;font-size:10px}
+#adminUsageView .quota-remaining{text-align:right}
+#adminUsageView .quota-remaining strong{color:#a8d6b8}
+#adminUsageView .quota-track{height:6px;overflow:hidden;border-radius:8px;background:#303a3e}
+#adminUsageView .quota-track span{display:block;height:100%;border-radius:8px;background:#86b99b;transition:width .25s ease}
+#adminUsageView .quota-percent{margin-top:6px;color:#89969b;font-size:9px;text-align:right}
+#adminUsageView .quota-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:15px}
+#adminUsageView .quota-breakdown>div{display:flex;justify-content:space-between;gap:5px;padding:8px 9px;border:1px solid #303a3e;border-radius:5px;background:#1a2225}
+#adminUsageView .quota-breakdown span{color:#9aa6aa;font-size:9px}
+#adminUsageView .quota-breakdown b{color:#e2e9eb;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums}
+#adminUsageView .quota-unknown{padding:9px;border:1px dashed #455157;border-radius:5px;color:#9aa6aa;font-size:10px;line-height:1.45}
+#adminUsageView .admin-usage-footnote{padding:0 20px 18px;color:#829095;font-size:10px;line-height:1.55}
+#adminUsageView .admin-usage-loading,#adminUsageView .admin-usage-empty{grid-column:1/-1;padding:24px;color:#aab6bb;font-size:12px;text-align:center}
+#adminUsageView .admin-usage-error{grid-column:1/-1;padding:18px;border:1px solid #704047;border-radius:6px;background:#2a1d20;color:#ffb4ba}
+@media(max-width:760px){#adminUsageView .quota-periods{grid-template-columns:1fr}#adminUsageView .quota-period+.quota-period{border-left:0;border-top:1px solid #2b3539}#adminUsageView .admin-table-head{align-items:flex-start;flex-direction:column;gap:12px}#adminUsageView .admin-table-head button{align-self:flex-end}}
+@media(prefers-reduced-motion:reduce){#adminUsageView .quota-track span{transition:none}}
