@@ -56,7 +56,7 @@ function debugLog(level,event,details){
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);selectedVideoDuration=null;
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
   $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
-  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","Video metadata arka planda alındı",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","Video önizleme metadata okunamadı; analiz başlatılırken kontrol edilecek.");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","Video metadata arka planda alındı",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","Video önizleme metadata okunamadı; analiz başlatılırken kontrol edilecek.");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
 function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
  function syncVideoControls(){
@@ -363,6 +363,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const analyzed=[];
   for(let batchStart=0;batchStart<uploads.length;batchStart+=1){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+   $("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;
    const batch=uploads.slice(batchStart,batchStart+1);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
@@ -418,7 +419,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(currentAuthUser&&supabaseClient)await supabaseClient.from("analysis_logs").insert({user_id:currentAuthUser.id,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,status,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}});}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
-  analysisBusy=true;activeAnalysisController=new AbortController();beginUploadTimeline();$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  analysisBusy=true;activeAnalysisController=new AbortController();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
   const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
    const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
@@ -466,7 +467,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   events.sort((a,b)=>a.sec-b.sec).forEach(event=>{
    if(!Number.isFinite(event.sec)||event.sec<0)return;
    const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin "+(event.kind==="combat"?"combat-pin":event.kind==="round"?"round-pin":"");
-   pin.style.left=Math.max(0,Math.min(100,event.sec/duration*100))+"%";pin.title=formatClock(event.sec)+" — "+event.title;
+   pin.style.left=Math.max(0,Math.min(100,event.sec/duration*100))+"%";pin.title=formatClock(event.sec)+" — "+event.title;pin.setAttribute("aria-label",formatClock(event.sec)+" — "+event.title);
+   const pinLabel=document.createElement("span");pinLabel.className="timeline-pin-label";pinLabel.textContent=event.title;pin.append(pinLabel);
    pin.addEventListener("click",()=>{seekVideoTo(event.sec);$("#videoPreview").play().catch(()=>{});});track.append(pin);
   });
   if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
