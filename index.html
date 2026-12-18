@@ -82,12 +82,14 @@
       <video id="videoPreview" playsinline preload="metadata"></video>
       <div class="video-player-feedback" id="videoPlayerFeedback" aria-hidden="true"></div>
     </div>
-    <div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span id="momentsStatus" hidden data-i18n="analysisProcessing">Video analiz ediliyor...</span></div>
-    <div class="timeline"><div class="timeline-track" id="timelineTrack"><span class="timeline-empty" data-i18n="noPins">İşaretlenmiş an yok.</span></div></div>
     <div class="video-controls" id="videoControls" aria-label="Video controls">
+      <div class="timeline-heading"><h3 data-i18n="importantMoments">Önemli anlar</h3><span id="momentsStatus" hidden data-i18n="analysisProcessing">Gemini videoyu inceliyor...</span></div>
+      <div class="timeline"><div class="timeline-track" id="timelineTrack"><span class="timeline-empty" data-i18n="noPins">İşaretlenmiş an yok.</span></div></div>
       <div class="video-seek-row">
         <span id="videoCurrentTime">00:00</span>
-        <input id="videoSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Video position">
+        <div class="video-seek-wrap">
+          <input id="videoSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Video position">
+        </div>
         <span id="videoDuration">00:00</span>
       </div>
       <div class="video-transport">
