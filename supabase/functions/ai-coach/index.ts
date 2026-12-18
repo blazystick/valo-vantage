@@ -23,6 +23,22 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action || "");
     const language = body.language === "en" ? "English" : "Turkish";
+    if (action === "delete-file") {
+      const name = String(body.name || "");
+      if (!/^files\/[a-zA-Z0-9-]+$/.test(name)) return json({ error: "Invalid Gemini file ID." }, 400);
+      const owned = await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs?select=id&user_id=eq." + encodeURIComponent(user.id) + "&gemini_file_name=eq." + encodeURIComponent(name) + "&limit=1", {
+        headers: { apikey: supabaseAnonKey, Authorization: authorization }, signal: AbortSignal.timeout(10000),
+      });
+      if (!owned.ok) return json({ error: "Could not verify video ownership for cleanup." }, 500);
+      const rows = await owned.json();
+      if (!Array.isArray(rows) || rows.length === 0) return json({ deleted: false, reason: "not_owned_or_already_removed" });
+      const removed = await fetch(API + "/v1beta/" + name, { method: "DELETE", headers: { "x-goog-api-key": apiKey }, signal: AbortSignal.timeout(15000) });
+      if (!removed.ok && removed.status !== 404) return json({ error: "Gemini temporary file cleanup failed (" + removed.status + ")." }, 502);
+      await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs?user_id=eq." + encodeURIComponent(user.id) + "&gemini_file_name=eq." + encodeURIComponent(name), {
+        method: "DELETE", headers: { apikey: supabaseAnonKey, Authorization: authorization }, signal: AbortSignal.timeout(10000),
+      });
+      return json({ deleted: true });
+    }
     if (action === "init-upload") {
       const size = Number(body.fileSize), mimeType = String(body.mimeType || "");
       const origin = req.headers.get("origin") || "";
