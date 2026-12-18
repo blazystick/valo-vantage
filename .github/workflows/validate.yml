@@ -1,0 +1,24 @@
+name: Validate VANTAGE source
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Check frontend JavaScript syntax
+        run: node --check js/app.js
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check --no-lock supabase/functions/admin-users/index.ts supabase/functions/ai-coach/index.ts supabase/functions/auth-gateway/index.ts supabase/functions/coach-chat/index.ts supabase/functions/video-analysis/index.ts
