@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     const password = String(body.password || "");
     const username = String(body.username || "");
 
-    if (!["login", "register"].includes(action) || !email || !password) {
+    if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
     }
 
@@ -53,20 +53,20 @@ Deno.serve(async (req) => {
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-    let adminSharedIp = false;
-    if (ipHash) {
-      const { data: adminIds, error: adminIdsError } = await admin.from("admin_users").select("user_id");
-      if (adminIdsError) return json({ error: "Admin IP exemptions could not be checked." }, 500);
-      const ids = (adminIds || []).map((row) => row.user_id);
-      if (ids.length) {
-        const { data: adminRows, error: adminLookupError } = await admin
-          .from("account_ip_history").select("user_id").eq("ip_hash", ipHash).in("user_id", ids).limit(1);
-        if (adminLookupError) return json({ error: "IP access could not be checked." }, 500);
-        adminSharedIp = !!adminRows?.length;
+    let isAdminLogin = false;
+    if (action === "login") {
+      const { data: profile, error: profileError } = await admin.from("profiles")
+        .select("id").ilike("username", username).maybeSingle();
+      if (profileError) return json({ error: "Account role could not be checked." }, 500);
+      if (profile?.id) {
+        const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users")
+          .select("user_id").eq("user_id", profile.id).maybeSingle();
+        if (adminRoleError) return json({ error: "Account role could not be checked." }, 500);
+        isAdminLogin = Boolean(adminRecord);
       }
     }
 
-    if (ipHash && !adminSharedIp) {
+    if (ipHash && !isAdminLogin) {
       const { data: bans, error: banLookupError } = await admin
         .from("ip_bans")
         .select("banned_until, reason")
