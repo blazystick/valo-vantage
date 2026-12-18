@@ -140,3 +140,12 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .video-transport .video-play-button{width:30px;min-width:30px;height:30px;border-radius:3px;background:rgba(255,255,255,.08);font-size:15px}
 .video-transport .video-play-button:hover{background:rgba(255,255,255,.15)}
 .video-transport .video-skip-button:first-child,.video-transport .video-skip-button:last-child{font-size:21px}
+
+/* Keep the player restrained during uploads and analysis. */
+.video-seek-row input:disabled{cursor:not-allowed;opacity:.38}
+.video-transport button:disabled{cursor:not-allowed;opacity:.32;background:transparent!important}
+.timeline-track.is-uploading{height:2px!important;background:#3a4143!important;border-radius:0!important}
+.timeline-track.is-uploading .upload-progress-fill{background:#c94b56!important;border-radius:0!important}
+.timeline-track.is-uploading .upload-progress-head{display:none!important}
+.upload-progress-label{color:#a0a7a9!important;font-size:10px!important}
+.video-controls{background:linear-gradient(180deg,transparent,rgba(0,0,0,.72))!important}
