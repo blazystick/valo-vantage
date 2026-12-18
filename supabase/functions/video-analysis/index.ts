@@ -41,7 +41,15 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  let secretKey = "";
+  try {
+    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    secretKey = typeof secretKeys.default === "string" ? secretKeys.default : "";
+  } catch {
+    console.error("Could not parse Supabase secret keys configuration.");
+  }
+  const legacyServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const serviceRoleKey = secretKey || legacyServiceRoleKey;
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY") || "";
   const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
 
@@ -261,7 +269,7 @@ Deno.serve(async (req) => {
         method: "POST",
         headers: {
           apikey: serviceRoleKey,
-          Authorization: "Bearer " + serviceRoleKey,
+          ...(!secretKey ? { Authorization: "Bearer " + serviceRoleKey } : {}),
           "Content-Type": "application/json",
           Prefer: "return=representation",
         },
