@@ -732,7 +732,7 @@ function debugLog(level,event,details){
  const adminDateTime=v=>v?new Date(v).toLocaleString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
  async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error)throw new Error(error.message||"Request failed");if(data?.error)throw new Error(data.error);return data||{};}
- async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user)return;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;const d=await adminCall({action:"list",page:1,perPage:100});if(currentAuthUser?.id!==user.id)return;adminUsers=d.users||[];adminVerified=true;adminButton.hidden=false;renderAdminUsers();}catch(e){/* Keep background capability checks silent. */}}
+ async function checkAdmin(user){adminVerified=false;adminUsers=[];adminButton.hidden=true;if(!user)return;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;try{const d=await adminCall({action:"list",page:1,perPage:100});if(currentAuthUser?.id!==user.id)return;adminUsers=d.users||[];renderAdminUsers();}catch(error){debugLog("warn","Admin yetkisi doğrulandı ancak kullanıcı listesi yüklenemedi",{message:error?.message||String(error)});}}catch(error){debugLog("warn","Admin yetkisi doğrulanamadı",{message:error?.message||String(error)});}}
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
   $("#adminTotalCount").textContent=adminUsers.length;$("#adminBannedCount").textContent=adminUsers.filter(u=>u.banned_until&&new Date(u.banned_until)>new Date()).length;$("#adminCount").textContent=adminUsers.filter(u=>u.is_admin).length;
@@ -797,7 +797,6 @@ function debugLog(level,event,details){
     try{localStorage.setItem(PERSONALITY_STORAGE_KEY,accountMode);}catch{}
    }
    activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
-   if(!activeChatId)activeChatId=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");
    currentVideoChatId=activeChatId;renderChatHistory();renderActiveChat();
    if(activeChatId)activateChatSession(activeChatId);else setChatEnabled(false);
    showPersonalitySetupIfNeeded();
