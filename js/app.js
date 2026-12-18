@@ -16,28 +16,7 @@
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
 
-  const TURNSTILE_SITE_KEY="0x4AAAAAAG12LbjQNM60DRcc";
-  let turnstileApiPromise=null;
-  function loadTurnstile(){
-   if(window.turnstile)return Promise.resolve(window.turnstile);
-   if(!turnstileApiPromise)turnstileApiPromise=new Promise((resolve,reject)=>{
-    const started=Date.now(),check=()=>{if(window.turnstile)return resolve(window.turnstile);if(Date.now()-started>15000)return reject(new Error(lang==="tr"?"Güvenlik doğrulaması yüklenemedi. Sayfayı yenileyip tekrar dene.":"Security verification could not load. Refresh the page and try again."));setTimeout(check,150);};check();
-   });return turnstileApiPromise;
-  }
-  async function requestTurnstileToken(action){
-   const api=await loadTurnstile(),overlay=document.createElement("div");
-   overlay.style.cssText="position:fixed;inset:0;z-index:100001;background:rgba(3,6,12,.82);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px";
-   const panel=document.createElement("section");panel.style.cssText="width:min(100%,420px);padding:26px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:#111722;color:#fff;display:grid;gap:18px;justify-items:center;font-family:inherit";
-   const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Güvenlik kontrolü":"Security check";heading.style.cssText="margin:0;font-size:19px";
-   const description=document.createElement("p");description.textContent=lang==="tr"?"Devam etmek için doğrulamayı tamamla.":"Complete the verification to continue.";description.style.cssText="margin:0;color:#aeb7c7;text-align:center;font-size:14px";
-   const widget=document.createElement("div"),cancel=document.createElement("button");cancel.type="button";cancel.textContent=lang==="tr"?"Vazgeç":"Cancel";cancel.style.cssText="padding:9px 18px;border:1px solid #ffffff30;border-radius:9px;background:transparent;color:#fff;cursor:pointer";
-   panel.append(heading,description,widget,cancel);overlay.append(panel);document.body.append(overlay);
-   return new Promise((resolve,reject)=>{let settled=false,widgetId=null;const finish=(error,token)=>{if(settled)return;settled=true;try{if(widgetId!==null)api.remove(widgetId);}catch{}overlay.remove();error?reject(error):resolve(token);};
-    cancel.addEventListener("click",()=>finish(new Error(lang==="tr"?"İşlem iptal edildi.":"Verification cancelled.")));
-    try{widgetId=api.render(widget,{sitekey:TURNSTILE_SITE_KEY,action,theme:"dark",callback:token=>finish(null,token),"error-callback":()=>finish(new Error(lang==="tr"?"Doğrulama başarısız oldu. Tekrar dene.":"Verification failed. Please try again.")),"expired-callback":()=>finish(new Error(lang==="tr"?"Doğrulamanın süresi doldu. Tekrar dene.":"Verification expired. Please try again."))});}catch(error){finish(error instanceof Error?error:new Error("Turnstile failed."));}
-   });
-  }
-  function debugLog(level,event,details){
+level,event,details){
   const stamp=new Date().toLocaleTimeString("tr-TR",{hour12:false}),prefix="[VANTAGE "+stamp+"]";
   if(level==="error")console.error(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else if(level==="warn")console.warn(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else console.info(prefix,event,details===undefined?"":JSON.stringify(details));
  }
@@ -124,8 +103,7 @@
  async function uploadVideoToGemini(file){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
   debugLog("info","Gemini'ye doğrudan video aktarımı başladı (Supabase üzerinden dosya verisi geçmeyecek)",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → Gemini resumable upload"});
-  const turnstileToken=await requestTurnstileToken("video_upload");
-   const init=await callAiCoach({action:"init-upload",fileSize:file.size,mimeType,fileName:file.name,turnstileToken},45000);
+
   if(!init.uploadUrl)throw new Error("Gemini yükleme oturumu başlatılamadı.");
   const chunkSize=8*1024*1024;
   let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
@@ -864,10 +842,7 @@
   setAuthBusy(true);
   try{
    const action=authMode==="register"?"register":"login";
-   const turnstileToken=action==="register"?await requestTurnstileToken("register"):null;
-   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
-    body:{action,email:internalAuthEmail(username),password,username,...(turnstileToken?{turnstileToken}:{})}
-   });
+
    if(error){
     let details=null;
     try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
@@ -908,62 +883,5 @@
   supabaseClient.auth.onAuthStateChange((_event,session)=>updateAuthUI(session?.user||null));
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
-
- async function verifyInitialSiteVisit(){
-  const gate=$("#siteVerificationGate"),message=$("#siteVerificationMessage"),retry=$("#retrySiteVerification"),widget=$("#siteVerificationWidget");
-  if(!gate||!message||!retry||!widget)return;
-  try{const verifiedAt=Number(localStorage.getItem("vantage_site_verified_at")||0);if(verifiedAt>0&&Date.now()-verifiedAt<12*60*60*1000){gate.remove();return;}}catch{}
-  let widgetId=null,attempting=false,apiRef=null;
-  const setMessage=text=>{message.textContent=text;};
-  const showRetry=text=>{
-   if(text)setMessage(text);
-   retry.hidden=false;retry.disabled=false;
-   retry.textContent=lang==="tr"?"Yeniden dene":"Try again";
-  };
-  const renderChallenge=async()=>{
-   if(attempting)return;attempting=true;retry.hidden=true;retry.disabled=true;
-   setMessage(lang==="tr"?"Güvenlik kontrolü yükleniyor...":"Loading security check...");
-   try{
-    apiRef=await loadTurnstile();
-    gate.hidden=false;
-    widgetId=apiRef.render(widget,{sitekey:TURNSTILE_SITE_KEY,theme:"light",size:"normal",appearance:"always",action:"site_visit",callback:async token=>{
-     setMessage(lang==="tr"?"Doğrulama kontrol ediliyor...":"Checking verification...");
-     try{
-      const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"site-verify",turnstileToken:token}});
-      if(error){
-       let detail="";
-       try{const payload=error.context?.clone?await error.context.clone().json():await error.context?.json?.();detail=payload?.error||payload?.message||"";}catch{}
-       console.error("[VANTAGE] Site verification endpoint error",error,detail);
-       throw new Error(detail||(lang==="tr"?"Sunucuya ulaşılamadı. Widget'ı sıfırlamadan yeniden deneyebilirsin.":"Could not reach the server. You can retry without restarting the widget."));
-      }
-      if(data?.verified!==true)throw new Error(data?.error||(lang==="tr"?"Doğrulama sunucu tarafından kabul edilmedi.":"The server did not accept verification."));
-      try{localStorage.setItem("vantage_site_verified_at",String(Date.now()));}catch{}
-      gate.remove();
-     }catch(error){
-      console.error("[VANTAGE] Site verification failed",error);
-      showRetry(error?.message||(lang==="tr"?"Doğrulama tamamlanamadı.":"Verification could not be completed."));
-     }
-    },"error-callback":code=>{
-     console.warn("[VANTAGE] Turnstile widget error",code);
-     showRetry(lang==="tr"?"Cloudflare kontrolünde geçici bir sorun oluştu. Tekrar denemek için aşağıdaki düğmeye bas.":"A temporary Cloudflare check error occurred. Press the button below to retry.");
-    },"expired-callback":()=>{
-     showRetry(lang==="tr"?"Doğrulama süresi doldu. Yeniden denemek için aşağıdaki düğmeye bas.":"Verification expired. Press the button below to retry.");
-    }});
-   }catch(error){
-    console.error("[VANTAGE] Turnstile initialization failed",error);
-    showRetry(error?.message||(lang==="tr"?"Güvenlik kontrolü başlatılamadı.":"Could not start security check."));
-   }finally{attempting=false;}
-  };
-  retry.addEventListener("click",()=>{
-   if(attempting)return;
-   retry.hidden=true;retry.disabled=true;
-   if(apiRef&&widgetId!==null){
-    setMessage(lang==="tr"?"Mevcut doğrulama yeniden deneniyor...":"Retrying the existing verification...");
-    try{apiRef.reset(widgetId);}catch(error){console.warn("[VANTAGE] Turnstile reset failed",error);showRetry(lang==="tr"?"Doğrulama yenilenemedi. Sayfayı yenileyip tekrar dene.":"Could not refresh verification. Refresh the page and try again.");}
-   }else renderChallenge();
-  });
-  await renderChallenge();
- }
- verifyInitialSiteVisit();
 
 })();
