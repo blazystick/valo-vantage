@@ -1,6 +1,6 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-vantage-action, x-vantage-upload-url, x-vantage-upload-offset, x-vantage-upload-total, x-vantage-upload-command",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -52,6 +52,36 @@ Deno.serve(async (req) => {
     });
     if (!userResponse.ok) return json({ error: "Oturumun geçerli değil. Yeniden giriş yap." }, 401);
     const user = await userResponse.json();
+    if (req.headers.get("X-Vantage-Action") === "upload-chunk") {
+      const uploadUrl = req.headers.get("X-Vantage-Upload-Url") || "";
+      const offset = req.headers.get("X-Vantage-Upload-Offset") || "";
+      const total = req.headers.get("X-Vantage-Upload-Total") || "";
+      const command = req.headers.get("X-Vantage-Upload-Command") || "";
+      if (!uploadUrl.startsWith("https://generativelanguage.googleapis.com/upload/v1beta/files?") ||
+          !/^\\d+$/.test(offset) || !/^\\d+$/.test(total) ||
+          !["upload", "upload, finalize"].includes(command)) {
+        return json({ error: "Gemini aktarım parçası parametreleri geçersiz." }, 400);
+      }
+      const chunk = await req.arrayBuffer();
+      if (!chunk.byteLength || chunk.byteLength > 8 * 1024 * 1024) {
+        return json({ error: "Video aktarım parçası boş veya 8 MB sınırını aşıyor." }, 400);
+      }
+      const upstream = await fetch(uploadUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-Goog-Upload-Offset": offset,
+          "X-Goog-Upload-Command": command,
+        },
+        body: chunk,
+        signal: AbortSignal.timeout(120000),
+      });
+      const upstreamText = await upstream.text().catch(() => "");
+      return new Response(upstreamText, {
+        status: upstream.status,
+        headers: { ...corsHeaders, "Content-Type": upstream.headers.get("content-type") || "application/json" },
+      });
+    }
     const body = await req.json();
 
     if (body?.action === "analyze-frames") {
