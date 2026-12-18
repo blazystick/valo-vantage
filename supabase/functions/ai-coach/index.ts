@@ -170,6 +170,16 @@ Deno.serve(async (req) => {
       }
       if (!response?.ok) {
         console.error("[VANTAGE][Gemini] Tüm modeller başarısız. Son model=" + selectedModel + " HTTP=" + response?.status + " hata=" + lastError, data);
+        const quotaType = response?.status === 429 ? detectGeminiQuotaType(data) : null;
+        if (quotaType === "minute") {
+          return json({ code: "AI_MINUTE_QUOTA_EXCEEDED", error: language === "Turkish" ? "VANTAGE'ın dakikalık AI analiz kotası doldu. Lütfen bir dakika sonra tekrar dene." : "VANTAGE's per-minute AI analysis quota has been reached. Please try again in a minute." }, 429);
+        }
+        if (quotaType === "daily") {
+          return json({ code: "AI_DAILY_QUOTA_EXCEEDED", error: language === "Turkish" ? "VANTAGE'ın günlük AI analiz kotası doldu. Kota yenilendiğinde tekrar deneyebilirsin." : "VANTAGE's daily AI analysis quota has been reached. Please try again when it resets." }, 429);
+        }
+        if (response?.status === 429) {
+          return json({ code: "AI_QUOTA_OR_CAPACITY_EXCEEDED", error: language === "Turkish" ? "VANTAGE'ın AI kullanım kapasitesi şu anda dolu. Lütfen biraz sonra tekrar dene." : "VANTAGE's AI capacity is currently exhausted. Please try again shortly." }, 429);
+        }
         return json({ error: "Gemini modellerinin hiçbiri şu anda yanıt vermedi. Son denenen model: " + selectedModel + ". HTTP " + (response?.status || "NETWORK") + ": " + (lastError || "Bilinmeyen hata") + ". Biraz sonra tekrar deneyin." }, 502);
       }
       const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
@@ -203,6 +213,16 @@ Deno.serve(async (req) => {
     return json({ error: "AI coach: " + detail.slice(0, 500) }, 500);
   }
 });
+function detectGeminiQuotaType(data: any): "minute" | "daily" | null {
+  const details = Array.isArray(data?.error?.details) ? data.error.details : [];
+  const quotaText = details.map((item: any) => [
+    item?.quotaId, item?.quotaMetric, item?.quotaDimensions,
+    item?.subject, item?.description, item?.message,
+  ].map(value => typeof value === "string" ? value : JSON.stringify(value ?? "")).join(" ")).join(" ").toLowerCase();
+  if (/per.?day|per.?24.?hour|daily|requestsperday|tokensperday/.test(quotaText)) return "daily";
+  if (/per.?minute|per.?min|rpm|tpm|requestsperminute|tokensperminute/.test(quotaText)) return "minute";
+  return null;
+}
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
