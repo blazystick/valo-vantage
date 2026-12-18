@@ -37,6 +37,8 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "");
     const { data: adminRecord, error: roleError } = await adminClient
       .from("admin_users")
       .select("user_id")
@@ -44,10 +46,8 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (roleError) return json({ error: "Admin authorization could not be checked." }, 500);
+    if (action === "check") return json({ isAdmin: Boolean(adminRecord) });
     if (!adminRecord) return json({ error: "You do not have permission to use the admin panel." }, 403);
-
-    const body = await req.json().catch(() => ({}));
-    const action = String(body.action || "");
     const reason = String(body.reason || "").trim().slice(0, 500);
 
     if (action === "list") {
