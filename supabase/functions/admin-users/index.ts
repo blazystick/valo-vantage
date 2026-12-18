@@ -189,15 +189,26 @@ Deno.serve(async (req) => {
         .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
       if (accountIpsError) return json({ error: "Ban updated, but account IP history could not be loaded: " + accountIpsError.message }, 500);
       if (accountIps?.length) {
-        const ipBanRows = accountIps.map((row) => ({
+        const { data: adminAccounts, error: adminAccountsError } = await adminClient.from("admin_users").select("user_id");
+        if (adminAccountsError) return json({ error: "Ban updated, but admin network protection could not be checked: " + adminAccountsError.message }, 500);
+        const adminIds = (adminAccounts || []).map((row) => row.user_id);
+        const ipHashes = [...new Set(accountIps.map((row) => row.ip_hash))];
+        const { data: adminIpRows, error: adminIpError } = adminIds.length
+          ? await adminClient.from("account_ip_history").select("ip_hash").in("user_id", adminIds).in("ip_hash", ipHashes)
+          : { data: [], error: null };
+        if (adminIpError) return json({ error: "Ban updated, but admin network protection could not be checked: " + adminIpError.message }, 500);
+        const protectedHashes = new Set((adminIpRows || []).map((row) => row.ip_hash));
+        const ipBanRows = accountIps.filter((row) => !protectedHashes.has(row.ip_hash)).map((row) => ({
           ip_hash: row.ip_hash,
           source_user_id: targetUserId,
           banned_until: bannedUntil,
           reason: finalReason,
         }));
-        const { error: ipBanSyncError } = await adminClient.from("ip_bans")
-          .upsert(ipBanRows, { onConflict: "ip_hash,source_user_id" });
-        if (ipBanSyncError) return json({ error: "Ban updated, but IP bans could not be synced: " + ipBanSyncError.message }, 500);
+        if (ipBanRows.length) {
+          const { error: ipBanSyncError } = await adminClient.from("ip_bans")
+            .upsert(ipBanRows, { onConflict: "ip_hash,source_user_id" });
+          if (ipBanSyncError) return json({ error: "Ban updated, but IP bans could not be synced: " + ipBanSyncError.message }, 500);
+        }
       }
       return json({ success: true, banned_until: bannedUntil });
     }
