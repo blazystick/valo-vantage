@@ -843,6 +843,9 @@ function debugLog(level,event,details){
   setAuthBusy(true);
   try{
    const action=authMode==="register"?"register":"login";
+   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
+    body:{action,username,email:internalAuthEmail(username),password}
+   });
 
    if(error){
     let details=null;
