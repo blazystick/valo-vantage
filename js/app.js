@@ -101,7 +101,7 @@ function debugLog(level,event,details){
   });
   if(initError)throw new Error(initError.message||"Gemini yükleme oturumu başlatılamadı.");
   if(!init?.uploadUrl)throw new Error(init?.error||"Gemini yükleme oturumu başlatılamadı.");
-  const chunkSize=4*1024*1024;
+  const chunkSize=8*1024*1024;
   let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
   while(uploaded<file.size){
    const nextOffset=Math.min(file.size,uploaded+chunkSize),chunk=file.slice(uploaded,nextOffset),isFinal=nextOffset===file.size;
