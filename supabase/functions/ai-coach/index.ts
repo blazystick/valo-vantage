@@ -39,19 +39,6 @@ Deno.serve(async (req) => {
       });
       return json({ deleted: true });
     }
-    if (action === "init-upload") {
-      const size = Number(body.fileSize), mimeType = String(body.mimeType || "");
-      const origin = req.headers.get("origin") || "";
-      const allowedOrigins = (Deno.env.get("VANTAGE_ALLOWED_ORIGINS") || "https://blazystick.github.io,http://localhost:5500,http://127.0.0.1:5500").split(",").map(value => value.trim()).filter(Boolean);
-      if (!origin || !allowedOrigins.includes(origin)) return json({ error: "This website origin is not allowed to create a direct Gemini upload session." }, 403);
-      if (!Number.isFinite(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video must be between 1 byte and 2 GB." }, 400);
-      if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "Unsupported video format." }, 400);
-      const start = await fetch(API + "/upload/v1beta/files", { method: "POST", headers: { "x-goog-api-key": apiKey, "Origin": origin, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": mimeType, "Content-Type": "application/json" }, body: JSON.stringify({ file: { display_name: String(body.fileName || "VANTAGE gameplay").slice(0, 120) } }), signal: AbortSignal.timeout(25000) });
-      if (!start.ok) return json({ error: "Gemini upload initialization (" + start.status + "): " + (await start.text()).slice(0, 600) }, 502);
-      const uploadUrl = start.headers.get("x-goog-upload-url");
-      if (!uploadUrl) return json({ error: "Gemini did not return a resumable upload URL." }, 502);
-      return json({ uploadUrl });
-    }
     if (action === "file-status") {
       const name = String(body.name || "");
       if (!/^files\/[a-zA-Z0-9-]+$/.test(name)) return json({ error: "Invalid Gemini file ID." }, 400);
