@@ -5,6 +5,19 @@ const corsHeaders = {
 };
 const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
 const API = "https://generativelanguage.googleapis.com";
+async function verifyTurnstile(token: string, expectedAction: string): Promise<boolean> {
+  const secret = Deno.env.get("TURNSTILE_SECRET_KEY") || "";
+  if (!secret || !token || token.length > 2048) return false;
+  try {
+    const form = new URLSearchParams({ secret, response: token });
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:form, signal:AbortSignal.timeout(10000) });
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.success === true && result.hostname === "blazystick.github.io" && result.action === expectedAction;
+  } catch { return false; }
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -23,6 +36,7 @@ Deno.serve(async (req) => {
     const action = String(body.action || "");
     const language = body.language === "en" ? "English" : "Turkish";
     if (action === "init-upload") {
+      if (!(await verifyTurnstile(String(body.turnstileToken || ""), "video_upload"))) return json({ error: "Security verification failed. Please try again." }, 403);
       const size = Number(body.fileSize), mimeType = String(body.mimeType || "");
       const origin = req.headers.get("origin") || "";
       const allowedOrigins = (Deno.env.get("VANTAGE_ALLOWED_ORIGINS") || "https://blazystick.github.io,http://localhost:5500,http://127.0.0.1:5500").split(",").map(value => value.trim()).filter(Boolean);
