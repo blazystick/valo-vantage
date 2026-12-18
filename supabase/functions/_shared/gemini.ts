@@ -97,7 +97,7 @@ export async function generateContentWithFreeFallback(
         const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
         if (supabaseUrl && serviceRoleKey) {
           const usageType = /chat/i.test(label) ? "chat" : "analysis";
-          fetch(supabaseUrl + "/rest/v1/gemini_usage_events", {
+          await fetch(supabaseUrl + "/rest/v1/gemini_usage_events", {
             method: "POST",
             headers: {
               apikey: serviceRoleKey,
