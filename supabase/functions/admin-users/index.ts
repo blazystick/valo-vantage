@@ -129,13 +129,18 @@ Deno.serve(async (req) => {
     if (action === "usage-stats") {
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const minuteSince = new Date(Date.now() - 60 * 1000).toISOString();
-      const { data: events, error: usageError } = await adminClient
-        .from("gemini_usage_events")
-        .select("model, usage_type, created_at")
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(20000);
-      if (usageError) return json({ error: "Gemini usage statistics could not be loaded: " + usageError.message }, 500);
+      const events: Array<{ model: string; usage_type: string; created_at: string }> = [];
+      for (let offset = 0; offset < 20000; offset += 1000) {
+        const { data: page, error: usageError } = await adminClient
+          .from("gemini_usage_events")
+          .select("model, usage_type, created_at")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .range(offset, offset + 999);
+        if (usageError) return json({ error: "Gemini usage statistics could not be loaded: " + usageError.message }, 500);
+        events.push(...(page || []));
+        if (!page || page.length < 1000) break;
+      }
 
       const knownModels = [
         { model: "gemini-3.5-flash-lite", minuteLimit: 15, dailyLimit: 500 },
@@ -147,7 +152,7 @@ Deno.serve(async (req) => {
       ];
       const now = Date.now();
       const stats = knownModels.map((config) => {
-        const modelEvents = (events || []).filter((event) => event.model === config.model);
+        const modelEvents = events.filter((event) => event.model === config.model);
         const minuteEvents = modelEvents.filter((event) => new Date(event.created_at).getTime() >= now - 60000);
         const countTypes = (rows: typeof modelEvents) => ({
           total: rows.length,
