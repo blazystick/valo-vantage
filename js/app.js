@@ -134,7 +134,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     if(responseBody&&typeof responseBody==="object")detail=responseBody.error||responseBody.message||detail;
     throw new Error(detail);
    }
-   if(data?.error){debugLog("error","Edge Function hata döndürdü",{action,durationMs:Date.now()-started,response:data});throw new Error(data.error);}
+   if(data?.error){debugLog("error","Edge Function hata döndürdü",{action,durationMs:Date.now()-started,code:data.code||null,model:data.model||null,httpStatus:data.httpStatus||null,geminiElapsedMs:data.elapsedMs||null,geminiError:data.code?data.error:null,response:data});throw new Error(data.error);}
    debugLog("info","Edge Function isteği tamamlandı",{action,durationMs:Date.now()-started,responseFields:Object.keys(data||{})});
    return data||{};
   }catch(error){debugLog("error","Edge Function exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
