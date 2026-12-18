@@ -1,9 +1,10 @@
+import { FREE_GEMINI_MODEL_ORDER, generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
 const API = "https://generativelanguage.googleapis.com";
 
 Deno.serve(async (req) => {
@@ -23,6 +24,28 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action || "");
     const language = body.language === "en" ? "English" : "Turkish";
+    if (action === "chat") {
+      const limitResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_ai_chat_rate_limit", {
+        method: "POST",
+        headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!limitResponse.ok) {
+        console.error("[VANTAGE][Security] Chat rate-limit RPC failed:", limitResponse.status);
+        return json({ code: "AI_RATE_LIMIT_UNAVAILABLE", error: language === "English" ? "Chat is temporarily unavailable. Please try again shortly." : "Sohbet şu anda kullanılamıyor. Biraz sonra tekrar dene." }, 503);
+      }
+      const limit = await limitResponse.json().catch(() => ({}));
+      if (limit?.status === "unauthorized") return json({ error: language === "English" ? "Please log in again." : "Lütfen yeniden giriş yap." }, 401);
+      if (limit?.allowed !== true) {
+        const retryAfterSeconds = Math.max(1, Number(limit?.retry_after_seconds) || 60);
+        return json({
+          code: "AI_USER_RATE_LIMIT",
+          error: language === "English" ? "You have reached the limit of 20 chat messages per minute. Please try again shortly." : "Dakikada 20 sohbet mesajı sınırına ulaştın. Biraz sonra tekrar dene.",
+          retryAfterSeconds,
+        }, 429);
+      }
+    }
     if (action === "delete-file") {
       const name = String(body.name || "");
       if (!/^files\/[a-zA-Z0-9-]+$/.test(name)) return json({ error: "Invalid Gemini file ID." }, 400);
@@ -131,44 +154,18 @@ Deno.serve(async (req) => {
       }
       const generationConfig = action === "classify-video" ? { temperature: 0.1, maxOutputTokens: 250, responseMimeType: "application/json" } : (action === "analyze-video" || action === "synthesize-analysis") ? { temperature: 0.55, maxOutputTokens: 6500, responseMimeType: "application/json" } : { temperature: 0.6, maxOutputTokens: 1200 };
       const requestBody = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig });
-      let response: Response | null = null;
-      let data: any = {};
-      let selectedModel = MODEL;
-      const configuredFallbacks = (Deno.env.get("GEMINI_FALLBACK_MODELS") || "gemini-3.1-flash-lite,gemini-2.5-flash").split(",").map(value => value.trim()).filter(Boolean);
-      const models = [...new Set([MODEL, ...configuredFallbacks])];
-      let lastError = "";
-      modelLoop: for (const model of models) {
-        selectedModel = model;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          if (attempt > 0) {
-            const delay = 1200 * Math.pow(2, attempt - 1);
-            console.warn("[VANTAGE][Gemini] " + model + " geçici hata verdi; " + delay + "ms sonra tekrar denenecek. Deneme " + (attempt + 1) + "/3");
-            await new Promise(resolve => setTimeout(resolve, delay));
-          }
-          const startedAt = Date.now();
-          try {
-            response = await fetch(API + "/v1beta/models/" + model + ":generateContent", { method: "POST", headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: requestBody, signal: AbortSignal.timeout(130000) });
-            data = await response.json().catch(() => ({}));
-          } catch (networkError) {
-            lastError = networkError instanceof Error ? networkError.message : String(networkError);
-            console.error("[VANTAGE][Gemini] " + model + " ağ/zaman aşımı hatası:", lastError);
-            if (attempt < 2) continue;
-            break;
-          }
-          console.info("[VANTAGE][Gemini] model=" + model + " status=" + response.status + " süre=" + (Date.now() - startedAt) + "ms");
-          if (response.ok) {
-            console.info("[VANTAGE][Gemini] Yanıt başarılı. Kullanılan model: " + model);
-            break modelLoop;
-          }
-          lastError = data?.error?.message || "HTTP " + response.status;
-          const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
-          if (!retryable) break;
-          if (attempt === 2) console.warn("[VANTAGE][Gemini] " + model + " için yeniden deneme hakkı bitti. Sonraki modele geçilecek. HTTP " + response.status + ": " + lastError);
-        }
-        if (response?.ok) break;
-        console.warn("[VANTAGE][Gemini] " + model + " kullanılamadı; sıradaki yedek model deneniyor.");
-      }
+      const attempt = await generateContentWithFreeFallback(
+        apiKey,
+        requestBody,
+        130000,
+        "ai-coach:" + action,
+      );
+      const response = attempt.response;
+      const data = attempt.data;
+      const selectedModel = attempt.model;
+      const lastError = attempt.error;
       if (!response?.ok) {
+        if (!response && attempt.timedOut) return json({ error: "Gemini yanıtı zaman aşımına uğradı. Biraz sonra tekrar dene." }, 504);
         console.error("[VANTAGE][Gemini] Tüm modeller başarısız. Son model=" + selectedModel + " HTTP=" + response?.status + " hata=" + lastError, data);
         const quotaType = response?.status === 429 ? detectGeminiQuotaType(data) : null;
         if (quotaType === "minute") {
@@ -213,16 +210,6 @@ Deno.serve(async (req) => {
     return json({ error: "AI coach: " + detail.slice(0, 500) }, 500);
   }
 });
-function detectGeminiQuotaType(data: any): "minute" | "daily" | null {
-  const details = Array.isArray(data?.error?.details) ? data.error.details : [];
-  const quotaText = details.map((item: any) => [
-    item?.quotaId, item?.quotaMetric, item?.quotaDimensions,
-    item?.subject, item?.description, item?.message,
-  ].map(value => typeof value === "string" ? value : JSON.stringify(value ?? "")).join(" ")).join(" ").toLowerCase();
-  if (/per.?day|per.?24.?hour|daily|requestsperday|tokensperday/.test(quotaText)) return "daily";
-  if (/per.?minute|per.?min|rpm|tpm|requestsperminute|tokensperminute/.test(quotaText)) return "minute";
-  return null;
-}
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
