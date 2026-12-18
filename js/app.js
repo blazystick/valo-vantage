@@ -12,7 +12,7 @@
  const SUPABASE_URL="https://axeefmvzbgskwlaslvtf.supabase.co";
  const SUPABASE_PUBLISHABLE_KEY="sb_publishable_KBbbiT78MyXkDN4HAx502Q_eUpEKNW1";
  const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,latestAnalysisResult=null,selectedVideoDuration=null;
+ let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,latestAnalysisResult=null,selectedVideoDuration=null,activeAnalysisController=null;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
 
@@ -64,7 +64,7 @@ function debugLog(level,event,details){
   debugLog("info","Edge Function isteği başladı",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
   let timer;
   try{
-   const result=await Promise.race([supabaseClient.functions.invoke("ai-coach",{body:payload}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms).")),timeoutMs);})]);
+   const result=await Promise.race([(async()=>{let response;for(let attempt=0;attempt<66;attempt++){response=await supabaseClient.functions.invoke("ai-coach",{body:payload});if(response.data?.status!=="processing")return response;debugLog("info","Sunucudaki analiz isteğinin tamamlanması bekleniyor.",{action,attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,2000));}throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms).")),timeoutMs);})]);
    const {data,error}=result;
    if(error){
     let detail=error.message||"Edge Function hatası.",responseBody=null;
@@ -79,13 +79,13 @@ function debugLog(level,event,details){
   }catch(error){debugLog("error","Edge Function exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
   finally{clearTimeout(timer);}
  }
- async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress){
+ async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal){
   const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
   const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
    method:"POST",
    headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/octet-stream","X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":String(offset),"X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":isFinal?"upload, finalize":"upload"},
-   body:chunk
+   body:chunk,signal
   });
   const raw=await response.text();let result={};try{result=raw?JSON.parse(raw):{};}catch{result={raw};}
   if(!response.ok)throw Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini aktarım hatası (HTTP "+response.status+").")),{status:response.status,response:result});
@@ -101,9 +101,9 @@ function debugLog(level,event,details){
   });
   if(!response.ok)throw new Error("Gemini yükleme durumu doğrulanamadı (HTTP "+response.status+").");
   const receivedHeader=response.headers.get("X-Vantage-Upload-Size-Received");
-  const received=Number(receivedHeader);
+  const received=Number(receivedHeader),status=String(response.headers.get("X-Vantage-Upload-Status")||"").toLowerCase();
   if(!receivedHeader||!Number.isSafeInteger(received)||received<0||received>totalBytes)throw new Error("Gemini yükleme konumunu doğrulayamadı.");
-  return received;
+  return {received,status};
  }
  async function uploadVideoToGemini(file){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
@@ -119,7 +119,9 @@ function debugLog(level,event,details){
   const chunkSize=Math.max(minimumChunkSize,serverGranularity);
   if(chunkSize>32*1024*1024)throw new Error("Gemini sunucusunun istediği parça boyutu desteklenen aktarım sınırını aşıyor.");
   let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
+  const signal=activeAnalysisController?.signal;
   while(uploaded<file.size){
+   if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
    const nextOffset=Math.min(file.size,uploaded+chunkSize),chunk=file.slice(uploaded,nextOffset),isFinal=nextOffset===file.size;
    chunkNumber++;
    let result=null,lastError=null,recovered=false;
@@ -138,20 +140,13 @@ function debugLog(level,event,details){
      const retryable=!error.status||[408,429,500,502,503,504].includes(error.status);
      debugLog("warn","Gemini aktarım parçası başarısız",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
      if(!retryable||attempt===3)break;
-     if(!isFinal){
-      try{
-       const serverOffset=await queryGeminiUploadOffset(init.uploadUrl,file.size);
-       debugLog("info","Kesilen aktarımın sunucu konumu doğrulandı",{localOffset:uploaded,serverOffset,totalBytes:file.size});
-       if(serverOffset>=nextOffset){
-        uploaded=serverOffset;lastError=null;recovered=true;break;
-       }
-       if(serverOffset!==uploaded){
-        uploaded=serverOffset;lastError=null;recovered=true;break;
-       }
-      }catch(statusError){
-       debugLog("warn","Gemini aktarım konumu sorgulanamadı; kontrollü tekrar denenecek",{message:statusError?.message||String(statusError)});
-      }
-     }
+     try{
+      const state=await queryGeminiUploadOffset(init.uploadUrl,file.size),serverOffset=state.received;
+      debugLog("info","Kesilen aktarımın sunucu konumu doğrulandı",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
+      if(serverOffset<uploaded||serverOffset>nextOffset&&serverOffset!==file.size)throw new Error("Gemini aktarım konumu beklenen aralıkta değil.");
+      if(isFinal&&state.status==="finalized"&&serverOffset===file.size)throw new Error("Gemini son parçayı almış ancak yanıt kaybolmuş. Aynı parçayı tekrar göndermedim; dosya kimliği doğrulanamadığı için videoyu yeniden seçip tekrar dene.");
+      if(serverOffset>uploaded){if(serverOffset!==file.size&&serverOffset%chunkSize!==0)throw new Error("Gemini aktarım konumu parça sınırıyla uyuşmuyor.");uploaded=serverOffset;lastError=null;recovered=true;break;}
+     }catch(statusError){if(isFinal&&/yanıt kaybolmuş/.test(statusError?.message||""))throw statusError;debugLog("warn","Gemini aktarım konumu sorgulanamadı",{message:statusError?.message||String(statusError)});}
      await new Promise(resolve=>setTimeout(resolve,900*Math.pow(2,attempt-1)));
     }
    }
@@ -260,7 +255,7 @@ function debugLog(level,event,details){
   const analyzed=[];
   for(let batchStart=0;batchStart<uploads.length;batchStart+=1){
    const batch=uploads.slice(batchStart,batchStart+1);
-   $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölümler paralel analiz ediliyor ":"Analysing segments in parallel ")+(batchStart+1)+"-"+(batchStart+batch.length)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
+   $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
    const batchResults=await Promise.all(batch.map(async item=>{
     const idempotencyKey=item.idempotencyKey||(item.idempotencyKey=crypto.randomUUID());
     const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:2,idempotencyKey},140000);
@@ -310,9 +305,10 @@ function debugLog(level,event,details){
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(currentAuthUser&&supabaseClient)await supabaseClient.from("analysis_logs").insert({user_id:currentAuthUser.id,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,status,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}});}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
-  analysisBusy=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  analysisBusy=true;activeAnalysisController=new AbortController();$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
-   const result=await uploadAndAnalyzeVideoSegments(file);
+   const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    if(!result?.analysis)throw new Error("Gemini analiz sonucu döndürmedi.");
    const povMode=result.analysis.spectator?.mode||"unknown";
    const povSegments=Array.isArray(result.analysis.playerPovSegments)?result.analysis.playerPovSegments:[];
@@ -338,12 +334,13 @@ function debugLog(level,event,details){
    $("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
    await writeAnalysisLog("success");
   }catch(error){
-   debugLog("error","Video analiz süreci başarısız",{elapsedMs:Date.now()-analysisStarted,failureType:getCapacityFailureType(error),...describeError(error)});
+   const wasCancelled=error?.name==="AbortError"||activeAnalysisController?.signal.aborted;
+   debugLog(wasCancelled?"warn":"error",wasCancelled?"Video analizi iptal edildi":"Video analiz süreci başarısız",{elapsedMs:Date.now()-analysisStarted,failureType:getCapacityFailureType(error),...describeError(error)});
    const failureType=getCapacityFailureType(error);
    await writeAnalysisLog("failed",error?.message||"Analysis failed");
-   const message=failureType==="memory"?t("memoryError"):failureType==="capacity"||failureType==="storage"?t("capacityError"):String(error.message||t("analysisFailed"));
+   const message=wasCancelled?(lang==="tr"?"Analiz iptal edildi. Yüklenmiş geçici dosyalar sağlayıcı tarafında bir süre kalabilir.":"Analysis cancelled. Uploaded temporary files may remain temporarily."):failureType==="memory"?t("memoryError"):failureType==="capacity"||failureType==="storage"?t("capacityError"):String(error.message||t("analysisFailed"));
    $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");notify(message);
-  }finally{analysisBusy=false;$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
+  }finally{analysisBusy=false;activeAnalysisController=null;$("#cancelAnalysisButton")?.remove();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
  function renderAnalysis(result){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
