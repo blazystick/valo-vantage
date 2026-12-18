@@ -282,9 +282,10 @@ Deno.serve(async (req) => {
       });
       if (!jobResponse.ok) {
         const details = await jobResponse.text().catch(() => "");
-        console.error("Could not save video analysis job:", jobResponse.status, details.slice(0, 300));
+        console.error("Could not save video analysis job:", jobResponse.status, details.slice(0, 500));
         await removeGeminiFile(file.name, geminiApiKey);
-        return json({ error: "Analiz görevi kaydedilemedi. SQL dosyasındaki video_analysis_jobs tablosunu kontrol et." }, 500);
+        const safeDetails = details.replace(/(apikey|authorization|service.?role|secret)[^,}]*[:,=][^,}]*/gi, "[redacted]").slice(0, 350);
+        return json({ error: "Analiz görevi kaydedilemedi (HTTP " + jobResponse.status + "): " + (safeDetails || "Veritabanından ayrıntı alınamadı.") }, 500);
       }
       const rows = await jobResponse.json();
       return json({ jobId: rows?.[0]?.id, status: "processing" }, 202);
