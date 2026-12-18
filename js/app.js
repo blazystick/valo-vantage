@@ -458,19 +458,24 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    debugLog("info","Parça yükleme ve hazırlık aşaması tamamlandı",{segment:i+1,total:count,nextSegmentCompressing:Boolean(nextPreparedSegment)});
   }
   const analyzed=[];
-  for(let batchStart=0;batchStart<uploads.length;batchStart+=2){
+  const ANALYSIS_CONCURRENCY=2;
+  for(let batchStart=0;batchStart<uploads.length;batchStart+=ANALYSIS_CONCURRENCY){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    analysisInferenceStarted=true;$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;
-   const batch=uploads.slice(batchStart,batchStart+2);
+   const batch=uploads.slice(batchStart,batchStart+ANALYSIS_CONCURRENCY);
    $("#analyzeButton").textContent=uploads.length>1?(lang==="tr"?"Bölüm analiz ediliyor ":"Analysing segment ")+(batchStart+1)+"/"+uploads.length:(lang==="tr"?"Gemini analiz ediyor...":"Gemini is analysing...");
+   const batchStartedAt=Date.now();
+   debugLog("info","Paralel analiz grubu başladı",{firstSegment:batch[0]?.index,lastSegment:batch[batch.length-1]?.index,concurrency:ANALYSIS_CONCURRENCY,mode:analysisMode});
    const batchResults=await Promise.all(batch.map(async item=>{
+    const segmentStartedAt=Date.now();
     const idempotencyKey=item.idempotencyKey||(item.idempotencyKey=crypto.randomUUID());
-    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,videoFps:analysisMode==="quick"?1:1.5,idempotencyKey},148000);
+    const result=await callAiCoach({action:"analyze-video",fileUri:item.file.uri,mimeType:item.file.mimeType||"video/mp4",language:lang,analysisMode,videoFps:analysisMode==="quick"?1:1.5,idempotencyKey},148000);
     if(!result?.analysis)throw new Error("Gemini "+item.index+". segment için analiz sonucu döndürmedi.");
-    debugLog("info","Segment analizi tamamlandı",{segment:item.index,total:uploads.length,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
+    debugLog("info","Segment analizi tamamlandı",{segment:item.index,total:uploads.length,elapsedMs:Date.now()-segmentStartedAt,combatCount:result.analysis.combatEncounters?.length||0,mistakeCount:result.analysis.mistakes?.length||0});
     return {analysis:result.analysis,offset:item.offset,index:item.index};
    }));
    analyzed.push(...batchResults);
+   debugLog("info","Paralel analiz grubu tamamlandı",{segments:batch.length,elapsedMs:Date.now()-batchStartedAt,concurrency:ANALYSIS_CONCURRENCY});
   }
   analyzed.sort((a,b)=>a.index-b.index);
   for(const item of uploads.slice(1)){
