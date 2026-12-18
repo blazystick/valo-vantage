@@ -48,7 +48,7 @@ function debugLog(level,event,details){
 
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
- $("#analysisModeSwitch [data-analysis-mode]").forEach(button=>button.addEventListener("click",()=>{analysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";$("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});debugLog("info","Analiz modu seçildi",{mode:analysisMode});}));
+ $("[data-analysis-mode]", $("#analysisModeSwitch")).forEach(button=>button.addEventListener("click",()=>{analysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";$("[data-analysis-mode]", $("#analysisModeSwitch")).forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});debugLog("info","Analiz modu seçildi",{mode:analysisMode});}));
  function choose(file){
   if(!file)return;
   const valid=["video/mp4","video/webm","video/quicktime"].includes(file.type)||/\.(mp4|webm|mov)$/i.test(file.name);
