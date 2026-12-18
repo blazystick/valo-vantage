@@ -5,7 +5,7 @@
   --panel2:#202426;
   --line:#303638;
   --text:#eceeed;
-  --muted:#9a a1a3;
+  --muted:#9aa1a3;
 }
 body{background:#111314;color:#eceeed;font-family:'DM Sans',Arial,sans-serif}
 .topbar{min-height:64px;padding-inline:max(28px,calc((100vw - 1120px)/2));background:#151819;border-bottom:1px solid #2b3032}
