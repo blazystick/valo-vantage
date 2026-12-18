@@ -56,9 +56,48 @@ function debugLog(level,event,details){
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);selectedVideoDuration=null;
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
   $("#fileRow").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
-  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","Video metadata arka planda alındı",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","Video önizleme metadata okunamadı; analiz başlatılırken kontrol edilecek.");};$("#videoPreview").src=url;$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","Video metadata arka planda alındı",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","Video önizleme metadata okunamadı; analiz başlatılırken kontrol edilecek.");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("analyzing")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
- function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+ function syncVideoControls(){
+  const video=$("#videoPreview"),seek=$("#videoSeek"),current=$("#videoCurrentTime"),duration=$("#videoDuration"),toggle=$("#toggleVideoPlayback");
+  if(!video||!seek||!current||!duration||!toggle)return;
+  const total=Number.isFinite(video.duration)?video.duration:0,now=Number(video.currentTime)||0;
+  seek.value=String(total>0?Math.round(now/total*1000):0);
+  current.textContent=formatClock(now);duration.textContent=formatClock(total);
+  toggle.textContent=video.paused?"▶":"Ⅱ";
+  toggle.setAttribute("aria-label",video.paused?(lang==="tr"?"Videoyu oynat":"Play video"):(lang==="tr"?"Videoyu duraklat":"Pause video"));
+  seek.setAttribute("aria-label",lang==="tr"?"Video konumu":"Video position");
+  $("#rewindVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye geri sar":"Rewind 10 seconds");
+  $("#forwardVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye ileri sar":"Forward 10 seconds");
+ }
+ function seekVideoTo(seconds){
+  const video=$("#videoPreview"),duration=Number(video?.duration)||0;
+  if(!video||!duration)return;
+  video.currentTime=Math.max(0,Math.min(duration,Number(seconds)||0));
+  syncVideoControls();
+ }
+ function toggleVideo(){
+  const video=$("#videoPreview");if(!video?.src)return;
+  if(video.paused)video.play().catch(()=>{});else video.pause();
+  const feedback=$("#videoPlayerFeedback");
+  if(feedback){feedback.textContent=video.paused?"▶":"Ⅱ";feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
+ }
+ let videoFeedbackTimer=null;
+ const previewVideo=$("#videoPreview");
+ previewVideo.addEventListener("click",toggleVideo);
+ previewVideo.addEventListener("timeupdate",syncVideoControls);
+ previewVideo.addEventListener("loadedmetadata",syncVideoControls);
+ previewVideo.addEventListener("durationchange",syncVideoControls);
+ previewVideo.addEventListener("play",syncVideoControls);
+ previewVideo.addEventListener("pause",syncVideoControls);
+ $("#videoSeek").addEventListener("input",event=>{
+  const duration=Number(previewVideo.duration)||0;
+  if(duration)seekVideoTo(duration*(Number(event.currentTarget.value)/1000));
+ });
+ $("#toggleVideoPlayback").addEventListener("click",toggleVideo);
+ $("#rewindVideo10").addEventListener("click",()=>seekVideoTo((Number(previewVideo.currentTime)||0)-10));
+ $("#forwardVideo10").addEventListener("click",()=>seekVideoTo((Number(previewVideo.currentTime)||0)+10));
  let geminiVideoFile=null;
  async function callAiCoach(payload,timeoutMs=140000){
   if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
@@ -212,7 +251,19 @@ function debugLog(level,event,details){
     debugLog("info","Gemini doğrudan video yüklemesi tamamlandı",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
     const registration=await supabaseClient.functions.invoke("video-analysis",{body:{action:"finish",fileName:result.file.name,fileUri:result.file.uri,mimeType:result.file.mimeType||mimeType}});
     if(registration.error){
-     const detail=registration.data?.error||registration.error.message||"Video kullanıcı hesabına kaydedilemedi.";
+     let detail=registration.data?.error||"";
+     const response=registration.error.context;
+     if(!detail&&response?.clone){
+      const payload=await response.clone().json().catch(()=>null);
+      if(payload?.error)detail=payload.error;
+      else if(payload?.message)detail=payload.message;
+      else if(payload)detail=JSON.stringify(payload);
+     }
+     if(!detail)detail=registration.error.message||"Video kullanıcı hesabına kaydedilemedi.";
+     debugLog("error","Video hesabına bağlanamadı; Edge Function yanıtı",{
+      status:response?.status||null,
+      detail:String(detail).slice(0,500)
+     });
      throw new Error("Video güvenli şekilde hesaba bağlanamadı: "+detail);
     }
     debugLog("info","Gemini video dosyası kullanıcı hesabına bağlandı",{jobId:registration.data?.jobId||null,fileName:result.file.name});
@@ -413,7 +464,7 @@ function debugLog(level,event,details){
    if(!Number.isFinite(event.sec)||event.sec<0)return;
    const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin "+(event.kind==="combat"?"combat-pin":event.kind==="round"?"round-pin":"");
    pin.style.left=Math.max(0,Math.min(100,event.sec/duration*100))+"%";pin.title=formatClock(event.sec)+" — "+event.title;
-   pin.addEventListener("click",()=>{$("#videoPreview").currentTime=event.sec;$("#videoPreview").play().catch(()=>{});});track.append(pin);
+   pin.addEventListener("click",()=>{seekVideoTo(event.sec);$("#videoPreview").play().catch(()=>{});});track.append(pin);
   });
   if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
  }
@@ -448,7 +499,7 @@ function debugLog(level,event,details){
  zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
  $("#removeFile").addEventListener("click",()=>{
   input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");
-  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").removeAttribute("src");$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);
+  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").pause();$("#videoPreview").removeAttribute("src");syncVideoControls();$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);
   if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
