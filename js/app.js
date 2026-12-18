@@ -133,7 +133,7 @@ function debugLog(level,event,details){
        lastLoggedPercent=percent;
        $("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";
       }
-     });
+     },signal);
      lastError=null;break;
     }catch(error){
      lastError=error;
