@@ -9,18 +9,6 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
   status, headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
-async function verifyTurnstile(token: string, expectedAction: string): Promise<boolean> {
-  const secret = Deno.env.get("TURNSTILE_SECRET_KEY") || "";
-  if (!secret || !token || token.length > 2048) return false;
-  try {
-    const form = new URLSearchParams({ secret, response: token });
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:form, signal:AbortSignal.timeout(10000) });
-    if (!response.ok) return false;
-    const result = await response.json();
-    return result.success === true && result.hostname === "blazystick.github.io" && result.action === expectedAction;
-  } catch { return false; }
-}
-
 async function hashIp(ip: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
@@ -30,10 +18,9 @@ async function hashIp(ip: string, secret: string): Promise<string> {
 }
 
 function requestIp(req: Request): string {
-  const cloudflareIp = req.headers.get("cf-connecting-ip")?.trim();
   const forwardedChain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
 
-  const candidate = cloudflareIp || forwardedChain?.at(-1) || req.headers.get("x-real-ip") || "";
+  const candidate = forwardedChain?.at(-1) || req.headers.get("x-real-ip") || "";
   return candidate.trim().toLowerCase();
 }
 
@@ -50,16 +37,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
 
-    // A first-visit challenge only needs the Turnstile secret; do not make it
-    // depend on authentication, service-role, or IP-hashing configuration.
-    if (action === "site-verify") {
-      const verified = await verifyTurnstile(String(body.turnstileToken || ""), "site_visit");
-      return verified
-        ? json({ verified: true })
-        : json({ error: "Cloudflare verification was rejected. Please retry." }, 403);
-    }
-
-    if (!url || !anonKey || !serviceKey || !hashSecret) {
+ || !anonKey || !serviceKey || !hashSecret) {
       return json({ error: "Authentication gateway is not configured." }, 500);
     }
 
@@ -70,7 +48,6 @@ Deno.serve(async (req) => {
     if (!["login", "register"].includes(action) || !email || !password) {
       return json({ error: "Invalid authentication request." }, 400);
     }
-    if (action === "register" && !(await verifyTurnstile(String(body.turnstileToken || ""), "register"))) return json({ error: "Security verification failed. Please try again." }, 403);
 
     const ip = requestIp(req);
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
