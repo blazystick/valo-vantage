@@ -53,36 +53,26 @@ Deno.serve(async (req) => {
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-    let isAdminLogin = false;
-    if (action === "login") {
-      const { data: profile, error: profileError } = await admin.from("profiles")
-        .select("id").ilike("username", username).maybeSingle();
-      if (profileError) return json({ error: "Account role could not be checked." }, 500);
-      if (profile?.id) {
-        const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users")
-          .select("user_id").eq("user_id", profile.id).maybeSingle();
-        if (adminRoleError) return json({ error: "Account role could not be checked." }, 500);
-        isAdminLogin = Boolean(adminRecord);
-      }
-    }
-
-    if (ipHash && !isAdminLogin) {
-      const { data: bans, error: banLookupError } = await admin
-        .from("ip_bans")
+    const findActiveIpBan = async () => {
+      const { data: bans, error } = await admin.from("ip_bans")
         .select("banned_until, reason")
         .eq("ip_hash", ipHash)
         .or("banned_until.is.null,banned_until.gt." + new Date().toISOString())
         .order("created_at", { ascending: false })
         .limit(1);
-      if (banLookupError) return json({ error: "IP ban status could not be checked." }, 500);
-      if (bans?.length) {
-        return json({
-          code: "IP_BANNED",
-          error: "This network address is blocked.",
-          banned_until: bans[0].banned_until,
-          reason: bans[0].reason || "",
-        }, 403);
-      }
+      if (error) throw new Error("IP ban status could not be checked.");
+      return bans?.[0] || null;
+    };
+    const ipBanResponse = (ban: { banned_until: string | null; reason: string } ) => json({
+      code: "IP_BANNED",
+      error: "This network address is blocked.",
+      banned_until: ban.banned_until,
+      reason: ban.reason || "",
+    }, 403);
+
+    if (action === "register" && ipHash) {
+      const ban = await findActiveIpBan();
+      if (ban) return ipBanResponse(ban);
     }
 
     const endpoint = action === "register"
@@ -132,6 +122,15 @@ Deno.serve(async (req) => {
     }
 
     const userId = authData.user?.id || authData.id;
+    if (action === "login" && ipHash && userId) {
+      const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users")
+        .select("user_id").eq("user_id", userId).maybeSingle();
+      if (adminRoleError) return json({ error: "Account role could not be checked." }, 500);
+      if (!adminRecord) {
+        const ban = await findActiveIpBan();
+        if (ban) return ipBanResponse(ban);
+      }
+    }
     if (ipHash && userId) {
       const { error: historyError } = await admin.from("account_ip_history").upsert({
         user_id: userId,
