@@ -126,6 +126,52 @@ Deno.serve(async (req) => {
       })) });
     }
 
+    if (action === "usage-stats") {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const minuteSince = new Date(Date.now() - 60 * 1000).toISOString();
+      const { data: events, error: usageError } = await adminClient
+        .from("gemini_usage_events")
+        .select("model, usage_type, created_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(20000);
+      if (usageError) return json({ error: "Gemini usage statistics could not be loaded: " + usageError.message }, 500);
+
+      const knownModels = [
+        { model: "gemini-3.5-flash-lite", minuteLimit: 15, dailyLimit: 500 },
+        { model: "gemini-3.1-flash-lite", minuteLimit: 15, dailyLimit: 500 },
+        { model: "gemini-4-hydrogen", minuteLimit: null, dailyLimit: null },
+        { model: "gemini-3.8-flash", minuteLimit: null, dailyLimit: null },
+        { model: "gemini-3.6-flash", minuteLimit: null, dailyLimit: null },
+        { model: "gemini-2.5-flash-lite", minuteLimit: 10, dailyLimit: 20 },
+      ];
+      const now = Date.now();
+      const stats = knownModels.map((config) => {
+        const modelEvents = (events || []).filter((event) => event.model === config.model);
+        const minuteEvents = modelEvents.filter((event) => new Date(event.created_at).getTime() >= now - 60000);
+        const countTypes = (rows: typeof modelEvents) => ({
+          total: rows.length,
+          chat: rows.filter((event) => event.usage_type === "chat").length,
+          analysis: rows.filter((event) => event.usage_type === "analysis").length,
+        });
+        const minute = countTypes(minuteEvents);
+        const daily = countTypes(modelEvents);
+        return {
+          model: config.model,
+          limits: { minute: config.minuteLimit, daily: config.dailyLimit },
+          minute: { ...minute, remaining: config.minuteLimit === null ? null : Math.max(0, config.minuteLimit - minute.total) },
+          daily: { ...daily, remaining: config.dailyLimit === null ? null : Math.max(0, config.dailyLimit - daily.total) },
+          limitKnown: config.minuteLimit !== null && config.dailyLimit !== null,
+        };
+      });
+      return json({
+        models: stats,
+        trackedSince: since,
+        generatedAt: new Date().toISOString(),
+        note: "Counts are successful VANTAGE requests recorded by the server. Daily counts use a rolling 24-hour window; Google AI Studio live quota is not directly queried.",
+      });
+    }
+
     const targetUserId = String(body.userId || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
       return json({ error: "A valid user ID is required." }, 400);
