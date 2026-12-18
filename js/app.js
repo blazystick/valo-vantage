@@ -746,7 +746,8 @@
     try{localStorage.setItem(PERSONALITY_STORAGE_KEY,accountMode);}catch{}
    }
    activeChatId=chatSessions.length?chatSessions[chatSessions.length-1].id:null;
-   currentVideoChatId=null;renderChatHistory();renderActiveChat();
+   if(!activeChatId)activeChatId=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");
+   currentVideoChatId=activeChatId;renderChatHistory();renderActiveChat();
    if(activeChatId)activateChatSession(activeChatId);else setChatEnabled(false);
    showPersonalitySetupIfNeeded();
   }
