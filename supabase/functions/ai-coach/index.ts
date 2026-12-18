@@ -58,6 +58,27 @@ Deno.serve(async (req) => {
         const ownedJobs = await ownershipResponse.json();
         if (!Array.isArray(ownedJobs) || ownedJobs.length === 0) return json({ error: "This video does not belong to your account." }, 403);
       }
+      let idempotencyKey = "";
+      if (action === "analyze-video") {
+        idempotencyKey = String(body.idempotencyKey || "");
+        if (!/^[0-9a-f-]{36}$/i.test(idempotencyKey)) {
+          return json({ error: "Invalid analysis request ID. Please restart the analysis." }, 400);
+        }
+        const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_ai_request", {
+          method: "POST",
+          headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_key: idempotencyKey, p_action: action }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!claimResponse.ok) return json({ error: "Could not secure this analysis request. Please try again." }, 503);
+        const claim = await claimResponse.json();
+        if (claim?.status === "unauthorized") return json({ error: "Your session is invalid. Please log in again." }, 401);
+        if (claim?.status === "invalid") return json({ error: "Invalid analysis request ID." }, 400);
+        if (claim?.status === "processing") return json({ status: "processing", message: "This analysis request is already being processed." }, 202);
+        if (claim?.status === "completed" && claim.response) return json(claim.response);
+        if (claim?.status !== "claimed") return json({ error: "Could not claim this analysis request." }, 503);
+      }
+
       const analysis = body.analysis && typeof body.analysis === "object" ? body.analysis : {};
       const question = String(body.question || "").slice(0, 1800);
       const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
@@ -156,7 +177,20 @@ Deno.serve(async (req) => {
         try { parsed = JSON.parse(cleaned); } catch { return json({ error: "Gemini video response was not valid JSON.", raw: text.slice(0, 1000) }, 502); }
       }
       if (action === "classify-video") return json({ classification: parsed });
-      return json({ analysis: parsed });
+      const responsePayload = { analysis: parsed };
+      if (action === "analyze-video") {
+        const completeResponse = await fetch(supabaseUrl + "/rest/v1/rpc/complete_ai_request", {
+          method: "POST",
+          headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_key: idempotencyKey, p_action: action, p_response: responsePayload }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!completeResponse.ok || (await completeResponse.json()) !== true) {
+          console.error("[VANTAGE][Security] Could not persist idempotent analysis result:", completeResponse.status);
+          return json({ error: "Analysis completed but could not be safely saved. Please retry shortly." }, 503);
+        }
+      }
+      return json(responsePayload);
     }
     return json({ error: "Unknown action." }, 400);
   } catch (error) {
