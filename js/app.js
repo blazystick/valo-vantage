@@ -104,7 +104,11 @@ function debugLog(level,event,details){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
   debugLog("info","Gemini'ye doğrudan video aktarımı başladı (Supabase üzerinden dosya verisi geçmeyecek)",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → Gemini resumable upload"});
 
-  if(!init.uploadUrl)throw new Error("Gemini yükleme oturumu başlatılamadı.");
+  const {data:init,error:initError}=await supabaseClient.functions.invoke("video-analysis",{
+   body:{action:"start",mimeType,size:file.size}
+  });
+  if(initError)throw new Error(initError.message||"Gemini yükleme oturumu başlatılamadı.");
+  if(!init?.uploadUrl)throw new Error(init?.error||"Gemini yükleme oturumu başlatılamadı.");
   const chunkSize=8*1024*1024;
   let uploaded=0,lastLoggedPercent=-1,chunkNumber=0;
   while(uploaded<file.size){
