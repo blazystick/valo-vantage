@@ -128,3 +128,15 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .personality-setup-choices button:hover:not(:disabled){border-color:#727c80;background:#292f31}
 .personality-setup-choices button strong{font-size:13px}
 .personality-setup-choices button span{color:#a8b0b2}
+
+
+/* Video controls: thinner seek line and quieter, less rounded controls. */
+.video-seek-row input::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:rgba(255,255,255,.48)}
+.video-seek-row input::-moz-range-track{height:2px;border-radius:1px;background:rgba(255,255,255,.48)}
+.video-seek-row input::-webkit-slider-thumb{width:7px;height:7px;margin-top:-2.5px;border-radius:50%;background:#e5e7e7}
+.video-seek-row input::-moz-range-thumb{width:7px;height:7px;border-radius:50%;background:#e5e7e7}
+.video-transport button{width:30px;min-width:30px;height:30px;border-radius:3px;background:transparent;font-size:20px}
+.video-transport button:hover{background:rgba(255,255,255,.09)}
+.video-transport .video-play-button{width:30px;min-width:30px;height:30px;border-radius:3px;background:rgba(255,255,255,.08);font-size:15px}
+.video-transport .video-play-button:hover{background:rgba(255,255,255,.15)}
+.video-transport .video-skip-button:first-child,.video-transport .video-skip-button:last-child{font-size:21px}
