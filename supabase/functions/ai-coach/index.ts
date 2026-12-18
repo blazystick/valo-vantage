@@ -85,6 +85,20 @@ Deno.serve(async (req) => {
         if (!Array.isArray(ownedJobs) || ownedJobs.length === 0) return json({ error: "This video does not belong to your account." }, 403);
       }
       let idempotencyKey = "";
+      const failAnalysisRequest = async (failure: Record<string, unknown>) => {
+        if (action !== "analyze-video" || !idempotencyKey) return;
+        try {
+          const failed = await fetch(supabaseUrl + "/rest/v1/rpc/fail_ai_request", {
+            method: "POST",
+            headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
+            body: JSON.stringify({ p_key: idempotencyKey, p_action: action, p_error: failure }),
+            signal: AbortSignal.timeout(5000),
+          });
+          if (!failed.ok) console.warn("[VANTAGE][AI] Could not release failed analysis lock:", failed.status);
+        } catch (error) {
+          console.warn("[VANTAGE][AI] Failed analysis lock release error:", error);
+        }
+      };
       if (action === "analyze-video") {
         idempotencyKey = String(body.idempotencyKey || "");
         if (!/^[0-9a-f-]{36}$/i.test(idempotencyKey)) {
@@ -154,6 +168,7 @@ Deno.serve(async (req) => {
       }
       const generationConfig = action === "classify-video" ? { temperature: 0.1, maxOutputTokens: 250, responseMimeType: "application/json" } : (action === "analyze-video" || action === "synthesize-analysis") ? { temperature: 0.55, maxOutputTokens: 6500, responseMimeType: "application/json" } : { temperature: 0.6, maxOutputTokens: 1200 };
       const requestBody = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig });
+      const requestStartedAt = Date.now();
       const attempt = await generateContentWithFreeFallback(
         apiKey,
         requestBody,
@@ -165,7 +180,17 @@ Deno.serve(async (req) => {
       const selectedModel = attempt.model;
       const lastError = attempt.error;
       if (!response?.ok) {
-        if (!response && attempt.timedOut) return json({ error: "Gemini yanıtı zaman aşımına uğradı. Biraz sonra tekrar dene." }, 504);
+        const elapsedMs = Date.now() - requestStartedAt;
+        const diagnostic = {
+          code: !response && attempt.timedOut ? "GEMINI_TIMEOUT" : !response ? "GEMINI_NETWORK_ERROR" : "GEMINI_REQUEST_FAILED",
+          model: selectedModel,
+          httpStatus: response?.status || null,
+          elapsedMs,
+          error: String(lastError || "Unknown Gemini error").slice(0, 500),
+        };
+        console.error("[VANTAGE][Gemini] Analysis request failed:", diagnostic);
+        await failAnalysisRequest(diagnostic);
+        if (!response && attempt.timedOut) return json({ ...diagnostic, error: "Gemini yanıtı zaman aşımına uğradı. Biraz sonra tekrar dene." }, 504);
         console.error("[VANTAGE][Gemini] Tüm modeller başarısız. Son model=" + selectedModel + " HTTP=" + response?.status + " hata=" + lastError, data);
         const quotaType = response?.status === 429 ? detectGeminiQuotaType(data) : null;
         if (quotaType === "minute") {
@@ -177,7 +202,7 @@ Deno.serve(async (req) => {
         if (response?.status === 429) {
           return json({ code: "AI_QUOTA_OR_CAPACITY_EXCEEDED", error: language === "Turkish" ? "VANTAGE'ın AI kullanım kapasitesi şu anda dolu. Lütfen biraz sonra tekrar dene." : "VANTAGE's AI capacity is currently exhausted. Please try again shortly." }, 429);
         }
-        return json({ error: "Gemini modellerinin hiçbiri şu anda yanıt vermedi. Son denenen model: " + selectedModel + ". HTTP " + (response?.status || "NETWORK") + ": " + (lastError || "Bilinmeyen hata") + ". Biraz sonra tekrar deneyin." }, 502);
+        return json({ code: diagnostic.code, model: diagnostic.model, httpStatus: diagnostic.httpStatus, elapsedMs: diagnostic.elapsedMs, error: "Gemini modellerinin hiçbiri şu anda yanıt vermedi. Son denenen model: " + selectedModel + ". HTTP " + (response?.status || "NETWORK") + ": " + (lastError || "Bilinmeyen hata") + ". Biraz sonra tekrar deneyin." }, 502);
       }
       const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
       if (!text) return json({ error: "Gemini returned an empty response." }, 502);
