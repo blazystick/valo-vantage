@@ -455,7 +455,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   try{
    $("#analyzeButton").textContent=lang==="tr"?"Önbellek kontrol ediliyor...":"Checking analysis cache...";
    const fingerprint=await fingerprintVideoFile(file);
-   if(fingerprint){cacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":frame-intelligence-v1:"+fingerprint;const cached=await getCachedVideoAnalysis(cacheKey);if(cached){debugLog("info","Frame Intelligence önbelleği bulundu",{mode:analysisMode});return {analysis:cached,cached:true};}}
+   if(fingerprint){cacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":frame-intelligence-v2:"+fingerprint;const cached=await getCachedVideoAnalysis(cacheKey);if(cached){debugLog("info","Frame Intelligence önbelleği bulundu",{mode:analysisMode});return {analysis:cached,cached:true};}}
   }catch(error){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");debugLog("warn","Analiz önbelleği kontrol edilemedi",describeError(error));}
   const started=Date.now();
   const frames=await extractFrameIntelligence(file);
