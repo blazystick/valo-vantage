@@ -949,7 +949,7 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false;
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false,maintenanceStatusPending=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -957,7 +957,8 @@ async function extractFrameIntelligence(file){
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
  async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data||{};}
  async function refreshSiteStatus(){
-  if(!supabaseClient||maintenanceStatusBusy)return;
+  if(!supabaseClient)return;
+  if(maintenanceStatusBusy){maintenanceStatusPending=true;return;}
   maintenanceStatusBusy=true;
   try{
    const {data,error}=await supabaseClient.functions.invoke("site-status",{body:{}});
@@ -965,6 +966,7 @@ async function extractFrameIntelligence(file){
    if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site status response was invalid.");
    maintenanceStatusKnown=true;
    const blocked=data.maintenanceEnabled&&!data.isAdmin;
+   if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
    document.body.classList.remove("maintenance-checking");
    document.body.classList.toggle("maintenance-active",blocked);
    $("#maintenanceScreen").hidden=!blocked;
@@ -986,7 +988,7 @@ async function extractFrameIntelligence(file){
     document.body.classList.remove("maintenance-checking");
     $("#maintenanceScreen").hidden=true;
    }
-  }finally{maintenanceStatusBusy=false;}
+  }finally{maintenanceStatusBusy=false;if(maintenanceStatusPending){maintenanceStatusPending=false;setTimeout(refreshSiteStatus,0);}}
  }
  async function refreshAdminMaintenance(){
   if(!adminVerified||adminBusy)return;
@@ -1078,7 +1080,7 @@ async function extractFrameIntelligence(file){
   finally{adminBusy=false;}
  }
  
-  let adminAnnouncements=[],announcementChanges=[],editingAnnouncement=null,announcementBusy=false,activePublicAnnouncement=null,publicAnnouncements=[];
+  let adminAnnouncements=[],announcementChanges=[],editingAnnouncement=null,announcementBusy=false,activePublicAnnouncement=null,publicAnnouncements=[],publicAnnouncementsLoaded=false;
   const announcementKinds={info:{tr:"Bilgilendirme",en:"Information",priority:1},announcement:{tr:"Duyuru",en:"Announcement",priority:2},release:{tr:"Yenilikler",en:"What’s new",priority:3},warning:{tr:"Uyarı",en:"Warning",priority:4}};
   function announcementPriority(kind){return announcementKinds[kind]?.priority||0;}
   function updateAnnouncementNewButtonState(){const button=$("#announcementNewButton");if(!button)return;const active=adminAnnouncements.some(x=>x.is_published);button.disabled=active;button.title=active?(lang==="tr"?"Yayında bir duyuru var. İkinci duyuru için önce mevcut duyuruyu sil.":"An announcement is already published. Delete it before creating another."): "";}
@@ -1118,8 +1120,8 @@ async function extractFrameIntelligence(file){
   }
   async function refreshAdminAnnouncements(){if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementAdminList").textContent=lang==="tr"?"Duyurular yükleniyor...":"Loading announcements...";try{const d=await adminCall({action:"announcements-list"});adminAnnouncements=d.announcements||[];renderAdminAnnouncements();}catch(e){$("#announcementAdminList").textContent=e.message;}finally{announcementBusy=false;}}
   async function loadPublicAnnouncements(){
-   if(!supabaseClient)return;
-   try{const {data,error}=await supabaseClient.from("site_announcements").select("id,kind,title_tr,title_en,body_tr,body_en,changelog,published_at,updated_at").eq("is_published",true).order("published_at",{ascending:false}).limit(1);if(error)throw error;publicAnnouncements=data||[];activePublicAnnouncement=publicAnnouncements[0]||null;$("#siteAnnouncementBar").hidden=!activePublicAnnouncement;if(activePublicAnnouncement){$("#siteAnnouncementBar").className="site-announcement-bar kind-"+activePublicAnnouncement.kind;$("#siteAnnouncementKind").textContent=announcementKindLabel(activePublicAnnouncement.kind);$("#siteAnnouncementTitle").textContent=announcementText(activePublicAnnouncement,"title");}}catch(e){$("#siteAnnouncementBar").hidden=true;debugLog("warn","announcements:load-error",{message:e.message});}
+   if(!supabaseClient||document.body.classList.contains("maintenance-checking")||document.body.classList.contains("maintenance-active"))return;
+   try{const {data,error}=await supabaseClient.from("site_announcements").select("id,kind,title_tr,title_en,body_tr,body_en,changelog,published_at,updated_at").eq("is_published",true).order("published_at",{ascending:false}).limit(1);if(error)throw error;publicAnnouncementsLoaded=true;publicAnnouncements=data||[];activePublicAnnouncement=publicAnnouncements[0]||null;$("#siteAnnouncementBar").hidden=!activePublicAnnouncement;if(activePublicAnnouncement){$("#siteAnnouncementBar").className="site-announcement-bar kind-"+activePublicAnnouncement.kind;$("#siteAnnouncementKind").textContent=announcementKindLabel(activePublicAnnouncement.kind);$("#siteAnnouncementTitle").textContent=announcementText(activePublicAnnouncement,"title");}}catch(e){$("#siteAnnouncementBar").hidden=true;debugLog("warn","announcements:load-error",{message:e.message});}
   }
   function openPublicAnnouncement(item){
    if(!item)return;$("#siteAnnouncementModalKind").textContent=announcementKindLabel(item.kind);$("#siteAnnouncementModalKind").className="announcement-kind-label kind-"+item.kind;$("#siteAnnouncementModalTitle").textContent=announcementText(item,"title");$("#siteAnnouncementModalBody").textContent=announcementText(item,"body");const host=$("#siteAnnouncementChangelog");host.replaceChildren();
