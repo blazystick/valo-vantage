@@ -1219,3 +1219,51 @@ img,video,canvas,svg{max-width:100%}
 #adminPanel .admin-pill.success{background:#173b29!important;border-color:#286b48!important;color:#8de0aa!important;}
 #adminPanel .admin-pill.failed{background:#351f22!important;border-color:#69383d!important;color:#ff9298!important;}
 #adminPanel .admin-pill.declined{background:#3a2c1d!important;border-color:#80613a!important;color:#f0bd75!important;}
+
+/* Site maintenance gate */
+body.maintenance-checking > :not(#maintenanceScreen),
+body.maintenance-active > :not(#maintenanceScreen):not(#authModal){
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+body.maintenance-active{overflow:hidden}
+body.maintenance-active > #authModal:not([hidden]){
+  visibility:visible!important;
+  pointer-events:auto!important;
+  z-index:100010!important;
+}
+#maintenanceScreen{
+  position:fixed;inset:0;z-index:100000;display:grid;place-items:center;
+  padding:24px;background:#101112;color:#f1f1ee;
+}
+#maintenanceScreen[hidden]{display:none!important}
+.maintenance-card{
+  width:min(100%,470px);padding:38px 34px;text-align:center;
+  border:1px solid #303638;border-radius:10px;background:#171a1c;
+}
+.maintenance-brand{font-size:15px;font-weight:700;letter-spacing:2px}
+.maintenance-brand .red{color:#ff4655}
+.maintenance-mark{height:38px;display:flex;align-items:center;justify-content:center;gap:6px;margin:30px 0 20px}
+.maintenance-mark span{display:block;width:5px;height:22px;background:#ff4655;border-radius:2px}
+.maintenance-mark span:nth-child(2){height:34px}
+.maintenance-mark span:nth-child(3){height:15px}
+#maintenanceTitle{margin:0 0 9px;font-size:24px;letter-spacing:-.5px}
+#maintenanceMessage{margin:0 auto;color:#a3aaad;line-height:1.7;font-size:13px;max-width:350px}
+.maintenance-status{margin:22px 0 0;color:#ff8b94;font-size:10px;font-weight:700;letter-spacing:1.2px}
+.maintenance-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:23px}
+.maintenance-actions button{min-height:39px;padding:0 16px;border-radius:5px;font-size:11px;font-weight:600}
+.maintenance-login{border:1px solid #465054;background:#202629;color:#f1f1ee}
+.maintenance-retry{border:1px solid #333b3e;background:transparent;color:#aeb6b9}
+.admin-maintenance-content{padding:22px}
+.admin-maintenance-content>p{margin:0;color:#c1c9cc;line-height:1.6;font-size:12px}
+.admin-maintenance-actions{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 12px}
+.admin-maintenance-actions button{min-height:38px;padding:0 16px}
+.admin-maintenance-actions .maintenance-start{background:#8a2733;border-color:#a63a47}
+.admin-maintenance-actions .maintenance-stop{background:#205b3b;border-color:#347c54}
+#adminMaintenanceUpdated{display:block;color:#849195;font-size:10px}
+.admin-maintenance-content .admin-maintenance-note{margin-top:18px;padding-top:15px;border-top:1px solid #303a3e;color:#899599;font-size:11px}
+@media(max-width:520px){
+ .maintenance-card{padding:30px 22px}
+ #maintenanceTitle{font-size:21px}
+ .admin-maintenance-actions button{flex:1}
+}
