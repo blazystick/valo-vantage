@@ -891,7 +891,8 @@ async function extractFrameIntelligence(file){
   if(!session){const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");session=chatSessions.find(item=>item.id===id);}
   if(!session){notify(t("chatError"));return;}
   currentVideoChatId=session.id;
-  const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
+  const chatMessages=session.messages.filter((item,index)=>!(index===0&&item.role==="model"&&!!session.videoName));
+  const history=chatMessages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
   const isFirstMessage=history.length===0&&(["Yeni sohbet","New chat","Sohbet"].includes(session.title||"")||/^(Maç analizi · |Match review · )/.test(session.title||""));
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
