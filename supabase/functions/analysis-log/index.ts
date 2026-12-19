@@ -51,10 +51,11 @@ Deno.serve(async (req) => {
     if (!allowedStatuses.includes(body?.status)) return json({ error: "Geçersiz analiz durumu." }, 400);
 
     const duration = Number(body?.duration_seconds);
+    const errorMessage = typeof body?.error_message === "string" ? body.error_message.trim().slice(0, 1000) : "";
     const payload: Record<string, unknown> = {
       status: body.status,
       duration_seconds: Number.isFinite(duration) ? Math.max(0, Math.min(86400, Math.round(duration))) : 0,
-      error_message: typeof body?.error_message === "string" ? body.error_message.slice(0, 1000) : null,
+      error_message: ["failed", "declined"].includes(body.status) && errorMessage ? errorMessage : null,
     };
 
     const headers = {
@@ -70,21 +71,23 @@ Deno.serve(async (req) => {
       if (!/^\d+$/.test(String(logId))) return json({ error: "Geçersiz kayıt kimliği." }, 400);
       response = await fetch(
         supabaseUrl + "/rest/v1/analysis_logs?id=eq." + encodeURIComponent(String(logId)) +
-          "&user_id=eq." + encodeURIComponent(user.id),
+          "&user_id=eq." + encodeURIComponent(user.id) + "&status=eq.processing",
         { method: "PATCH", headers, body: JSON.stringify(payload) },
       );
     } else {
-      const fileName = typeof body?.file_name === "string" ? body.file_name.slice(0, 255) : "";
+      const fileName = typeof body?.file_name === "string" ? body.file_name.trim().slice(0, 255) : "";
       const fileSize = Number(body?.file_size_bytes);
       const videoDuration = Number(body?.video_duration_seconds);
-      if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0) {
+      if (body.status !== "processing") return json({ error: "Yeni analiz kaydı processing durumuyla başlamalı." }, 400);
+      if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 2 * 1024 * 1024 * 1024) {
         return json({ error: "Video kayıt bilgileri geçersiz." }, 400);
       }
       payload.user_id = user.id;
       payload.file_name = fileName;
       payload.file_size_bytes = Math.round(fileSize);
-      payload.video_duration_seconds = Number.isFinite(videoDuration) && videoDuration > 0 ? videoDuration : null;
-      payload.details = body?.details && typeof body.details === "object" ? body.details : {};
+      payload.video_duration_seconds = Number.isFinite(videoDuration) && videoDuration > 0 && videoDuration <= 3600 ? videoDuration : null;
+      const mimeType = String(body?.details?.mime_type || "");
+      payload.details = { mime_type: ["video/mp4", "video/webm", "video/quicktime"].includes(mimeType) ? mimeType : null };
       response = await fetch(supabaseUrl + "/rest/v1/analysis_logs?select=id", {
         method: "POST",
         headers,
