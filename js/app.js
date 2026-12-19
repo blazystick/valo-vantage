@@ -117,7 +117,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const willPlay=video.paused;
   if(willPlay)video.play().catch(()=>{});else video.pause();
   const feedback=$("#videoPlayerFeedback");
-  if(feedback){feedback.classList.toggle("icon-play",!willPlay);feedback.classList.toggle("icon-pause",willPlay);feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
+  if(feedback){feedback.classList.toggle("icon-play",willPlay);feedback.classList.toggle("icon-pause",!willPlay);feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
  }
  let videoFeedbackTimer=null;
  const previewVideo=$("#videoPreview");
