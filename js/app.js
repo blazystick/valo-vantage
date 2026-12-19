@@ -2,10 +2,10 @@
  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
  const words={
  tr:{
-  language:"Dil",analysisModeLabel:"Analiz modu",detailedMode:"Detaylı",detailedModeHint:"Daha kapsamlı inceleme",quickMode:"Hızlı",quickModeHint:"Daha az kare, daha kısa bekleme",title:"Maç analizi",intro:"Maç kaydını yükle, analizini başlat.",chooseVideo:"Video seç",dropVideo:'Videoyu buraya sürükle veya <u>bilgisayarından seç</u>',fileTypes:"MP4, MOV veya WEBM · En fazla 2 GB",remove:"Kaldır",analyze:"Analizi başlat",setupNote:"Video seçtikten sonra analizi başlat.",videoReview:"Video",analysisPending:"Analiz yapılmadı",importantMoments:"Önemli anlar",momentsEmpty:"",noPins:"İşaretlenmiş an yok.",reviewNotes:"Video notları",reviewDescription:"Burada videodaki önemli anların zamanları gösterilir.",coachChat:"Vantage AI Coach",coachEyebrow:"OYUN KOÇU",friendlyMode:"Samimi",professionalMode:"Profesyonel",personalityRequired:"Analize başlamadan önce sohbet bölümünden Samimi veya Profesyonel modunu seçmelisin.",personalitySetupTitle:"Koçun nasıl konuşsun?",personalitySetupDescription:"Nasıl konuşmasını istediğini seç. Bunu daha sonra sohbetin üstünden değiştirebilirsin.",personalitySetupFriendly:"Samimi",personalitySetupProfessional:"Profesyonel",personalitySetupFriendlyHint:"Rahat ve günlük bir dille konuşsun.",personalitySetupProfessionalHint:"Kısa, açık ve oyunla ilgili konuşsun.",newChatLabel:"Yeni sohbet",coachSubtitle:"VALORANT OYUN KOÇUN",chatHistoryTitle:"Mesajlar",notConnected:"Gemini hazır",coachIntro:"Önce maç videonu yükle. Analiz tamamlandığında sorularını cevaplayabilirim.",analyzing:"Video analiz ediliyor...",readyToAnalyze:"Video hazır. Analizi başlatabilirsin.",analysisStarting:"Video hazırlanıyor...",analysisProcessing:"Maçın görüntüleri inceleniyor...",analysisDurationNote:"Analiz süresi video uzunluğuna ve internet hızınıza göre değişebilir.",analysisDone:"Analiz tamamlandı.",resumeAnalysisTitle:"Önceki analizine devam edilsin mi?",resumeAnalysisDescription:"Yarım kalan videon cihazında kayıtlı. Aynı analiz isteği kaldığı yerden sürdürülsün mü?",resumeAnalysisNo:"Hayır",resumeAnalysisYes:"Evet, devam et",analysisFailed:"Video analiz edilemedi. Videoyu kontrol edip tekrar dene.",analysisTitle:"Görüntüden öne çıkan bulgular",chatLocked:"Mesaj...",chatTimeout:"Yanıt zaman aşımına uğradı. Tekrar deneyebilirsin.",chatSending:"Yanıt hazırlanıyor...",chatLogin:"Sohbet için önce giriş yap.",chatError:"Mesaj gönderilemedi. Biraz sonra tekrar dene.",chatEmpty:"Bir mesaj yaz.",chatPlaceholder:"Mesaj...",send:"Gönder",disclaimer:"Riot Games ile bağlantısı olmayan topluluk projesi.",invalid:"Lütfen MP4, MOV veya WEBM video seç.",tooLarge:"Video, Gemini'nin teknik sınırı olan 2 GB'ı aşamaz.",capacityError:"Şu anda VANTAGE sunucuları veya depolama kaynakları yoğun. Bu nedenle video analizi tamamlanamadı. Videon silinmedi; lütfen birkaç dakika sonra tekrar dene.",memoryError:"Bu video işlenirken tarayıcının belleği yetersiz kaldı. Diğer sekmeleri kapatıp tekrar dene veya videoyu daha küçük parçalara ayır.",durationTooLong:"Video en fazla 60 dakika olabilir.",durationChecking:"Video bilgisi okunuyor. Birkaç saniye bekleyip tekrar dene.",largeVideoArchiveSkipped:"Analiz tamamlandı ancak video çok büyük olduğu için cihazına arşivlenmedi. Sohbetin ve analiz raporun kayıtlı.",localOnly:"Video kareleri cihazında çıkarılır; yalnızca seçilen görseller AI'ya gönderilir.",analysisUnavailable:"Video analizi henüz etkin değil.",chatUnavailable:"Sohbet henüz etkin değil.",chooseAgain:"Başka video seç",login:"Giriş yap",register:"Kayıt ol",loginTitle:"Hesabına giriş yap",registerTitle:"Yeni hesap oluştur",loginDescription:"Kullanıcı adı ve şifreni gir.",registerDescription:"Yeni hesabını oluştur.",username:"Kullanıcı adı",usernamePlaceholder:"Kullanıcı adını gir",password:"Şifre",passwordPlaceholder:"Şifreni gir",authNote:"E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.",authUnavailable:"Giriş veya kayıt başarısız oldu.",logout:"Çıkış yap",welcome:"Hoş geldin",usernameInvalid:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",usernameTaken:"Bu kullanıcı adı alınmış. Başka bir kullanıcı adı dene.",invalidCredentials:"Kullanıcı adı veya şifre hatalı.",signupSuccess:"Hesabın oluşturuldu.",loginSuccess:"Giriş yaptın.",logoutSuccess:"Çıkış yaptın.",authError:"İşlem tamamlanamadı. Bilgilerini kontrol edip tekrar dene.",accountSettings:"Hesap ayarları",settingsDescription:"Kullanıcı adını veya şifreni buradan değiştirebilirsin.",edit:"Düzenle",newUsername:"Yeni kullanıcı adı",oldPassword:"Eski şifre",repeatPassword:"Yeni şifre tekrarı",cancel:"İptal",save:"Kaydet",newPassword:"Yeni şifre",passwordOptional:"Değiştirmek istemiyorsan boş bırak",saveChanges:"Değişiklikleri kaydet",settingsHint:"Şifre alanını boş bırakırsan şifren değişmez.",settingsSaved:"Hesap bilgilerin güncellendi.",settingsNoChanges:"Değiştirmek istediğin bir bilgi gir.",settingsUsernameError:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",settingsEmailConfirm:"Kullanıcı adı değişikliği Supabase tarafında onay bekliyor. E-posta değişikliği onayını kapatman gerekiyor.",adminPanel:"Yönetim",adminTitle:"Yönetim paneli",adminSubtitle:"Hesapları ve erişimleri yönet.",adminRefresh:"Yenile",adminSearch:"Kullanıcı ara...",adminUsers:"Kullanıcılar",adminAnnouncements:"Duyurular",adminTotal:"Toplam hesap",adminBanned:"Banlı hesap",adminAdmins:"Yönetici",adminUsername:"Kullanıcı adı",adminCreated:"Kayıt tarihi",adminLastSeen:"Son giriş",adminStatus:"Durum",adminActions:"İşlemler",adminActive:"Aktif",adminBannedStatus:"Banlı",adminAdminStatus:"Admin",adminBan:"Banla",adminUnban:"Banı kaldır",adminChangeDuration:"Süreyi / Sebebi Değiştir",adminChangeDurationOnly:"Süreyi değiştir",adminChangeReasonOnly:"Sebebi değiştir",adminDelete:"Hesabı sil",adminDuration:"Ban süresi",adminManual:"Manuel ayarlama",adminOneDay:"1 gün",adminSevenDays:"7 gün",adminUnlimited:"Süresiz",adminDurationHelp:"m = ay (30 gün), d = gün (24 saat), h = saat. Örn: 1m 2d 15h",adminDurationInvalid:"Geçersiz süre. Örn: 1m 2d 15h",adminReason:"Sebep / not",adminReasonPlaceholder:"İşlem nedenini yaz...",adminCancel:"Vazgeç",adminApply:"Onayla",adminDeleteConfirm:"Bu hesabı kalıcı olarak silmek istediğine emin misin?",adminBanConfirm:"Bu kullanıcıya belirtilen süre boyunca ban uygulansın mı?",adminUnbanConfirm:"Bu kullanıcının banı kaldırılsın mı?",adminNoUsers:"Kullanıcı bulunamadı.",adminNever:"Hiç",adminDone:"İşlem tamamlandı.",adminAnalysisLogs:"Analiz logları",adminGeminiUsage:"Gemini kota takibi",adminUsageNote:"Başarılı VANTAGE isteklerine göre hesaplanır; Google canlı kotası değildir.",adminUsageLoading:"Kota verileri yükleniyor...",adminUsageDisclaimer:"Günlük sayaç son 24 saati kapsar. Limiti bilinmeyen modellerde kalan kota hesaplanamaz.",adminUsageMinute:"Dakikalık",adminUsageDaily:"Günlük (son 24 saat)",adminUsageUsed:"Kullanılan",adminUsageRemaining:"Kalan",adminUsageLimit:"Başlangıç limiti",adminUsageChat:"Sohbet",adminUsageAnalysis:"Video analizi",adminUsageUnknown:"Limit tanımlı değil",adminUsageModel:"MODEL",adminUsageTracked:"İzleniyor",adminUsageRequests:"istek",adminUsageConsumed:"kullanıldı",adminUsageMinuteHint:"Her 60 saniyelik pencere",adminUsageDailyHint:"Son 24 saat",adminUsageNoLimit:"Bu model için limit bilgisi girilmemiş.",adminUsageNoData:"Henüz izlenen model verisi yok.",adminLogDate:"Tarih",adminLogUser:"Kullanıcı",adminLogFile:"Video",adminLogStatus:"Durum",adminLogDuration:"Süre",adminLogDetails:"Detay",adminLogsEmpty:"Henüz analiz kaydı yok.",adminEndsAt:"Ban bitişi",adminReasonLabel:"Sebep",adminMultiAccount:"Çoklu hesap"
+  language:"Dil",analysisModeLabel:"Analiz modu",detailedMode:"Detaylı",detailedModeHint:"Daha fazla ayrıntı",quickMode:"Hızlı",quickModeHint:"Daha kısa sürer",title:"Maç analizi",intro:"Videonu yükle ve başlat.",chooseVideo:"Video seç",dropVideo:'Videoyu buraya sürükle veya <u>bilgisayarından seç</u>',fileTypes:"MP4, MOV veya WEBM · En fazla 2 GB",remove:"Kaldır",analyze:"Analizi başlat",setupNote:"Önce bir video seç.",videoReview:"Video",analysisPending:"Bekliyor",importantMoments:"Önemli anlar",momentsEmpty:"",noPins:"Henüz işaret yok.",reviewNotes:"Video notları",reviewDescription:"Önemli anlar burada görünür.",coachChat:"Vantage AI Coach",coachEyebrow:"OYUN KOÇU",friendlyMode:"Samimi",professionalMode:"Profesyonel",personalityRequired:"Önce sohbet tarzını seç.",personalitySetupTitle:"Sohbet tarzı",personalitySetupDescription:"İstediğin tarzı seç. Sonra değiştirebilirsin.",personalitySetupFriendly:"Samimi",personalitySetupProfessional:"Profesyonel",personalitySetupFriendlyHint:"Günlük ve rahat.",personalitySetupProfessionalHint:"Kısa ve taktik odaklı.",newChatLabel:"Yeni sohbet",coachSubtitle:"VALORANT OYUN KOÇUN",chatHistoryTitle:"Mesajlar",notConnected:"Gemini hazır",coachIntro:"Önce maç videonu yükle. Analiz tamamlandığında sorularını cevaplayabilirim.",analyzing:"Video analiz ediliyor...",readyToAnalyze:"Video hazır. Analizi başlatabilirsin.",analysisStarting:"Hazırlanıyor...",analysisProcessing:"Video inceleniyor...",analysisDurationNote:"Süre, video ve bağlantı hızına göre değişir.",analysisDone:"Bitti.",resumeAnalysisTitle:"Devam edelim mi?",resumeAnalysisDescription:"Önceki videon bu cihazda duruyor. Kaldığın yerden devam edilsin mi?",resumeAnalysisNo:"Hayır",resumeAnalysisYes:"Evet, devam et",analysisFailed:"Video açılamadı. Tekrar deneyebilirsin.",analysisTitle:"Maç notları",chatLocked:"Mesaj...",chatTimeout:"Yanıt zaman aşımına uğradı. Tekrar deneyebilirsin.",chatSending:"Yanıt hazırlanıyor...",chatLogin:"Sohbet için önce giriş yap.",chatError:"Mesaj gönderilemedi. Biraz sonra tekrar dene.",chatEmpty:"Bir mesaj yaz.",chatPlaceholder:"Mesaj...",send:"Gönder",disclaimer:"Riot Games ile bağlantısı olmayan topluluk projesi.",invalid:"Lütfen MP4, MOV veya WEBM video seç.",tooLarge:"Video, Gemini'nin teknik sınırı olan 2 GB'ı aşamaz.",capacityError:"Şu an yoğunluk var. Birkaç dakika sonra tekrar dene. Videon silinmedi.",memoryError:"Bellek yetersiz. Diğer sekmeleri kapatıp tekrar dene.",durationTooLong:"Video en fazla 60 dakika olabilir.",durationChecking:"Video bilgisi okunuyor. Birkaç saniye bekleyip tekrar dene.",largeVideoArchiveSkipped:"Analiz tamamlandı ancak video çok büyük olduğu için cihazına arşivlenmedi. Sohbetin ve analiz raporun kayıtlı.",localOnly:"Görüntüler cihazında hazırlanır. Yalnızca seçilen kareler gönderilir.",analysisUnavailable:"Video analizi şu an kullanılamıyor.",chatUnavailable:"Sohbet henüz etkin değil.",chooseAgain:"Başka video seç",login:"Giriş yap",register:"Kayıt ol",loginTitle:"Giriş yap",registerTitle:"Hesap oluştur",loginDescription:"Kullanıcı adını ve şifreni yaz.",registerDescription:"Yeni bir hesap aç.",username:"Kullanıcı adı",usernamePlaceholder:"Kullanıcı adını gir",password:"Şifre",passwordPlaceholder:"Şifreni gir",authNote:"E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.",authUnavailable:"Giriş yapılamadı.",logout:"Çıkış yap",welcome:"Giriş başarılı",usernameInvalid:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",usernameTaken:"Bu kullanıcı adı dolu. Başka bir tane dene.",invalidCredentials:"Kullanıcı adı veya şifre hatalı.",signupSuccess:"Hesap açıldı.",loginSuccess:"Giriş yapıldı.",logoutSuccess:"Çıkış yapıldı.",authError:"Olmadı. Bilgilerini kontrol et.",accountSettings:"Hesap",settingsDescription:"Kullanıcı adını ve şifreni buradan değiştir.",edit:"Düzenle",newUsername:"Yeni kullanıcı adı",oldPassword:"Eski şifre",repeatPassword:"Yeni şifre tekrarı",cancel:"İptal",save:"Kaydet",newPassword:"Yeni şifre",passwordOptional:"Değiştirmek istemiyorsan boş bırak",saveChanges:"Değişiklikleri kaydet",settingsHint:"Şifre alanını boş bırakırsan şifren değişmez.",settingsSaved:"Kaydedildi.",settingsNoChanges:"Önce bir değişiklik yap.",settingsUsernameError:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",settingsEmailConfirm:"Kullanıcı adı değişikliği Supabase tarafında onay bekliyor. E-posta değişikliği onayını kapatman gerekiyor.",adminPanel:"Yönetim",adminTitle:"Yönetim paneli",adminSubtitle:"Hesapları ve erişimleri yönet.",adminRefresh:"Yenile",adminSearch:"Kullanıcı ara...",adminUsers:"Kullanıcılar",adminAnnouncements:"Duyurular",adminTotal:"Toplam hesap",adminBanned:"Banlı hesap",adminAdmins:"Yönetici",adminUsername:"Kullanıcı adı",adminCreated:"Kayıt tarihi",adminLastSeen:"Son giriş",adminStatus:"Durum",adminActions:"İşlemler",adminActive:"Aktif",adminBannedStatus:"Banlı",adminAdminStatus:"Admin",adminBan:"Banla",adminUnban:"Banı kaldır",adminChangeDuration:"Süreyi / Sebebi Değiştir",adminChangeDurationOnly:"Süreyi değiştir",adminChangeReasonOnly:"Sebebi değiştir",adminDelete:"Hesabı sil",adminDuration:"Ban süresi",adminManual:"Manuel ayarlama",adminOneDay:"1 gün",adminSevenDays:"7 gün",adminUnlimited:"Süresiz",adminDurationHelp:"m = ay (30 gün), d = gün (24 saat), h = saat. Örn: 1m 2d 15h",adminDurationInvalid:"Geçersiz süre. Örn: 1m 2d 15h",adminReason:"Sebep / not",adminReasonPlaceholder:"İşlem nedenini yaz...",adminCancel:"Vazgeç",adminApply:"Onayla",adminDeleteConfirm:"Bu hesabı kalıcı olarak silmek istediğine emin misin?",adminBanConfirm:"Bu kullanıcıya belirtilen süre boyunca ban uygulansın mı?",adminUnbanConfirm:"Bu kullanıcının banı kaldırılsın mı?",adminNoUsers:"Kullanıcı bulunamadı.",adminNever:"Hiç",adminDone:"İşlem tamamlandı.",adminAnalysisLogs:"Analiz logları",adminGeminiUsage:"Gemini kota takibi",adminUsageNote:"Başarılı VANTAGE isteklerine göre hesaplanır; Google canlı kotası değildir.",adminUsageLoading:"Kota verileri yükleniyor...",adminUsageDisclaimer:"Günlük sayaç son 24 saati kapsar. Limiti bilinmeyen modellerde kalan kota hesaplanamaz.",adminUsageMinute:"Dakikalık",adminUsageDaily:"Günlük (son 24 saat)",adminUsageUsed:"Kullanılan",adminUsageRemaining:"Kalan",adminUsageLimit:"Başlangıç limiti",adminUsageChat:"Sohbet",adminUsageAnalysis:"Video analizi",adminUsageUnknown:"Limit tanımlı değil",adminUsageModel:"MODEL",adminUsageTracked:"İzleniyor",adminUsageRequests:"istek",adminUsageConsumed:"kullanıldı",adminUsageMinuteHint:"Her 60 saniyelik pencere",adminUsageDailyHint:"Son 24 saat",adminUsageNoLimit:"Bu model için limit bilgisi girilmemiş.",adminUsageNoData:"Henüz izlenen model verisi yok.",adminLogDate:"Tarih",adminLogUser:"Kullanıcı",adminLogFile:"Video",adminLogStatus:"Durum",adminLogDuration:"Süre",adminLogDetails:"Detay",adminLogsEmpty:"Henüz analiz kaydı yok.",adminEndsAt:"Ban bitişi",adminReasonLabel:"Sebep",adminMultiAccount:"Çoklu hesap"
  },
  en:{
-  language:"Language",analysisModeLabel:"Analysis mode",detailedMode:"Detailed",detailedModeHint:"More comprehensive review",quickMode:"Quick",quickModeHint:"Fewer frames, shorter wait",title:"Analyze your match",intro:"Upload your gameplay video. After analysis, you'll see key moments and areas to improve here.",chooseVideo:"Choose a video",dropVideo:'Drag a video here or <u>choose from your computer</u>',fileTypes:"MP4, MOV or WEBM · Up to 2 GB",remove:"Remove",analyze:"Start analysis",setupNote:"Select a video, then start the analysis.",videoReview:"Video",analysisPending:"Not analysed",importantMoments:"Key moments",momentsEmpty:"",noPins:"No marked moments.",reviewNotes:"Video notes",reviewDescription:"Timestamps for notable moments in the video appear here.",coachChat:"Vantage AI Coach",coachEyebrow:"GAME COACH",friendlyMode:"Friendly",professionalMode:"Professional",personalityRequired:"Before starting the analysis, choose Friendly or Professional mode in the chat section.",personalitySetupTitle:"How should your coach talk?",personalitySetupDescription:"Pick how you want your coach to speak. You can change this later in the chat.",personalitySetupFriendly:"Casual",personalitySetupProfessional:"Focused",personalitySetupFriendlyHint:"Relaxed and natural.",personalitySetupProfessionalHint:"Clear, brief and focused on the game.",newChatLabel:"New chat",coachSubtitle:"YOUR VALORANT GAME COACH",chatHistoryTitle:"Messages",notConnected:"Gemini ready",coachIntro:"Upload your match video first. Once the analysis is complete, I can answer your questions.",analyzing:"Analysing video...",readyToAnalyze:"Video is ready. Start the analysis when you are ready.",analysisStarting:"Preparing video...",analysisProcessing:"Reviewing the match footage...",analysisDurationNote:"Analysis time may vary depending on your internet speed.",analysisDone:"Analysis complete.",resumeAnalysisTitle:"Continue your previous analysis?",resumeAnalysisDescription:"Your unfinished video is saved on this device. Would you like to resume the same analysis request?",resumeAnalysisNo:"No",resumeAnalysisYes:"Yes, continue",analysisFailed:"The video could not be analysed. Check the video and try again.",analysisTitle:"Notable visual findings",chatLocked:"Message...",chatTimeout:"The request timed out. Please try again.",chatSending:"Preparing a reply...",chatLogin:"Log in to use the chat.",chatError:"Your message could not be sent. Try again shortly.",chatEmpty:"Write a message.",chatPlaceholder:"Message...",send:"Send",disclaimer:"Community project, not affiliated with Riot Games.",invalid:"Choose an MP4, MOV or WEBM video.",tooLarge:"The video cannot exceed Gemini's technical limit of 2 GB.",capacityError:"VANTAGE servers or storage resources are currently under heavy load, so the video analysis could not be completed. Your video has not been deleted; please try again in a few minutes.",memoryError:"Your browser ran out of memory while processing this video. Close other tabs and try again, or split the video into smaller parts.",durationTooLong:"The video must be 60 minutes or shorter.",durationChecking:"Video metadata is still loading. Wait a few seconds and try again.",largeVideoArchiveSkipped:"Analysis completed, but this video was too large to archive on this device. Your chat and analysis report are saved.",localOnly:"Frames are extracted on your device; only selected images are sent to the AI.",analysisUnavailable:"Video analysis is currently unavailable.",chatUnavailable:"Chat is currently unavailable.",chooseAgain:"Choose another video",login:"Log in",register:"Sign up",loginTitle:"Log in to your account",registerTitle:"Create a new account",loginDescription:"Enter your username and password.",registerDescription:"Create your account.",username:"Username",usernamePlaceholder:"Enter your username",password:"Password",passwordPlaceholder:"Enter your password",authNote:"No email address is needed. Continue with a username and password.",authUnavailable:"Login or sign-up failed.",logout:"Log out",welcome:"Welcome",usernameInvalid:"Username must be 3-20 characters using letters, numbers or underscores.",usernameTaken:"That username is already taken. Choose another.",invalidCredentials:"Username or password is incorrect.",signupSuccess:"Your account has been created.",loginSuccess:"You are logged in.",logoutSuccess:"You are logged out.",authError:"Could not complete the request. Check your details and try again.",accountSettings:"Account settings",settingsDescription:"Change your username or password here.",edit:"Edit",newUsername:"New username",oldPassword:"Current password",repeatPassword:"Repeat new password",cancel:"Cancel",save:"Save",newPassword:"New password",passwordOptional:"Leave blank to keep your current password",saveChanges:"Save changes",settingsHint:"Leave the password field blank to keep your current password.",settingsSaved:"Your account details have been updated.",settingsNoChanges:"Enter at least one change.",settingsUsernameError:"Username must be 3-20 characters using letters, numbers or underscores.",settingsEmailConfirm:"The username change is awaiting Supabase confirmation. Email-change confirmation must be disabled.",adminPanel:"Admin",adminTitle:"Admin panel",adminSubtitle:"Manage accounts and access.",adminRefresh:"Refresh",adminSearch:"Search users...",adminUsers:"Users",adminAnnouncements:"Announcements",adminTotal:"Total accounts",adminBanned:"Banned",adminAdmins:"Admins",adminUsername:"Username",adminCreated:"Created",adminLastSeen:"Last sign-in",adminStatus:"Status",adminActions:"Actions",adminActive:"Active",adminBannedStatus:"Banned",adminAdminStatus:"Admin",adminBan:"Ban",adminUnban:"Unban",adminChangeDuration:"Change Duration / Reason",adminChangeDurationOnly:"Change duration",adminChangeReasonOnly:"Change reason",adminDelete:"Delete account",adminDuration:"Ban duration",adminManual:"Manual adjustment",adminOneDay:"1 day",adminSevenDays:"7 days",adminUnlimited:"Indefinite",adminDurationHelp:"m = month (30 days), d = day (24 hours), h = hour. Example: 1m 2d 15h",adminDurationInvalid:"Invalid duration. Example: 1m 2d 15h",adminReason:"Reason / note",adminReasonPlaceholder:"Enter a reason...",adminCancel:"Cancel",adminApply:"Confirm",adminDeleteConfirm:"Permanently delete this account?",adminBanConfirm:"Apply a ban for the selected duration?",adminUnbanConfirm:"Remove this user's ban?",adminNoUsers:"No users found.",adminNever:"Never",adminDone:"Action completed.",adminAnalysisLogs:"Analysis Logs",adminGeminiUsage:"Gemini quota tracking",adminUsageNote:"Calculated from successful VANTAGE requests; not Google live quota.",adminUsageLoading:"Loading quota data...",adminUsageDisclaimer:"Daily counter covers the last 24 hours. Remaining quota cannot be calculated for models with unknown limits.",adminUsageMinute:"Per minute",adminUsageDaily:"Daily (last 24 hours)",adminUsageUsed:"Used",adminUsageRemaining:"Remaining",adminUsageLimit:"Starting limit",adminUsageChat:"Chat",adminUsageAnalysis:"Video analysis",adminUsageUnknown:"No limit set",adminUsageModel:"MODEL",adminUsageTracked:"TRACKED",adminUsageRequests:"requests",adminUsageConsumed:"used",adminUsageMinuteHint:"Each 60-second window",adminUsageDailyHint:"Last 24 hours",adminUsageNoLimit:"No limit information is configured for this model.",adminUsageNoData:"No tracked model data yet.",adminLogDate:"Date",adminLogUser:"User",adminLogFile:"Video",adminLogStatus:"Status",adminLogDuration:"Duration",adminLogDetails:"Details",adminLogsEmpty:"No analysis logs yet.",adminEndsAt:"Ban ends",adminReasonLabel:"Reason",adminMultiAccount:"Multiple accounts"
+  language:"Language",analysisModeLabel:"Analysis mode",detailedMode:"Detailed",detailedModeHint:"More detail",quickMode:"Quick",quickModeHint:"Faster review",title:"Analyze your match",intro:"Upload a video and start.",chooseVideo:"Choose a video",dropVideo:'Drag a video here or <u>choose from your computer</u>',fileTypes:"MP4, MOV or WEBM · Up to 2 GB",remove:"Remove",analyze:"Start analysis",setupNote:"Choose a video first.",videoReview:"Video",analysisPending:"Waiting",importantMoments:"Key moments",momentsEmpty:"",noPins:"No markers yet.",reviewNotes:"Video notes",reviewDescription:"Key moments will appear here.",coachChat:"Vantage AI Coach",coachEyebrow:"GAME COACH",friendlyMode:"Friendly",professionalMode:"Professional",personalityRequired:"Before starting the analysis, choose Friendly or Professional mode in the chat section.",personalitySetupTitle:"How should your coach talk?",personalitySetupDescription:"Pick how you want your coach to speak. You can change this later in the chat.",personalitySetupFriendly:"Casual",personalitySetupProfessional:"Focused",personalitySetupFriendlyHint:"Relaxed and natural.",personalitySetupProfessionalHint:"Clear, brief and focused on the game.",newChatLabel:"New chat",coachSubtitle:"YOUR VALORANT GAME COACH",chatHistoryTitle:"Messages",notConnected:"Gemini ready",coachIntro:"Upload your match video first. Once the analysis is complete, I can answer your questions.",analyzing:"Analysing video...",readyToAnalyze:"Video is ready. Start the analysis when you are ready.",analysisStarting:"Preparing...",analysisProcessing:"Reviewing video...",analysisDurationNote:"Time depends on video length and connection.",analysisDone:"Done.",resumeAnalysisTitle:"Continue?",resumeAnalysisDescription:"Your previous video is saved on this device. Pick up where you left off?",resumeAnalysisNo:"No",resumeAnalysisYes:"Yes, continue",analysisFailed:"Could not open the video. Try again.",analysisTitle:"Match notes",chatLocked:"Message...",chatTimeout:"The request timed out. Please try again.",chatSending:"Preparing a reply...",chatLogin:"Log in to use the chat.",chatError:"Your message could not be sent. Try again shortly.",chatEmpty:"Write a message.",chatPlaceholder:"Message...",send:"Send",disclaimer:"Community project, not affiliated with Riot Games.",invalid:"Choose an MP4, MOV or WEBM video.",tooLarge:"The video cannot exceed Gemini's technical limit of 2 GB.",capacityError:"Things are busy right now. Try again in a few minutes. Your video is safe.",memoryError:"Not enough memory. Close other tabs and try again.",durationTooLong:"The video must be 60 minutes or shorter.",durationChecking:"Video metadata is still loading. Wait a few seconds and try again.",largeVideoArchiveSkipped:"Analysis completed, but this video was too large to archive on this device. Your chat and analysis report are saved.",localOnly:"Frames are prepared on your device. Only selected frames are sent.",analysisUnavailable:"Video analysis is unavailable right now.",chatUnavailable:"Chat is currently unavailable.",chooseAgain:"Choose another video",login:"Log in",register:"Sign up",loginTitle:"Log in",registerTitle:"Create account",loginDescription:"Enter your username and password.",registerDescription:"Create your account.",username:"Username",usernamePlaceholder:"Enter your username",password:"Password",passwordPlaceholder:"Enter your password",authNote:"No email address is needed. Continue with a username and password.",authUnavailable:"Could not log in.",logout:"Log out",welcome:"Signed in",usernameInvalid:"Username must be 3-20 characters using letters, numbers or underscores.",usernameTaken:"That username is already taken. Choose another.",invalidCredentials:"Username or password is incorrect.",signupSuccess:"Account created.",loginSuccess:"Signed in.",logoutSuccess:"Signed out.",authError:"That didn't work. Check your details.",accountSettings:"Account",settingsDescription:"Change your username or password.",edit:"Edit",newUsername:"New username",oldPassword:"Current password",repeatPassword:"Repeat new password",cancel:"Cancel",save:"Save",newPassword:"New password",passwordOptional:"Leave blank to keep your current password",saveChanges:"Save changes",settingsHint:"Leave the password field blank to keep your current password.",settingsSaved:"Saved.",settingsNoChanges:"Make a change first.",settingsUsernameError:"Username must be 3-20 characters using letters, numbers or underscores.",settingsEmailConfirm:"The username change is awaiting Supabase confirmation. Email-change confirmation must be disabled.",adminPanel:"Admin",adminTitle:"Admin panel",adminSubtitle:"Manage accounts and access.",adminRefresh:"Refresh",adminSearch:"Search users...",adminUsers:"Users",adminAnnouncements:"Announcements",adminTotal:"Total accounts",adminBanned:"Banned",adminAdmins:"Admins",adminUsername:"Username",adminCreated:"Created",adminLastSeen:"Last sign-in",adminStatus:"Status",adminActions:"Actions",adminActive:"Active",adminBannedStatus:"Banned",adminAdminStatus:"Admin",adminBan:"Ban",adminUnban:"Unban",adminChangeDuration:"Change Duration / Reason",adminChangeDurationOnly:"Change duration",adminChangeReasonOnly:"Change reason",adminDelete:"Delete account",adminDuration:"Ban duration",adminManual:"Manual adjustment",adminOneDay:"1 day",adminSevenDays:"7 days",adminUnlimited:"Indefinite",adminDurationHelp:"m = month (30 days), d = day (24 hours), h = hour. Example: 1m 2d 15h",adminDurationInvalid:"Invalid duration. Example: 1m 2d 15h",adminReason:"Reason / note",adminReasonPlaceholder:"Enter a reason...",adminCancel:"Cancel",adminApply:"Confirm",adminDeleteConfirm:"Permanently delete this account?",adminBanConfirm:"Apply a ban for the selected duration?",adminUnbanConfirm:"Remove this user's ban?",adminNoUsers:"No users found.",adminNever:"Never",adminDone:"Action completed.",adminAnalysisLogs:"Analysis Logs",adminGeminiUsage:"Gemini quota tracking",adminUsageNote:"Calculated from successful VANTAGE requests; not Google live quota.",adminUsageLoading:"Loading quota data...",adminUsageDisclaimer:"Daily counter covers the last 24 hours. Remaining quota cannot be calculated for models with unknown limits.",adminUsageMinute:"Per minute",adminUsageDaily:"Daily (last 24 hours)",adminUsageUsed:"Used",adminUsageRemaining:"Remaining",adminUsageLimit:"Starting limit",adminUsageChat:"Chat",adminUsageAnalysis:"Video analysis",adminUsageUnknown:"No limit set",adminUsageModel:"MODEL",adminUsageTracked:"TRACKED",adminUsageRequests:"requests",adminUsageConsumed:"used",adminUsageMinuteHint:"Each 60-second window",adminUsageDailyHint:"Last 24 hours",adminUsageNoLimit:"No limit information is configured for this model.",adminUsageNoData:"No tracked model data yet.",adminLogDate:"Date",adminLogUser:"User",adminLogFile:"Video",adminLogStatus:"Status",adminLogDuration:"Duration",adminLogDetails:"Details",adminLogsEmpty:"No analysis logs yet.",adminEndsAt:"Ban ends",adminReasonLabel:"Reason",adminMultiAccount:"Multiple accounts"
  }
  };
  let lang="en",url=null,timer,authMode="login",analysisMode="detailed";
@@ -29,8 +29,8 @@ function debugLog(level,event,details){
   if([429,502,503,504].includes(status)||/http (429|502|503|504)|too many requests|resource exhausted|overloaded|temporarily unavailable|capacity|high demand|server is busy/.test(message))return "capacity";
   return null;
  }
- window.addEventListener("error",e=>debugLog("error","Yakalanmamış JavaScript hatası",{message:e.message,file:e.filename,line:e.lineno,column:e.colno,stack:e.error?.stack}));
- window.addEventListener("unhandledrejection",e=>debugLog("error","Yakalanmamış Promise hatası",describeError(e.reason)));
+ window.addEventListener("error",e=>debugLog("error","js:error",{message:e.message,file:e.filename,line:e.lineno,column:e.colno,stack:e.error?.stack}));
+ window.addEventListener("unhandledrejection",e=>debugLog("error","promise:error",describeError(e.reason)));
   function notify(msg){const adminModal=$("#adminActionModal");if(adminModal&&!adminModal.hidden){let notice=$("#adminInlineNotice",adminModal);if(!notice){notice=document.createElement("div");notice.id="adminInlineNotice";notice.className="admin-inline-notice";notice.setAttribute("role","alert");$("#adminActionForm",adminModal).prepend(notice);}notice.textContent=msg;notice.classList.remove("is-visible");void notice.offsetWidth;notice.classList.add("is-visible");return;}toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
  function setLanguage(value){
   lang=value==="en"?"en":"tr";try{localStorage.setItem("vantage_language",lang);}catch{}document.documentElement.lang=lang;document.title=lang==="tr"?"VANTAGE — Maç Analizi":"VANTAGE — Match Review";
@@ -70,7 +70,7 @@ function debugLog(level,event,details){
  $("#analysisModeConfirm").addEventListener("click",()=>{
   if(!pendingAnalysisMode||!input.files[0]||analysisBusy||analysisReady)return;
   analysisMode=pendingAnalysisMode;closeAnalysisModeModal();
-  debugLog("info","Analiz modu seçildi",{mode:analysisMode});
+  debugLog("info","analysis:mode",{mode:analysisMode});
   startVideoAnalysis(input.files[0]);
  });
  $("#analysisModeModal").addEventListener("click",event=>{if(event.target.id==="analysisModeModal")closeAnalysisModeModal();});
@@ -83,7 +83,7 @@ function debugLog(level,event,details){
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);selectedVideoDuration=null;
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
   $("#fileRow").hidden=false;$("#analysisModeWrap").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");$("#setupNote").hidden=true;
-  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","Video metadata arka planda alındı",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","Video önizleme metadata okunamadı; analiz başlatılırken kontrol edilecek.");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","video:metadata",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","video:metadata-pending");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
 function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
  function syncVideoControls(){
@@ -139,7 +139,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  async function callAiCoach(payload,timeoutMs=148000){
   if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
   const action=payload?.action||"unknown",started=Date.now();
-  debugLog("info","Edge Function isteği başladı",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
+  debugLog("info","edge:start",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
   let timer,stopped=false;
   try{
    const result=await Promise.race([(async()=>{
@@ -149,7 +149,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      response=await supabaseClient.functions.invoke("ai-coach",{body:payload});
      if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
      if(response.data?.status!=="processing")return response;
-     debugLog("info","Sunucudaki analiz isteğinin tamamlanması bekleniyor.",{action,attempt:attempt+1});
+     debugLog("info","edge:wait",{action,attempt:attempt+1});
      await new Promise(resolve=>setTimeout(resolve,2000));
     }
     throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");
@@ -158,14 +158,14 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(error){
     let detail=error.message||"Edge Function hatası.",responseBody=null;
     if(error.context?.clone){try{responseBody=await error.context.clone().json();}catch{try{responseBody=await error.context.clone().text();}catch{}}}
-    debugLog("error","Edge Function HTTP/çağrı hatası",{action,durationMs:Date.now()-started,status:error.context?.status||null,statusText:error.context?.statusText||null,message:detail,response:responseBody});
+    debugLog("error","edge:http-error",{action,durationMs:Date.now()-started,status:error.context?.status||null,statusText:error.context?.statusText||null,message:detail,response:responseBody});
     if(responseBody&&typeof responseBody==="object")detail=responseBody.error||responseBody.message||detail;
     throw new Error(detail);
    }
-   if(data?.error){debugLog("error","Edge Function hata döndürdü",{action,durationMs:Date.now()-started,code:data.code||null,model:data.model||null,httpStatus:data.httpStatus||null,geminiElapsedMs:data.elapsedMs||null,geminiError:data.code?data.error:null,response:data});throw new Error(data.error);}
-   debugLog("info","Edge Function isteği tamamlandı",{action,durationMs:Date.now()-started,responseFields:Object.keys(data||{})});
+   if(data?.error){debugLog("error","edge:error",{action,durationMs:Date.now()-started,code:data.code||null,model:data.model||null,httpStatus:data.httpStatus||null,geminiElapsedMs:data.elapsedMs||null,geminiError:data.code?data.error:null,response:data});throw new Error(data.error);}
+   debugLog("info","edge:done",{action,durationMs:Date.now()-started,responseFields:Object.keys(data||{})});
    return data||{};
-  }catch(error){debugLog("error","Edge Function exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
+  }catch(error){debugLog("error","edge:exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
   finally{clearTimeout(timer);}
  }
  async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal,accessToken){
@@ -234,7 +234,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  }
  async function uploadVideoToGemini(file,segmentStart=0,segmentEnd=selectedVideoDuration||0){
   const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
-  debugLog("info","Güvenli Edge Function üzerinden Gemini video aktarımı başladı",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → VANTAGE Edge Function → Gemini"});
+  debugLog("info","upload:start",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → VANTAGE Edge Function → Gemini"});
 
   const {data:init,error:initError}=await supabaseClient.functions.invoke("video-analysis",{
    body:{action:"start",mimeType,size:file.size}
@@ -250,7 +250,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const downlink=Number(connection?.downlink)||0,effectiveType=String(connection?.effectiveType||"").toLowerCase();
   const initialTarget=effectiveType==="2g"||effectiveType==="slow-2g"||downlink>0&&downlink<3?minimumChunkSize:downlink>=15?32*1024*1024:16*1024*1024;
   let chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,initialTarget));
-  debugLog("info","İnternet bağlantısına göre aktarım parçası seçildi",{effectiveType:effectiveType||"unknown",downlinkMbps:downlink||null,chunkSizeMB:Number((chunkSize/1048576).toFixed(1)),serverGranularityMB:Number((serverGranularity/1048576).toFixed(1))});
+  debugLog("info","upload:chunk-size",{effectiveType:effectiveType||"unknown",downlinkMbps:downlink||null,chunkSizeMB:Number((chunkSize/1048576).toFixed(1)),serverGranularityMB:Number((serverGranularity/1048576).toFixed(1))});
   if(chunkSize>32*1024*1024)throw new Error("Gemini sunucusunun istediği parça boyutu desteklenen aktarım sınırını aşıyor.");
   let uploaded=0,lastLoggedPercent=-1,lastUiPercent=-1,lastUiUpdate=0,chunkNumber=0;
   const signal=activeAnalysisController?.signal;
@@ -272,15 +272,15 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      lastError=error;
      if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
      const retryable=!error.status||[408,429,500,502,503,504].includes(error.status);
-     debugLog("warn","Gemini aktarım parçası başarısız",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
+     debugLog("warn","upload:chunk-error",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
      if(!retryable||attempt===3)break;
      try{
       const state=await queryGeminiUploadOffset(init.uploadUrl,file.size,uploadAccessToken),serverOffset=state.received;
-      debugLog("info","Kesilen aktarımın sunucu konumu doğrulandı",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
+      debugLog("info","upload:resume-offset",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
       if(serverOffset<uploaded||serverOffset>nextOffset&&serverOffset!==file.size)throw new Error("Gemini aktarım konumu beklenen aralıkta değil.");
       if(isFinal&&serverOffset===file.size)throw new Error("Gemini son parçayı almış olabilir ancak tamamlanma yanıtı doğrulanamadı. Aynı parçayı tekrar göndermedim; videoyu yeniden seçip tekrar dene.");
       if(serverOffset>uploaded){if(serverOffset!==file.size&&serverOffset%serverGranularity!==0)throw new Error("Gemini aktarım konumu sunucu parça sınırıyla uyuşmuyor.");uploaded=serverOffset;lastError=null;recovered=true;break;}
-     }catch(statusError){if(signal?.aborted)throw new DOMException("Cancelled","AbortError");if(isFinal)throw new Error("Son video parçasının Gemini sunucusuna ulaşıp ulaşmadığı doğrulanamadı. Çift yükleme riskini önlemek için tekrar göndermedim. Videoyu yeniden seçip tekrar dene.");debugLog("warn","Gemini aktarım konumu sorgulanamadı",{message:statusError?.message||String(statusError)});}
+     }catch(statusError){if(signal?.aborted)throw new DOMException("Cancelled","AbortError");if(isFinal)throw new Error("Son video parçasının Gemini sunucusuna ulaşıp ulaşmadığı doğrulanamadı. Çift yükleme riskini önlemek için tekrar göndermedim. Videoyu yeniden seçip tekrar dene.");debugLog("warn","upload:offset-error",{message:statusError?.message||String(statusError)});}
      await new Promise(resolve=>setTimeout(resolve,900*Math.pow(2,attempt-1)));
     }
    }
@@ -290,9 +290,9 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const chunkSeconds=Math.max(0.1,(Date.now()-chunkStarted)/1000),throughputMBps=(chunk.size/1048576)/chunkSeconds;
    const desiredChunk=throughputMBps>=8?32*1024*1024:throughputMBps>=2?16*1024*1024:8*1024*1024;
    chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,Math.ceil(desiredChunk/serverGranularity)*serverGranularity));
-   debugLog("info","Gemini doğrudan aktarım parçası tamamlandı",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted,throughputMBps:Number(throughputMBps.toFixed(2)),nextChunkSizeMB:Number((chunkSize/1048576).toFixed(1))});
+   debugLog("info","upload:chunk-done",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted,throughputMBps:Number(throughputMBps.toFixed(2)),nextChunkSizeMB:Number((chunkSize/1048576).toFixed(1))});
    if(isFinal&&result?.file){
-    debugLog("info","Gemini doğrudan video yüklemesi tamamlandı",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
+    debugLog("info","upload:done",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
     const registration=await supabaseClient.functions.invoke("video-analysis",{body:{action:"finish",fileName:result.file.name,fileUri:result.file.uri,mimeType:result.file.mimeType||mimeType}});
     if(registration.error){
      let detail=registration.data?.error||"";
@@ -304,13 +304,13 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
       else if(payload)detail=JSON.stringify(payload);
      }
      if(!detail)detail=registration.error.message||"Video kullanıcı hesabına kaydedilemedi.";
-     debugLog("error","Video hesabına bağlanamadı; Edge Function yanıtı",{
+     debugLog("error","video:attach-error",{
       status:response?.status||null,
       detail:String(detail).slice(0,500)
      });
      throw new Error("Video güvenli şekilde hesaba bağlanamadı: "+detail);
     }
-    debugLog("info","Gemini video dosyası kullanıcı hesabına bağlandı",{jobId:registration.data?.jobId||null,fileName:result.file.name});
+    debugLog("info","video:attached",{jobId:registration.data?.jobId||null,fileName:result.file.name});
     return result.file;
    }
   }
@@ -366,13 +366,13 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   if(!buffer||!buffer.byteLength)throw new Error("Hazırlanan video segmenti boş döndü ("+index+").");
   const blob=new Blob([buffer],{type:"video/mp4"});
   const segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
-  debugLog("info","Video hazırlandı; ses akışı korundu",{segment:index,total,startSeconds:start,endSeconds:end,reencoded:reencode,sourceMB:Number((file.size/1048576).toFixed(1)),outputMB:Number((blob.size/1048576).toFixed(1)),framesSeen:seenFrames,nearDuplicateFramesRemoved:droppedFrames});
+  debugLog("info","video:ready",{segment:index,total,startSeconds:start,endSeconds:end,reencoded:reencode,sourceMB:Number((file.size/1048576).toFixed(1)),outputMB:Number((blob.size/1048576).toFixed(1)),framesSeen:seenFrames,nearDuplicateFramesRemoved:droppedFrames});
   return segmentFile;
  }
  function chooseCompressionHeight(file,duration){
   const mb=file.size/1048576,minutes=Math.max(1,duration/60),rate=mb/minutes;
   const height=720;
-  debugLog("info","Uyarlamalı video kalitesi seçildi",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
+  debugLog("info","video:quality",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
   return height;
  }
  function mergeSegmentAnalyses(items){
@@ -417,7 +417,7 @@ async function extractFrameIntelligence(file){
      let dataUrl=canvas.toDataURL("image/jpeg",0.48);
      if(dataUrl.length>70000){const compactCanvas=document.createElement("canvas");compactCanvas.width=480;compactCanvas.height=Math.max(1,Math.round(480*canvas.height/canvas.width));const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.34);if(dataUrl.length>70000){compactCanvas.width=360;compactCanvas.height=Math.max(1,Math.round(360*canvas.height/canvas.width));compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.24);}}
      frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl});
-     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=pct+"%";debugLog("info","Maç görüntüsü çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec});}
+     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=pct+"%";debugLog("info","frames:extract",{frame:i+1,total:times.length,timestampSeconds:sec});}
    }
    return frames;
   }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
@@ -437,14 +437,14 @@ async function extractFrameIntelligence(file){
   return {analysis:merged};
  }
  async function waitForGeminiVideo(file){
-  const started=Date.now();debugLog("info","Gemini dosya işleme bekleniyor",{fileName:file.name,maxAttempts:100,initialPollIntervalMs:1500});
+  const started=Date.now();debugLog("info","gemini:processing",{fileName:file.name,maxAttempts:100,initialPollIntervalMs:1500});
   for(let attempt=0;attempt<100;attempt++){
    const result=await callAiCoach({action:"file-status",name:file.name},30000),current=result.file||{};
-   debugLog("info","Gemini dosya durumu",{attempt:attempt+1,state:current.state||"unknown",elapsedMs:Date.now()-started});
-   if(current.state==="ACTIVE"){debugLog("info","Gemini dosyası hazır",{elapsedMs:Date.now()-started});return current;}
+   debugLog("info","gemini:status",{attempt:attempt+1,state:current.state||"unknown",elapsedMs:Date.now()-started});
+   if(current.state==="ACTIVE"){debugLog("info","gemini:ready",{elapsedMs:Date.now()-started});return current;}
    if(current.state==="FAILED"){
     const detail=current.error?.message||current.error?.details||"Gemini dosyayı işleyemedi.";
-    debugLog("error","Gemini dosyası FAILED durumunda",current);
+    debugLog("error","gemini:failed",current);
     throw new Error("Gemini video dosyasını işleyemedi: "+detail);
    }
    $("#analyzeButton").textContent="100%";
@@ -459,21 +459,21 @@ async function extractFrameIntelligence(file){
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");$("#setupNote").textContent=t("chatLogin");$("#analyzeButton").textContent=t("analyze");return;}
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   let analysisLogId=pendingRecord?.analysisLogId||null;
-  const analysisStarted=Date.now();activeAnalysisIdempotencyKey=pendingRecord?.idempotencyKey||crypto.randomUUID();if(file.size>450*1024*1024){await deletePendingAnalysis();notify(lang==="tr"?"Bu video 450 MB üzeri olduğu için yenileme sonrası devam kaydı cihazda saklanamayacak. Analiz normal şekilde yapılacak.":"This video is over 450 MB, so a local resume copy cannot be saved. Analysis will continue normally.");}else await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null,analysisLogId);debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null,resuming:!!pendingRecord});
-  const writeAnalysisLog=async(status,errorMessage="")=>{try{if(!supabaseClient)return;const {data,error}=await supabaseClient.functions.invoke("analysis-log",{body:{status,log_id:analysisLogId,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}}});if(error)throw error;if(data?.id)analysisLogId=data.id;}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
+  const analysisStarted=Date.now();activeAnalysisIdempotencyKey=pendingRecord?.idempotencyKey||crypto.randomUUID();if(file.size>450*1024*1024){await deletePendingAnalysis();notify(lang==="tr"?"Bu video 450 MB üzeri olduğu için yenileme sonrası devam kaydı cihazda saklanamayacak. Analiz normal şekilde yapılacak.":"This video is over 450 MB, so a local resume copy cannot be saved. Analysis will continue normally.");}else await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null,analysisLogId);debugLog("info","analysis:start",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null,resuming:!!pendingRecord});
+  const writeAnalysisLog=async(status,errorMessage="")=>{try{if(!supabaseClient)return;const {data,error}=await supabaseClient.functions.invoke("analysis-log",{body:{status,log_id:analysisLogId,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}}});if(error)throw error;if(data?.id)analysisLogId=data.id;}catch(logError){debugLog("warn","analysis-log:error",{message:logError?.message||String(logError)});}};
   analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();await writeAnalysisLog("processing");if(analysisLogId&&file.size<=450*1024*1024)await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null,analysisLogId);$("#analysisModeWrap").hidden=true;$("#videoPreview").pause();syncVideoControls();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#setupNote").hidden=true;$("#analyzeButton").classList.add("is-loading");
   const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
    const result=await uploadAndAnalyzeVideoSegments(file,pendingRecord);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    if(!result?.analysis)throw new Error("Gemini analiz sonucu döndürmedi.");
    const povMode=result.analysis.spectator?.mode||"unknown";
-   debugLog("info","Analiz sonucu alındı",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,combatCount:result.analysis.combatEncounters?.length||0,roundCount:result.analysis.rounds?.length||0,coachMessageLength:String(result.analysis.coachMessage||"").length,limitations:result.analysis.limitations||null});
+   debugLog("info","analysis:done",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,combatCount:result.analysis.combatEncounters?.length||0,roundCount:result.analysis.rounds?.length||0,coachMessageLength:String(result.analysis.coachMessage||"").length,limitations:result.analysis.limitations||null});
    try{localStorage.setItem("vantage_completed_analysis_"+currentAuthUser.id,activeAnalysisIdempotencyKey);}catch{}
    await deletePendingAnalysis();latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
    currentVideoChatId=createChatSession((lang==="tr"?"Maç analizi · ":"Match review · ")+file.name.slice(0,42));
    const analysedSession=chatSessions.find(item=>item.id===currentVideoChatId);if(analysedSession){analysedSession.analysis=latestAnalysisResult;analysedSession.videoName=file.name;saveChatSessions();}
-   if(file.size<=450*1024*1024){try{await saveVideoArchive(currentVideoChatId,file,result.analysis);}catch(storageError){debugLog("warn","Video cihaz depolamasına kaydedilemedi",{message:storageError?.message||String(storageError)});notify(lang==="tr"?"Analiz kaydedildi ancak video cihazına kaydedilemedi.":"Analysis saved, but the video could not be stored on this device.");}}else{debugLog("warn","Büyük video cihaz arşivine alınmadı; sıkıştırılmış parça arşivi sonraki aşamada eklenecek",{sizeMB:Number((file.size/1048576).toFixed(2))});notify(t("largeVideoArchiveSkipped"));}
+   if(file.size<=450*1024*1024){try{await saveVideoArchive(currentVideoChatId,file,result.analysis);}catch(storageError){debugLog("warn","local-save:error",{message:storageError?.message||String(storageError)});notify(lang==="tr"?"Analiz kaydedildi ancak video cihazına kaydedilemedi.":"Analysis saved, but the video could not be stored on this device.");}}else{debugLog("warn","Büyük video cihaz arşivine alınmadı; sıkıştırılmış parça arşivi sonraki aşamada eklenecek",{sizeMB:Number((file.size/1048576).toFixed(2))});notify(t("largeVideoArchiveSkipped"));}
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
    addChatMessage("model",coachMessage,true,true,true);
    renderChatHistory();setChatEnabled(true);
@@ -556,13 +556,13 @@ async function extractFrameIntelligence(file){
  }
  async function savePendingAnalysis(file,key,mode,frames=null,analysisLogId=null){
   if(!currentAuthUser||file.size>450*1024*1024)return false;
-  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),get=store.get(id);get.onsuccess=()=>{const previous=get.result||{};store.put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,analysisLogId:analysisLogId||previous.analysisLogId||null,updatedAt:Date.now()});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","Analiz devam kaydı cihazda saklanamadı",{message:error?.message||String(error)});return false;}
+  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),get=store.get(id);get.onsuccess=()=>{const previous=get.result||{};store.put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,analysisLogId:analysisLogId||previous.analysisLogId||null,updatedAt:Date.now()});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","resume:save-error",{message:error?.message||String(error)});return false;}
  }
  async function getPendingAnalysis(userId){
-  try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId?record:null;}catch(error){debugLog("warn","Bekleyen analiz kaydı okunamadı",{message:error?.message||String(error)});return null;}
+  try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId?record:null;}catch(error){debugLog("warn","resume:read-error",{message:error?.message||String(error)});return null;}
  }
  async function deletePendingAnalysis(userId=currentAuthUser?.id){
-  if(!userId)return;try{const db=await openVideoDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(userId);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(error){debugLog("warn","Bekleyen analiz kaydı silinemedi",{message:error?.message||String(error)});}
+  if(!userId)return;try{const db=await openVideoDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(userId);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(error){debugLog("warn","resume:delete-error",{message:error?.message||String(error)});}
  }
  async function askToResumePendingAnalysis(user){
   if(!user?.id||analysisBusy||pendingResumePromptActive)return;
@@ -576,16 +576,16 @@ async function extractFrameIntelligence(file){
   if(!Number.isFinite(pendingAgeMs)||pendingAgeMs>=PENDING_ANALYSIS_TTL_MS){
    try{
     const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});
-    if(error)debugLog("warn","Sunucu tarafındaki süresi dolmuş analiz kaydı temizlenemedi",{message:error.message});
-   }catch(error){debugLog("warn","Sunucu tarafındaki eski analiz kaydı temizlenemedi",{message:error?.message||String(error)});}
+    if(error)debugLog("warn","resume:expire-error",{message:error.message});
+   }catch(error){debugLog("warn","resume:cleanup-error",{message:error?.message||String(error)});}
    await deletePendingAnalysis(user.id);
    pendingResumePromptActive=false;
-   debugLog("info","30 dakikadır dokunulmayan yarım analiz silindi",{ageMinutes:Math.round(pendingAgeMs/60000),userId:user.id});
+   debugLog("info","resume:expired",{ageMinutes:Math.round(pendingAgeMs/60000),userId:user.id});
    return;
   }
   const resumeModal=$("#resumeAnalysisModal");
   const yesButton=$("#resumeAnalysisYes"),noButton=$("#resumeAnalysisNo");
-  if(!resumeModal||!yesButton||!noButton){pendingResumePromptActive=false;debugLog("error","Devam analizi penceresi bulunamadı.");return;}
+  if(!resumeModal||!yesButton||!noButton){pendingResumePromptActive=false;debugLog("error","resume:modal-missing");return;}
   resumeModal.hidden=false;
   document.body.classList.add("resume-analysis-open");
   const resume=await new Promise(resolve=>{
@@ -602,12 +602,12 @@ async function extractFrameIntelligence(file){
    if(pending.analysisLogId){
     try{
      const {error}=await supabaseClient.functions.invoke("analysis-log",{body:{status:"declined",log_id:pending.analysisLogId,duration_seconds:Math.round(pendingAgeMs/1000),error_message:"Kullanıcı yarım kalan analize devam etmeyi seçmedi."}});
-     if(error)debugLog("warn","Analiz logu DEVAM ETMEDİ durumuna güncellenemedi",{message:error.message});
-    }catch(error){debugLog("warn","Analiz logu DEVAM ETMEDİ durumuna güncellenemedi",{message:error?.message||String(error)});}
+     if(error)debugLog("warn","analysis-log:declined-error",{message:error.message});
+    }catch(error){debugLog("warn","analysis-log:declined-error",{message:error?.message||String(error)});}
    }
-   try{const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});if(error)debugLog("warn","Devam edilmeyen analiz kilidi temizlenemedi",{message:error.message});}catch(error){debugLog("warn","Devam edilmeyen analiz kilidi temizlenemedi",{message:error?.message||String(error)});}
+   try{const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});if(error)debugLog("warn","resume:unlock-error",{message:error.message});}catch(error){debugLog("warn","resume:unlock-error",{message:error?.message||String(error)});}
    await deletePendingAnalysis(user.id);pendingResumePromptActive=false;
-   debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;
+   debugLog("info","resume:declined");return;
   }
   if(url)URL.revokeObjectURL(url);
   choose(pending.fileBlob);analysisMode=pending.analysisMode==="quick"?"quick":"detailed";
@@ -627,7 +627,7 @@ async function extractFrameIntelligence(file){
   });
   db.close();
   const session=chatSessions.find(item=>item.id===chatId);if(session){session.videoArchiveId=id;session.analysis=analysis;saveChatSessions();}
-  debugLog("info","Video kullanıcının cihazına kaydedildi",{chatId,fileName:file.name,sizeMB:Number((file.size/1048576).toFixed(2)),storage:"IndexedDB"});
+  debugLog("info","local-save:done",{chatId,fileName:file.name,sizeMB:Number((file.size/1048576).toFixed(2)),storage:"IndexedDB"});
  }
  const VIDEO_RETENTION_MS=7*24*60*60*1000;
  async function cleanupExpiredVideoArchives(){
@@ -645,8 +645,8 @@ async function extractFrameIntelligence(file){
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Süre dolmuş videolar temizlenemedi."));
    });
    db.close();
-   debugLog("info","7 günlük yerel video temizliği tamamlandı",{retentionDays:7});
-  }catch(error){debugLog("warn","Yerel video temizliği tamamlanamadı",{message:error?.message||String(error)});}
+   debugLog("info","local-cleanup:done",{retentionDays:7});
+  }catch(error){debugLog("warn","local-cleanup:error",{message:error?.message||String(error)});}
  }
  async function getVideoArchive(chatId){
   const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
@@ -681,9 +681,9 @@ async function extractFrameIntelligence(file){
    $("#videoPreview").addEventListener("loadedmetadata",()=>renderAnalysis(record.analysis),{once:true});
    renderChatHistory();renderActiveChat();setChatEnabled(true);
    $("#reviewCard").scrollIntoView({behavior:"smooth",block:"center"});
-   debugLog("info","Arşivlenmiş sohbet videosu açıldı",{chatId,fileName:record.name});
+   debugLog("info","archive:open",{chatId,fileName:record.name});
   }catch(error){
-   debugLog("error","Yerel video arşivi açılamadı",describeError(error));
+   debugLog("error","archive:error",describeError(error));
    notify(lang==="tr"?"Video cihaz depolamasından açılamadı. Tarayıcı depolama iznini kontrol et.":"Could not open the video from browser storage. Check browser storage permissions.");
   }
  }
@@ -704,8 +704,8 @@ async function extractFrameIntelligence(file){
   if(session){session.personalityMode=selectedPersonalityMode;saveChatSessions();}
   if(currentAuthUser&&supabaseClient){
    supabaseClient.auth.updateUser({data:{vantage_personality_mode:selectedPersonalityMode,vantage_personality_setup_done:true}})
-    .then(({data,error})=>{if(error)debugLog("warn","Konuşma tercihi hesaba kaydedilemedi",{message:error.message});else if(data?.user)currentAuthUser=data.user;})
-    .catch(error=>debugLog("warn","Konuşma tercihi kaydedilemedi",{message:error?.message||String(error)}));
+    .then(({data,error})=>{if(error)debugLog("warn","chat-preference:save-error",{message:error.message});else if(data?.user)currentAuthUser=data.user;})
+    .catch(error=>debugLog("warn","chat-preference:local-error",{message:error?.message||String(error)}));
   }
   renderPersonalityMode();
  }
@@ -726,7 +726,7 @@ async function extractFrameIntelligence(file){
   if(error){
    document.querySelectorAll("[data-personality-setup]").forEach(button=>button.disabled=false);
    notify(lang==="tr"?"Tercih kaydedilemedi. Tekrar dene.":"Could not save your preference. Please try again.");
-   debugLog("error","İlk konuşma tercihi kaydedilemedi",{message:error.message});
+   debugLog("error","chat-preference:init-error",{message:error.message});
    return;
   }
   currentAuthUser=data.user||currentAuthUser;
@@ -763,9 +763,9 @@ async function extractFrameIntelligence(file){
     if(archive?.analysis){
      session.analysis=archive.analysis;session.videoName=session.videoName||archive.name||"";
      latestAnalysisResult=archive.analysis;analysisReady=true;saveChatSessions();
-     debugLog("info","Eski sohbetin analiz bağlamı cihaz arşivinden geri yüklendi",{chatId:id});
-    }else debugLog("info","Sohbet geçmişi analiz dosyası olmadan açıldı; mesaj geçmişi bağlam olarak kullanılacak",{chatId:id});
-   }catch(error){debugLog("warn","Eski sohbetin video analizi arşivden alınamadı; mesaj geçmişi kullanılacak",{chatId:id,message:error?.message||String(error)});}
+     debugLog("info","chat-context:restored",{chatId:id});
+    }else debugLog("info","chat-context:no-video",{chatId:id});
+   }catch(error){debugLog("warn","chat-context:archive-error",{chatId:id,message:error?.message||String(error)});}
   }
   setChatEnabled(true);
  }
@@ -887,12 +887,12 @@ async function extractFrameIntelligence(file){
   chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
   const pending=addChatMessage("model",lang==="tr"?"Vantage AI Coach yanıt hazırlıyor...":"Vantage AI Coach is preparing a reply...",false);
   try{
-   debugLog("info","Koç sohbet isteği gönderiliyor",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
+   debugLog("info","chat:request",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
    const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message,personalityMode:session.personalityMode==="professional"?"professional":"friendly"},140000);
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
-   debugLog("info","Koç yanıtı alındı",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
+   debugLog("info","chat:response",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
    await animateCoachText(pending,reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
-  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;resizeChatInput(field);debugLog("error","Koç sohbet hatası",describeError(error));}
+  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;resizeChatInput(field);debugLog("error","chat:error",describeError(error));}
   finally{chatBusy=false;setChatEnabled(true);field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
@@ -942,7 +942,7 @@ async function extractFrameIntelligence(file){
  }
  function readableAuthError(error){
   const raw=String(error?.message||error?.error_description||error||"Unknown error");
-  debugLog("error","Kimlik doğrulama hatası",describeError(error));
+  debugLog("error","auth:error",describeError(error));
   if(/already|registered|duplicate|unique/i.test(raw))return t("usernameTaken");
   if(/invalid.*email|email.*invalid/i.test(raw))return lang==="tr"?"Supabase dahili giriş adresini kabul etmedi. Giriş ayarlarını kontrol et.":"Supabase rejected the internal sign-in address. Check Auth settings.";
   if(/password.*(short|weak)|weak.*password/i.test(raw))return lang==="tr"?"Şifre çok kısa veya güvenlik koşullarını karşılamıyor.":"Password is too short or does not meet security requirements.";
@@ -956,7 +956,7 @@ async function extractFrameIntelligence(file){
  const adminDateTime=v=>v?new Date(v).toLocaleString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
  async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data||{};}
- async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user)return;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;}catch(error){debugLog("warn","Admin yetkisi doğrulanamadı",{message:error?.message||String(error)});}}
+ async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user)return;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;}catch(error){debugLog("warn","admin:permission-error",{message:error?.message||String(error)});}}
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
   $("#adminTotalCount").textContent=adminUsers.length;$("#adminBannedCount").textContent=adminUsers.filter(u=>u.banned_until&&new Date(u.banned_until)>new Date()).length;$("#adminCount").textContent=adminUsers.filter(u=>u.is_admin).length;
@@ -1049,7 +1049,7 @@ async function extractFrameIntelligence(file){
   async function refreshAdminAnnouncements(){if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementAdminList").textContent=lang==="tr"?"Duyurular yükleniyor...":"Loading announcements...";try{const d=await adminCall({action:"announcements-list"});adminAnnouncements=d.announcements||[];renderAdminAnnouncements();}catch(e){$("#announcementAdminList").textContent=e.message;}finally{announcementBusy=false;}}
   async function loadPublicAnnouncements(){
    if(!supabaseClient)return;
-   try{const {data,error}=await supabaseClient.from("site_announcements").select("id,kind,title_tr,title_en,body_tr,body_en,changelog,published_at,updated_at").eq("is_published",true).order("published_at",{ascending:false}).limit(1);if(error)throw error;publicAnnouncements=data||[];activePublicAnnouncement=publicAnnouncements[0]||null;$("#siteAnnouncementBar").hidden=!activePublicAnnouncement;if(activePublicAnnouncement){$("#siteAnnouncementBar").className="site-announcement-bar kind-"+activePublicAnnouncement.kind;$("#siteAnnouncementKind").textContent=announcementKindLabel(activePublicAnnouncement.kind);$("#siteAnnouncementTitle").textContent=announcementText(activePublicAnnouncement,"title");}}catch(e){$("#siteAnnouncementBar").hidden=true;debugLog("warn","Duyurular yüklenemedi",{message:e.message});}
+   try{const {data,error}=await supabaseClient.from("site_announcements").select("id,kind,title_tr,title_en,body_tr,body_en,changelog,published_at,updated_at").eq("is_published",true).order("published_at",{ascending:false}).limit(1);if(error)throw error;publicAnnouncements=data||[];activePublicAnnouncement=publicAnnouncements[0]||null;$("#siteAnnouncementBar").hidden=!activePublicAnnouncement;if(activePublicAnnouncement){$("#siteAnnouncementBar").className="site-announcement-bar kind-"+activePublicAnnouncement.kind;$("#siteAnnouncementKind").textContent=announcementKindLabel(activePublicAnnouncement.kind);$("#siteAnnouncementTitle").textContent=announcementText(activePublicAnnouncement,"title");}}catch(e){$("#siteAnnouncementBar").hidden=true;debugLog("warn","announcements:load-error",{message:e.message});}
   }
   function openPublicAnnouncement(item){
    if(!item)return;$("#siteAnnouncementModalKind").textContent=announcementKindLabel(item.kind);$("#siteAnnouncementModalKind").className="announcement-kind-label kind-"+item.kind;$("#siteAnnouncementModalTitle").textContent=announcementText(item,"title");$("#siteAnnouncementModalBody").textContent=announcementText(item,"body");const host=$("#siteAnnouncementChangelog");host.replaceChildren();
@@ -1220,7 +1220,7 @@ async function extractFrameIntelligence(file){
    const {error}=await supabaseClient.auth.signOut();
    if(error)throw error;
    updateAuthUI(null);notify(t("logoutSuccess"));
-  }catch(error){debugLog("error","Çıkış işlemi başarısız",describeError(error));notify(t("authError"));}
+  }catch(error){debugLog("error","auth:logout-error",describeError(error));notify(t("authError"));}
   finally{button.disabled=false;}
  });
  if(supabaseClient){
