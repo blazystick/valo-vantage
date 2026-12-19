@@ -948,3 +948,14 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .timeline-range-label{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);display:none;max-width:150px;padding:4px 6px;border-radius:4px;background:#171a1b;color:#fff;font-size:10px;white-space:nowrap;pointer-events:none}
 .timeline-range:hover .timeline-range-label,.timeline-range:focus-visible .timeline-range-label{display:block}
 .setup-note[hidden]{display:none!important}
+
+/* Keep the public site restrained and product-like; admin panel styles remain untouched. */
+.page-wrap>.intro,.page-wrap>.upload-card,.page-wrap>.review-card,.page-wrap>.chat-card{box-shadow:none!important}
+.page-wrap>.upload-card,.page-wrap>.review-card,.page-wrap>.chat-card{border-radius:7px!important}
+.page-wrap>.upload-card{background:var(--panel)!important;border:1px solid var(--line)!important}
+.upload-zone{border-radius:6px!important;box-shadow:none!important}
+.coming-label{border-radius:4px!important}
+.coach-personality-switch.needs-selection{box-shadow:none!important;background:#25292b!important;border-color:#c45a63!important}
+.personality-setup-overlay{background:rgba(10,12,13,.9)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.personality-setup-panel{border-radius:6px!important;box-shadow:none!important;background:#1b1f21!important}
+.personality-setup-choices button{border-radius:5px!important;box-shadow:none!important}
