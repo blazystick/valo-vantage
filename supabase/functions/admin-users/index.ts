@@ -165,13 +165,18 @@ Deno.serve(async (req) => {
             const remaining = response.headers.get("x-ratelimit-remaining");
             const details = await response.text().catch(() => "");
             if (response.status === 403 && (remaining === "0" || /rate limit/i.test(details))) {
-              throw new Error("GitHub API rate limit reached while retrieving commit diffs. Configure the server-side GITHUB_TOKEN secret in Supabase and retry.");
+              throw new Error("GitHub API rate limit reached while retrieving commit diffs. Configure or refresh the server-side GITHUB_TOKEN secret in Supabase and retry.");
             }
-            throw new Error("GitHub commit diff could not be retrieved (" + response.status + "). " + details.slice(0, 300));
+            if (response.status === 401 || response.status === 403) {
+              throw new Error("GitHub token authentication or repository permission failed (" + response.status + "). Check that the token has Contents: Read-only access to blazystick/valo-vantage.");
+            }
+            console.warn("Skipping commit because GitHub diff request failed:", commit.sha, response.status);
+            return null;
           }
           const data = await response.json();
           if (String(data?.sha || "").toLowerCase() !== commit.sha.toLowerCase() || !Array.isArray(data?.files) || !data.files.length) {
-            throw new Error("GitHub returned incomplete commit details. No changes were accepted.");
+            console.warn("Skipping commit with unavailable or incomplete GitHub diff:", commit.sha);
+            return null;
           }
           return {
             sha: commit.sha,
@@ -202,7 +207,11 @@ Deno.serve(async (req) => {
             })(),
           };
         }));
-        reviewed.push(...details);
+        reviewed.push(...details.filter((item): item is NonNullable<typeof item> => item !== null));
+      }
+
+      if (!reviewed.length) {
+        return json({ error: "GitHub returned no reviewable commit diffs in the selected time window. Check repository access and retry.", reviewed: 0, skipped: commits.length }, 502);
       }
 
       const announcementTitle = String(body.announcementTitle || "").trim().slice(0, 160);
