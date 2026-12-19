@@ -53,6 +53,31 @@ Deno.serve(async (req) => {
     if (roleError) return json({ error: "Admin authorization could not be checked." }, 500);
     if (action === "check") return json({ isAdmin: Boolean(adminRecord) });
     if (!adminRecord) return json({ error: "You do not have permission to use the admin panel." }, 403);
+    if (action === "maintenance-get") {
+      const { data, error } = await adminClient
+        .from("site_settings")
+        .select("maintenance_enabled, updated_at")
+        .eq("id", "global")
+        .maybeSingle();
+      if (error || !data) return json({ error: "Bakım durumu okunamadı." }, 503);
+      return json({ maintenanceEnabled: data.maintenance_enabled === true, updatedAt: data.updated_at });
+    }
+
+    if (action === "maintenance-set") {
+      if (typeof body.enabled !== "boolean") return json({ error: "Bakım durumu geçersiz." }, 400);
+      const { data, error } = await adminClient
+        .from("site_settings")
+        .update({
+          maintenance_enabled: body.enabled,
+          updated_at: new Date().toISOString(),
+          updated_by: authData.user.id,
+        })
+        .eq("id", "global")
+        .select("maintenance_enabled, updated_at")
+        .maybeSingle();
+      if (error || !data) return json({ error: "Bakım durumu kaydedilemedi." }, 503);
+      return json({ success: true, maintenanceEnabled: data.maintenance_enabled === true, updatedAt: data.updated_at });
+    }
     const reason = String(body.reason || "").trim().slice(0, 500);
 
     const announcementModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
