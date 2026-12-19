@@ -48,7 +48,33 @@ function debugLog(level,event,details){
 
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
- document.querySelector("#analysisModeSwitch").querySelectorAll("[data-analysis-mode]").forEach(button=>button.addEventListener("click",()=>{analysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";document.querySelector("#analysisModeSwitch").querySelectorAll("[data-analysis-mode]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});debugLog("info","Analiz modu seçildi",{mode:analysisMode});}));
+ let pendingAnalysisMode=null;
+ function closeAnalysisModeModal(){ $("#analysisModeModal").hidden=true;pendingAnalysisMode=null;$("#analysisModeConfirm").disabled=true;document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{item.classList.remove("active");item.setAttribute("aria-pressed","false");});}
+ function openAnalysisModeModal(){
+  if(!input.files[0]||analysisBusy||analysisReady)return;
+  pendingAnalysisMode=null;$("#analysisModeConfirm").disabled=true;$("#analysisModeWrap").hidden=false;
+  document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{item.classList.remove("active");item.setAttribute("aria-pressed","false");});
+  $("#analysisModeDialogTitle").textContent=lang==="tr"?"Analiz modu":"Analysis mode";
+  $("#analysisModeDialogDescription").textContent=lang==="tr"?"Devam etmek için bir analiz modu seç.":"Choose an analysis mode to continue.";
+  $("#analysisModeCancel").textContent=lang==="tr"?"Vazgeç":"Cancel";
+  $("#analysisModeConfirm").textContent=lang==="tr"?"Analizi başlat":"Start analysis";
+  $("#analysisModeModal").hidden=false;
+  $("#analysisModeSwitch [data-analysis-mode]").item(0).focus();
+ }
+ document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(button=>button.addEventListener("click",()=>{
+  pendingAnalysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";
+  document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});
+  $("#analysisModeConfirm").disabled=false;
+ }));
+ $("#analysisModeCancel").addEventListener("click",closeAnalysisModeModal);
+ $("#analysisModeConfirm").addEventListener("click",()=>{
+  if(!pendingAnalysisMode||!input.files[0]||analysisBusy||analysisReady)return;
+  analysisMode=pendingAnalysisMode;closeAnalysisModeModal();
+  debugLog("info","Analiz modu seçildi",{mode:analysisMode});
+  startVideoAnalysis(input.files[0]);
+ });
+ $("#analysisModeModal").addEventListener("click",event=>{if(event.target.id==="analysisModeModal")closeAnalysisModeModal();});
+ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("#analysisModeModal").hidden)closeAnalysisModeModal();});
  function choose(file){
   if(!file)return;
   const valid=["video/mp4","video/webm","video/quicktime"].includes(file.type)||/\.(mp4|webm|mov)$/i.test(file.name);
@@ -513,7 +539,7 @@ async function extractFrameIntelligence(file){
   $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#setupNote").hidden=true;$("#reviewCard").hidden=true;$("#videoPreview").pause();$("#videoPreview").removeAttribute("src");syncVideoControls();$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);
   if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
- $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
+ $("#analyzeButton").addEventListener("click",openAnalysisModeModal);
  let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
 
  const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=3,VIDEO_STORE="archives";
