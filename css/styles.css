@@ -1009,3 +1009,13 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 @media(max-width:650px){.site-announcement-open{justify-content:flex-start;flex-wrap:wrap;gap:6px 10px}.site-announcement-open strong{flex:1 1 100%;order:2}.site-announcement-link{margin-left:auto}.announcement-language-grid,.announcement-change-row{grid-template-columns:1fr}.announcement-modal{padding:24px 18px}.announcement-admin-item{align-items:flex-start;flex-direction:column}.announcement-admin-actions{justify-content:flex-start}}
 
 .site-announcement-history{margin-top:22px;padding-top:14px;border-top:1px solid #3a4144;display:grid;gap:7px}.site-announcement-history h3{font-size:13px;margin:0 0 4px}.site-announcement-history button{padding:9px 10px;border:1px solid #384144;border-radius:4px;background:#202629;color:#dce0e1;text-align:left;font-size:12px;cursor:pointer}.site-announcement-history button:hover{border-color:#8d555b}
+
+
+/* Minimal analysis mode selector */
+.analysis-mode-wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 12px;padding:0;border:0;background:transparent}
+.analysis-mode-label{font-size:12px;color:#aeb5b8;font-weight:500}
+.analysis-mode-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;background:#17191b;border:1px solid #303437;border-radius:6px}
+.analysis-mode-switch button{min-width:76px;padding:7px 12px;border:0;border-radius:4px;background:transparent;color:#969da0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+.analysis-mode-switch button.active{background:#303437;color:#f3f4f4}
+.analysis-mode-switch button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media(max-width:520px){.analysis-mode-wrap{gap:8px}.analysis-mode-switch button{min-width:68px;padding:7px 10px}}
