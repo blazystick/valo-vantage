@@ -1007,3 +1007,5 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .announcement-admin-actions button.danger{color:#ef9b9b;border-color:#75474b}
 .announcement-admin-empty{color:#a8afb1;font-size:13px}
 @media(max-width:650px){.site-announcement-open{justify-content:flex-start;flex-wrap:wrap;gap:6px 10px}.site-announcement-open strong{flex:1 1 100%;order:2}.site-announcement-link{margin-left:auto}.announcement-language-grid,.announcement-change-row{grid-template-columns:1fr}.announcement-modal{padding:24px 18px}.announcement-admin-item{align-items:flex-start;flex-direction:column}.announcement-admin-actions{justify-content:flex-start}}
+
+.site-announcement-history{margin-top:22px;padding-top:14px;border-top:1px solid #3a4144;display:grid;gap:7px}.site-announcement-history h3{font-size:13px;margin:0 0 4px}.site-announcement-history button{padding:9px 10px;border:1px solid #384144;border-radius:4px;background:#202629;color:#dce0e1;text-align:left;font-size:12px;cursor:pointer}.site-announcement-history button:hover{border-color:#8d555b}
