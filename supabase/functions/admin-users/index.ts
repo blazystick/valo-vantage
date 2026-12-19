@@ -50,6 +50,51 @@ Deno.serve(async (req) => {
     if (!adminRecord) return json({ error: "You do not have permission to use the admin panel." }, 403);
     const reason = String(body.reason || "").trim().slice(0, 500);
 
+    if (action === "announcements-list") {
+      const { data, error } = await adminClient.from("site_announcements")
+        .select("*").order("updated_at", { ascending: false }).limit(100);
+      if (error) return json({ error: "Announcements could not be loaded: " + error.message }, 500);
+      return json({ announcements: data || [] });
+    }
+
+    if (action === "announcements-save") {
+      const item = body.announcement || {};
+      const kind = String(item.kind || "");
+      if (!["info", "announcement", "release", "warning"].includes(kind)) return json({ error: "Invalid announcement type." }, 400);
+      const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
+      const title_tr = clean(item.title_tr, 120), title_en = clean(item.title_en, 120);
+      const body_tr = clean(item.body_tr, 2000), body_en = clean(item.body_en, 2000);
+      if (!title_tr || !title_en || !body_tr || !body_en) return json({ error: "Both language versions need a title and message." }, 400);
+      const changelog = Array.isArray(item.changelog) ? item.changelog.slice(0, 40).map((entry: Record<string, unknown>) => ({
+        id: clean(entry.id, 100),
+        title_tr: clean(entry.title_tr, 160),
+        title_en: clean(entry.title_en, 160),
+        description_tr: clean(entry.description_tr, 500),
+        description_en: clean(entry.description_en, 500),
+        commit: clean(entry.commit, 80),
+      })).filter((entry: { title_tr: string; title_en: string }) => entry.title_tr && entry.title_en) : [];
+      const is_published = item.is_published === true;
+      const payload = {
+        kind, title_tr, title_en, body_tr, body_en, changelog, is_published,
+        updated_at: new Date().toISOString(),
+        ...(is_published ? { published_at: item.published_at || new Date().toISOString() } : { published_at: null }),
+      };
+      const id = clean(item.id, 64);
+      const result = id
+        ? await adminClient.from("site_announcements").update(payload).eq("id", id).select("*").single()
+        : await adminClient.from("site_announcements").insert({ ...payload, created_by: authData.user.id }).select("*").single();
+      if (result.error) return json({ error: "Announcement could not be saved: " + result.error.message }, 500);
+      return json({ announcement: result.data });
+    }
+
+    if (action === "announcements-delete") {
+      const id = String(body.id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid announcement ID." }, 400);
+      const { error } = await adminClient.from("site_announcements").delete().eq("id", id);
+      if (error) return json({ error: "Announcement could not be deleted: " + error.message }, 500);
+      return json({ success: true });
+    }
+
     if (action === "list") {
       const page = Math.max(1, Math.min(1000, Number(body.page) || 1));
       const perPage = Math.max(1, Math.min(100, Number(body.perPage) || 50));
