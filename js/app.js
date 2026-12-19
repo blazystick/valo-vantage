@@ -369,49 +369,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   return merged;
  }
 
- async function fingerprintVideoFile(file){
-  if(!crypto?.subtle)return null;
-  const chunkBytes=8*1024*1024,digests=[],prefix=new TextEncoder().encode("VANTAGE_VIDEO_FINGERPRINT_V1|"+file.size+"|"+(file.type||"")+"|"+chunkBytes);
-  for(let offset=0;offset<file.size;offset+=chunkBytes){
-   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   const bytes=await file.slice(offset,Math.min(file.size,offset+chunkBytes)).arrayBuffer();
-   digests.push(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)));
-   if(offset===0||Math.floor(offset/chunkBytes)%8===0)debugLog("info","Video güvenli parmak izi hesaplanıyor",{processedMB:Number((Math.min(file.size,offset+chunkBytes)/1048576).toFixed(1)),totalMB:Number((file.size/1048576).toFixed(1))});
-  }
-  const combined=new Uint8Array(prefix.length+digests.length*32);combined.set(prefix);
-  digests.forEach((digest,index)=>combined.set(digest,prefix.length+index*32));
-  const finalDigest=new Uint8Array(await crypto.subtle.digest("SHA-256",combined));
-  return Array.from(finalDigest,value=>value.toString(16).padStart(2,"0")).join("");
- }
- async function getCachedVideoAnalysis(id){
-  if(!currentAuthUser)return null;
-  const db=await openVideoDb();
-  try{
-   const record=await new Promise((resolve,reject)=>{const request=db.transaction(VIDEO_CACHE_STORE,"readonly").objectStore(VIDEO_CACHE_STORE).get(id);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});
-   if(!record||record.userId!==currentAuthUser.id||record.expiresAt<=Date.now()||!record.analysis)return null;
-   return record.analysis;
-  }finally{db.close();}
- }
- async function saveCachedVideoAnalysis(id,analysis){
-  if(!currentAuthUser||!analysis)return;
-  const db=await openVideoDb();
-  try{
-   await new Promise((resolve,reject)=>{
-    const tx=db.transaction(VIDEO_CACHE_STORE,"readwrite"),store=tx.objectStore(VIDEO_CACHE_STORE);
-    store.put({id,userId:currentAuthUser.id,analysis,createdAt:Date.now(),expiresAt:Date.now()+14*24*60*60*1000});
-    const request=store.getAll();
-    request.onsuccess=()=>{
-     const own=(request.result||[]).filter(item=>item.userId===currentAuthUser.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-     own.slice(20).forEach(item=>store.delete(item.id));
-     (request.result||[]).filter(item=>item.expiresAt<=Date.now()).forEach(item=>store.delete(item.id));
-    };
-    request.onerror=()=>reject(request.error);
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Video analiz önbelleği kaydedilemedi."));tx.onabort=()=>reject(tx.error||new Error("Video analiz önbelleği kaydı iptal edildi."));
-   });
-   debugLog("info","Analiz sonucu hesaba özel yerel önbelleğe kaydedildi",{retentionDays:14,maxEntriesPerAccount:20});
-  }finally{db.close();}
- }
- async function extractFrameIntelligence(file){
+async function extractFrameIntelligence(file){
   const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
   const objectUrl=URL.createObjectURL(file);video.src=objectUrl;
   const waitFor=(event)=>new Promise((resolve,reject)=>{const done=()=>{cleanup();resolve();},fail=()=>{cleanup();reject(new Error("Video kareleri okunamadı."));},cleanup=()=>{video.removeEventListener(event,done);video.removeEventListener("error",fail);};video.addEventListener(event,done,{once:true});video.addEventListener("error",fail,{once:true});});
@@ -419,7 +377,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(video.readyState<1)await waitFor("loadedmetadata");
    const duration=Number(video.duration)||selectedVideoDuration||0;
    if(!duration)throw new Error("Video süresi okunamadı.");
-   const baseInterval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?24:32;
+   const baseInterval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?48:72;
    const desiredCount=Math.max(2,Math.ceil(duration/baseInterval)+1),sampleCount=Math.min(maxFrames,desiredCount);
    const times=Array.from({length:sampleCount},(_,index)=>duration*index/Math.max(1,sampleCount-1));
    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -430,8 +388,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     if(Math.abs(video.currentTime-sec)>0.01){const seeked=waitFor("seeked");video.currentTime=sec;await seeked;}
     const scale=Math.min(1,640/Math.max(1,video.videoWidth));canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
     ctx.drawImage(video,0,0,canvas.width,canvas.height);
-     let dataUrl=canvas.toDataURL("image/jpeg",0.62);
-     if(dataUrl.length>160000){const compactCanvas=document.createElement("canvas");compactCanvas.width=480;compactCanvas.height=Math.max(1,Math.round(480*canvas.height/canvas.width));const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.48);}
+     let dataUrl=canvas.toDataURL("image/jpeg",0.48);
+     if(dataUrl.length>100000){const compactCanvas=document.createElement("canvas");compactCanvas.width=480;compactCanvas.height=Math.max(1,Math.round(480*canvas.height/canvas.width));const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.38);if(dataUrl.length>100000){compactCanvas.width=400;compactCanvas.height=Math.max(1,Math.round(400*canvas.height/canvas.width));compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.3);}}
      frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl});
      if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=(lang==="tr"?"Yerel kareler çıkarılıyor ":"Extracting local frames ")+pct+"%";debugLog("info","Maç görüntüsü çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec});}
    }
@@ -439,13 +397,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
  }
  async function uploadAndAnalyzeVideoSegments(file){
-  let cacheKey=null;
-  try{
-   $("#analyzeButton").textContent=lang==="tr"?"Önbellek kontrol ediliyor...":"Checking analysis cache...";
-   const fingerprint=await fingerprintVideoFile(file);
-   if(fingerprint){cacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":whole-match-coach-v1:"+fingerprint;const cached=await getCachedVideoAnalysis(cacheKey);if(cached){debugLog("info","Frame Intelligence önbelleği bulundu",{mode:analysisMode});return {analysis:cached,cached:true};}}
-  }catch(error){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");debugLog("warn","Analiz önbelleği kontrol edilemedi",describeError(error));}
-  const started=Date.now();
+   const started=Date.now();
   const frames=await extractFrameIntelligence(file);
   analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
@@ -454,7 +406,6 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   if(!result?.analysis)throw new Error("Bütün maç analizi sonuç döndürmedi.");
   const merged=result.analysis;
   merged.frameIntelligence={sampledFrames:frames.length,method:"single-pass-whole-match",videoUploadedToGemini:false,audioAnalyzed:false};
-  if(cacheKey)await saveCachedVideoAnalysis(cacheKey,merged).catch(error=>debugLog("warn","Frame Intelligence önbelleği kaydedilemedi",describeError(error)));
   geminiVideoFile=null;
   return {analysis:merged};
  }
@@ -533,7 +484,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const mistakes=Array.isArray(result.mistakes)?result.mistakes:[];
   if(mistakes.length){lines.push(lang==="tr"?"**Öncelikli geliştirme noktaları**":"**Priority improvements**");mistakes.slice(0,3).forEach((mistake,index)=>lines.push((index+1)+". **"+(mistake.title||"Hata")+"**: "+[mistake.observation,mistake.correction].filter(Boolean).join(" ")));}
   if(result.limitations)lines.push((lang==="tr"?"**Not:** ":"**Note:** ")+result.limitations);
-  return lines.join("\n\n")||(lang==="tr"?"Videoyu inceledim. Belirgin bir çatışma veya hata anını güvenilir şekilde doğrulayamadım.":"I reviewed the video, but could not reliably verify a clear combat or mistake.");
+  return lines.join("\n\n")||(lang==="tr"?"Videonu genel oyun alışkanlıkların üzerinden değerlendirelim. Özellikle nişangâh yüksekliğini, açı kontrolünü, çatışmaya giriş şeklini ve pozisyon almanı geliştirmeye odaklan.":"Let’s review your overall gameplay habits, focusing on crosshair placement, angle clearing, fight initiation and positioning.");
  }
   function setChatEnabled(enabled){
   const ready=!!enabled&&!!currentAuthUser&&!!activeChatId&&!chatBusy;
@@ -562,12 +513,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
  let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
 
- const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=2,VIDEO_STORE="archives",VIDEO_CACHE_STORE="analysis-cache";
+ const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=2,VIDEO_STORE="archives";
  function openVideoDb(){
   return new Promise((resolve,reject)=>{
    if(!("indexedDB" in window)){reject(new Error("Bu tarayıcı yerel video depolamasını desteklemiyor."));return;}
    const request=indexedDB.open(VIDEO_DB_NAME,VIDEO_DB_VERSION);
-   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});if(!db.objectStoreNames.contains(VIDEO_CACHE_STORE))db.createObjectStore(VIDEO_CACHE_STORE,{keyPath:"id"});};
+   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});};
    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Yerel video deposu açılamadı."));
   });
  }
