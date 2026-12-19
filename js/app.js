@@ -756,7 +756,7 @@ async function extractFrameIntelligence(file){
  function createChatSession(title){
   if(!currentAuthUser)return null;
   const id="chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
-  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),videoName:String(title||"").replace(/^(Maç analizi · |Match review · )/,""),createdAt:new Date().toISOString(),messages:[],analysis:null,personalityMode:selectedPersonalityMode});
+  chatSessions.push({id,title:(title||"Yeni sohbet").slice(0,90),videoName:String(title||"").replace(/^(Maç analizi|Match review)\\s*[·-]\\s*/,""),createdAt:new Date().toISOString(),messages:[],analysis:null,personalityMode:selectedPersonalityMode});
   activeChatId=id;saveChatSessions();renderChatHistory();renderActiveChat();return id;
  }
  async function activateChatSession(id){
@@ -891,7 +891,7 @@ async function extractFrameIntelligence(file){
   if(!session){const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");session=chatSessions.find(item=>item.id===id);}
   if(!session){notify(t("chatError"));return;}
   currentVideoChatId=session.id;
-  const hasAnalysisTitle=/^(Maç analizi · |Match review · )/.test(session.title||"");
+  const hasAnalysisTitle=/^(Maç analizi|Match review)\\s*[·-]\\s*/.test(session.title||"");
   const chatMessages=session.messages.filter((item,index)=>!(index===0&&item.role==="model"&&(!!session.videoName||hasAnalysisTitle)));
   const history=chatMessages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
   const isFirstMessage=history.length===0&&(["Yeni sohbet","New chat","Sohbet"].includes(session.title||"")||hasAnalysisTitle);
