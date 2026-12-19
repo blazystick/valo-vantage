@@ -447,8 +447,6 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   }catch(error){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");debugLog("warn","Analiz önbelleği kontrol edilemedi",describeError(error));}
   const started=Date.now();
   const frames=await extractFrameIntelligence(file);
-  const sceneChanges=frames.filter(frame=>frame.sceneChange);
-  debugLog("info","Frame Intelligence yerel tarama tamamlandı",{totalFrames:frames.length,sceneChanges:sceneChanges.length,videoUploaded:false,audioAnalyzed:false,mode:analysisMode});
   analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
   const payloadFrames=frames.map(({timestampSeconds,image})=>({timestampSeconds,image}));
