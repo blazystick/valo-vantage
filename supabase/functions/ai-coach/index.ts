@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
           const timestamp = Number(frame?.timestampSeconds);
           const image = String(frame?.image || "");
           const match = image.match(/^data:image\/(jpeg|webp|png);base64,([A-Za-z0-9+/=]+)$/);
-          if (!Number.isFinite(timestamp) || timestamp < 0 || !match || match[2].length > 240000) return json({ error: "Invalid frame evidence payload." }, 400);
+          if (!Number.isFinite(timestamp) || timestamp < 0 || !match || match[2].length > 160000) return json({ error: "Invalid frame evidence payload." }, 400);
           allowedTimes.push(timestamp);
           parts.push({ text: "FRAME_TIMESTAMP_SECONDS=" + timestamp + "; LOCAL_SCENE_CHANGE_FLAG=" + Boolean(frame.sceneChange) + "; LOCAL_VISUAL_CHANGE_SCORE=" + Number(frame.visualChange || 0) });
           parts.push({ inline_data: { mime_type: "image/" + match[1], data: match[2] } });
