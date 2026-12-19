@@ -129,12 +129,20 @@ Deno.serve(async (req) => {
         const headSha = String(ref?.object?.sha || "");
         if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error("The main branch reference is invalid.");
 
-        const recent = await requestGitHub(api + "/commits?sha=main&since=" + encodeURIComponent(since.toISOString()) + "&per_page=100&page=1");
-        if (!Array.isArray(recent)) throw new Error("GitHub returned an invalid commit list.");
-        const inWindow = recent.filter((entry: any) => {
-          const date = Date.parse(String(entry?.commit?.committer?.date || entry?.commit?.author?.date || ""));
-          return /^[0-9a-f]{40}$/i.test(String(entry?.sha || "")) && Number.isFinite(date) && date >= since.getTime();
-        });
+        const inWindow: any[] = [];
+        let reachedOlderCommit = false;
+        for (let page = 1; page <= 10; page++) {
+          const recent = await requestGitHub(api + "/commits?sha=main&since=" + encodeURIComponent(since.toISOString()) + "&per_page=100&page=" + page);
+          if (!Array.isArray(recent)) throw new Error("GitHub returned an invalid commit list.");
+          if (!recent.length) break;
+          for (const entry of recent) {
+            const date = Date.parse(String(entry?.commit?.committer?.date || entry?.commit?.author?.date || ""));
+            if (!Number.isFinite(date) || date < since.getTime()) { reachedOlderCommit = true; continue; }
+            if (/^[0-9a-f]{40}$/i.test(String(entry?.sha || ""))) inWindow.push(entry);
+          }
+          if (recent.length < 100 || reachedOlderCommit) break;
+          if (page === 10) throw new Error("More than 1,000 commits were found in 24 hours. The scan stopped to avoid an incomplete result.");
+        }
         if (!inWindow.length) return json({ changelog: [], reviewed: 0, windowHours: 24 });
 
         const oldest = inWindow.reduce((a: any, b: any) => {
