@@ -12,7 +12,7 @@
  const SUPABASE_URL="https://axeefmvzbgskwlaslvtf.supabase.co";
  const SUPABASE_PUBLISHABLE_KEY="sb_publishable_KBbbiT78MyXkDN4HAx502Q_eUpEKNW1";
  const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,analysisInferenceStarted=false,latestAnalysisResult=null,selectedVideoDuration=null,activeAnalysisController=null,activeAnalysisIdempotencyKey=null;
+ let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,analysisInferenceStarted=false,latestAnalysisResult=null,selectedVideoDuration=null,activeAnalysisController=null,activeAnalysisIdempotencyKey=null,pendingResumePromptActive=false;
  const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
  const t=k=>words[lang][k]||k;
 
@@ -458,7 +458,7 @@ async function extractFrameIntelligence(file){
   if(selectedVideoDuration>60*60){notify(t("durationTooLong"));$("#setupNote").textContent=t("durationTooLong");return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");$("#setupNote").textContent=t("chatLogin");$("#analyzeButton").textContent=t("analyze");return;}
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
-  const analysisStarted=Date.now();activeAnalysisIdempotencyKey=pendingRecord?.idempotencyKey||crypto.randomUUID();await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null);debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null,resuming:!!pendingRecord});
+  const analysisStarted=Date.now();activeAnalysisIdempotencyKey=pendingRecord?.idempotencyKey||crypto.randomUUID();if(file.size>450*1024*1024)notify(lang==="tr"?"Bu video 450 MB üzeri olduğu için yenileme sonrası devam kaydı cihazda saklanamayacak. Analiz normal şekilde yapılacak.":"This video is over 450 MB, so a local resume copy cannot be saved. Analysis will continue normally.");else await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null);debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null,resuming:!!pendingRecord});
   let analysisLogId=null;
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(!supabaseClient)return;const {data,error}=await supabaseClient.functions.invoke("analysis-log",{body:{status,log_id:analysisLogId,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}}});if(error)throw error;if(data?.id)analysisLogId=data.id;}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
   analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();await writeAnalysisLog("processing");$("#analysisModeWrap").hidden=true;$("#videoPreview").pause();syncVideoControls();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#setupNote").hidden=true;$("#analyzeButton").classList.add("is-loading");
@@ -564,12 +564,12 @@ async function extractFrameIntelligence(file){
   if(!userId)return;try{const db=await openVideoDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(userId);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(error){debugLog("warn","Bekleyen analiz kaydı silinemedi",{message:error?.message||String(error)});}
  }
  async function askToResumePendingAnalysis(user){
-  if(!user?.id||analysisBusy)return;const pending=await getPendingAnalysis(user.id);if(!pending?.fileBlob||!pending.idempotencyKey)return;
+  if(!user?.id||analysisBusy||pendingResumePromptActive)return;pendingResumePromptActive=true;const pending=await getPendingAnalysis(user.id);if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
   const resume=window.confirm(lang==="tr"?["Önceki analizinden devam etmek istiyor musun?","","Evet: Video yeniden açılır ve aynı analiz isteği sürdürülür.","Hayır: Bekleyen analiz bu cihazdan silinir."].join(String.fromCharCode(10)):["Would you like to continue your previous analysis?","","Yes: Reopen the video and resume the same analysis request.","No: Remove the pending analysis from this device."].join(String.fromCharCode(10)));
-  if(!resume){await deletePendingAnalysis(user.id);debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;}
+  if(!resume){await deletePendingAnalysis(user.id);pendingResumePromptActive=false;debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;}
   if(url)URL.revokeObjectURL(url);choose(pending.fileBlob);analysisMode=pending.analysisMode==="quick"?"quick":"detailed";
   const video=$("#videoPreview");if(video.readyState<1)await new Promise(resolve=>{video.addEventListener("loadedmetadata",resolve,{once:true});video.addEventListener("error",resolve,{once:true});});
-  selectedVideoDuration=Number.isFinite(video.duration)?video.duration:Number(pending.videoDurationSeconds)||null;$("#reviewCard").hidden=false;$("#reviewCard").scrollIntoView({behavior:"smooth",block:"center"});await startVideoAnalysis(pending.fileBlob,pending);
+  selectedVideoDuration=Number.isFinite(video.duration)?video.duration:Number(pending.videoDurationSeconds)||null;$("#reviewCard").hidden=false;$("#reviewCard").scrollIntoView({behavior:"smooth",block:"center"});pendingResumePromptActive=false;await startVideoAnalysis(pending.fileBlob,pending);
  }
  async function saveVideoArchive(chatId,file,analysis){
   await cleanupExpiredVideoArchives();
