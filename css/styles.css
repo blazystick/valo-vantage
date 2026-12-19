@@ -1211,3 +1211,5 @@ img,video,canvas,svg{max-width:100%}
 /* Admin analysis log readability */
 .admin-log-filename{display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .admin-pill.processing{color:#d9a441;background:rgba(217,164,65,.12);border-color:rgba(217,164,65,.28);}
+
+.admin-pill.declined{border-color:#80613a;background:#3a2c1d;color:#f0bd75}
