@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
         const sourcePattern = /\.(?:[cm]?[jt]sx?|html?|css|scss|sql)$/i;
         const ignoredPattern = /(^|\/)(?:node_modules|vendor|dist|build|\.git)(\/|$)|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/i;
         const baseFiles = new Map<string, any>(baseTree.tree.filter((x: any) => x?.type === "blob").map((x: any) => [String(x.path), x] as [string, any]));
-        const headFiles = new Map<string, any>(headTree.tree.filter((x: any) => x?.type === "blob").map((x: any) => [String(x.path), x]));
+        const headFiles = new Map<string, any>(headTree.tree.filter((x: any) => x?.type === "blob").map((x: any) => [String(x.path), x] as [string, any]));
         const changedPaths = new Set<string>();
         for (const [filePath, entry] of headFiles) {
           if (baseFiles.get(filePath)?.sha !== entry.sha) changedPaths.add(filePath);
