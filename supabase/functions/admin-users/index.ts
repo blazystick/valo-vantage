@@ -222,7 +222,8 @@ Deno.serve(async (req) => {
           if (!added && !removed) continue;
           const pathLower = filePath.toLowerCase();
           let category = "site";
-          if (/(auth-gateway|admin-users|security|rate.?limit|ban|migration|migrations|\.sql$)/i.test(pathLower)) category = "security";
+          if (/(auth-gateway|admin-users|security|rate.?limit|ban)/i.test(pathLower)) category = "security";
+          else if (/(migration|migrations|\.sql$)/i.test(pathLower)) category = positiveSecurity.test(added) && !weakeningSecurity.test(added) ? "security" : "database";
           else if (/(video-analysis|ai-coach|coach-chat|gemini)/i.test(pathLower)) category = "video";
           else if (/(chat|coach|prompt)/i.test(pathLower)) category = "coaching";
           else if (/\.(css|scss)$/.test(pathLower)) category = "appearance";
@@ -248,7 +249,7 @@ Deno.serve(async (req) => {
           if (requestedVideo) return file.category === "video";
           if (requestedAppearance) return file.category === "appearance" || file.category === "site";
           if (requestedCoaching) return file.category === "coaching";
-          if (requestedDatabase) return file.category === "security" && /\.sql$/i.test(file.path);
+          if (requestedDatabase) return file.category === "database" || (file.category === "security" && /\.sql$/i.test(file.path));
           if (requestedSite) return file.category !== "security" || !/(güvenlik|security)/i.test(headline);
           return true;
         });
@@ -263,6 +264,7 @@ Deno.serve(async (req) => {
           coaching: { title: "Koçluk sistemi güncellendi", description: "Sohbet ve koçluk işleyişinde iyileştirmeler yapıldı." },
           appearance: { title: "Arayüz iyileştirmesi", description: "Site görünümünde ve arayüz dosyalarında düzenlemeler yapıldı." },
           site: { title: "Site işleyişinde iyileştirme", description: "Site işleyişini etkileyen kod değişiklikleri yapıldı." },
+          database: { title: "Veritabanı güncellendi", description: "Veritabanı yapısında ve veri işlemlerinde değişiklikler yapıldı." },
         };
         const changelog = [...groups.entries()].slice(0, 12).map(([category, files]) => {
           const item = descriptions[category] || descriptions.site;
@@ -330,6 +332,7 @@ Deno.serve(async (req) => {
           coaching: { title: "Coaching system updates", description: "The chat and coaching experience has been improved." },
           appearance: { title: "Interface improvements", description: "The site's appearance and interface have been updated." },
           site: { title: "Site improvements", description: "Changes have been made to the site's functionality." },
+          database: { title: "Database updates", description: "Changes have been made to the database structure and data handling." },
         };
         const normalizedTitle = title_tr.toLocaleLowerCase("tr-TR");
         title_en = titleTranslations[normalizedTitle] || title_tr;
