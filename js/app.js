@@ -481,7 +481,8 @@ async function extractFrameIntelligence(file){
    try{localStorage.setItem("vantage_completed_analysis_"+currentAuthUser.id,activeAnalysisIdempotencyKey);}catch{}
    await deletePendingAnalysis();latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
-   const generatedTitle=String(result.analysis.title||"").replace(/[\r\n]+/g," ").replace(/\s+/g," ").replace(/[<>]/g,"").trim().slice(0,48);\n   currentVideoChatId=createChatSession(generatedTitle||(lang==="tr"?"Maç İncelemesi":"Match Review"));
+   const generatedTitle=String(result.analysis.title||"").replace(/[\r\n]+/g," ").replace(/\s+/g," ").replace(/[<>]/g,"").trim().slice(0,48);
+   currentVideoChatId=createChatSession(generatedTitle||(lang==="tr"?"Maç İncelemesi":"Match Review"));
    const analysedSession=chatSessions.find(item=>item.id===currentVideoChatId);if(analysedSession){analysedSession.analysis=latestAnalysisResult;analysedSession.videoName=file.name;saveChatSessions();}
    if(file.size<=450*1024*1024){try{await saveVideoArchive(currentVideoChatId,file,result.analysis);}catch(storageError){debugLog("warn","local-save:error",{message:storageError?.message||String(storageError)});notify(lang==="tr"?"Analiz kaydedildi ancak video cihazına kaydedilemedi.":"Analysis saved, but the video could not be stored on this device.");}}else{debugLog("warn","local-save:large-file",{sizeMB:Number((file.size/1048576).toFixed(2))});notify(t("largeVideoArchiveSkipped"));}
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
