@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
 
     if (action === "announcements-detect") {
       const commits = Array.isArray(body.commits)
-        ? body.commits.slice(0, 30).map((c: any) => ({ sha: String(c.sha || "").trim(), message: String(c.message || "").trim().slice(0, 500) }))
+        ? body.commits.slice(0, 10).map((c: any) => ({ sha: String(c.sha || "").trim(), message: String(c.message || "").trim().slice(0, 500) }))
           .filter((c: any) => /^[0-9a-f]{40}$/i.test(c.sha) && c.message && !/^merge\s/i.test(c.message))
         : [];
       if (!commits.length) return json({ changelog: [] });
@@ -133,15 +133,24 @@ Deno.serve(async (req) => {
             sha: commit.sha,
             title: String(data?.commit?.message || "").split(/\r?\n/, 1)[0].slice(0, 180),
             message: String(data?.commit?.message || "").slice(0, 500),
-            filesTruncated: data.files.length > 80,
-            files: data.files.slice(0, 80).map((file: any) => ({
-              path: String(file.filename || "").slice(0, 300),
-              status: String(file.status || "").slice(0, 30),
-              additions: Math.max(0, Number(file.additions) || 0),
-              deletions: Math.max(0, Number(file.deletions) || 0),
-              patchComplete: typeof file.patch === "string" && file.patch.length <= 7000,
-              patch: redactSensitive(String(file.patch || "").slice(0, 7000)),
-            })),
+            filesTruncated: data.files.length > 30,
+            files: (() => {
+              let remaining = 12000;
+              return data.files.slice(0, 30).map((file: any) => {
+                const rawPatch = typeof file.patch === "string" ? file.patch : "";
+                const complete = rawPatch.length > 0 && rawPatch.length <= 3000 && rawPatch.length <= remaining;
+                const patch = complete ? rawPatch : "";
+                if (complete) remaining -= rawPatch.length;
+                return {
+                  path: String(file.filename || "").slice(0, 300),
+                  status: String(file.status || "").slice(0, 30),
+                  additions: Math.max(0, Number(file.additions) || 0),
+                  deletions: Math.max(0, Number(file.deletions) || 0),
+                  patchComplete: complete,
+                  patch: redactSensitive(patch),
+                };
+              });
+            })(),
           };
         }));
         reviewed.push(...details);
