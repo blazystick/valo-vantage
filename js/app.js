@@ -44,7 +44,7 @@ function debugLog(level,event,details){
   if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
-  if(adminVerified)renderAdminUsers();
+  if(adminVerified){renderAdminUsers();if(!$("#adminAnnouncementsView").hidden)renderAdminAnnouncements();}loadPublicAnnouncements();
 
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
@@ -883,14 +883,14 @@ async function extractFrameIntelligence(file){
   }catch(e){notify(e.message);$("#adminLogsBody").replaceChildren();$("#adminLogsEmpty").hidden=false;}
   finally{adminBusy=false;}
  }
- function showAdmin(){if(!adminVerified)return;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}
+ function showAdmin(){if(!adminVerified)return;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}
  function setAdminView(view){
   $("#adminUsersView").hidden=view!=="users";
   $("#adminLogsView").hidden=view!=="logs";
-  $("#adminUsageView").hidden=view!=="usage";
+  $("#adminUsageView").hidden=view!=="usage";$("#adminAnnouncementsView").hidden=view!=="announcements";
   document.querySelectorAll("[data-admin-view]").forEach(b=>b.classList.toggle("is-active",b.dataset.adminView===view));
   if(view==="logs")refreshAdminLogs();
-  if(view==="usage")refreshAdminUsage();
+  if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();
  }
  async function refreshAdminUsage(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
@@ -909,7 +909,49 @@ async function extractFrameIntelligence(file){
   }catch(e){$("#adminUsageGrid").innerHTML='<p class="admin-usage-error">'+adminEsc(e.message)+'</p>';}
   finally{adminBusy=false;}
  }
- function hideAdmin(){adminPanel.hidden=true;$(".intro").hidden=false;$(".upload-card").hidden=false;$(".chat-card").hidden=false;$("main.page-wrap>footer").hidden=false;if($("#videoPreview").src)$("#reviewCard").hidden=false;}
+ 
+  let adminAnnouncements=[],announcementChanges=[],editingAnnouncement=null,announcementBusy=false,activePublicAnnouncement=null;
+  const announcementKinds={info:{tr:"Bilgilendirme",en:"Information"},announcement:{tr:"Duyuru",en:"Announcement"},release:{tr:"Yenilikler",en:"What’s new"},warning:{tr:"Uyarı",en:"Warning"}};
+  const announcementText=(item,key)=>item?.[key+(lang==="tr"?"_tr":"_en")]||item?.[key+"_en"]||"";
+  function announcementKindLabel(kind){return announcementKinds[kind]?.[lang]||kind;}
+  function renderAnnouncementChanges(){
+   const host=$("#announcementChangelogRows");host.replaceChildren();
+   announcementChanges.forEach((entry,index)=>{
+    const row=document.createElement("div");row.className="announcement-change-row";
+    [["title_tr","Başlık (TR)"],["title_en","Title (EN)"],["description_tr","Açıklama (TR)"],["description_en","Description (EN)"]].forEach(([key,label])=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement(key.startsWith("description")?"textarea":"input");if(input.tagName==="TEXTAREA")input.rows=2;input.value=entry[key]||"";input.maxLength=key.startsWith("description")?500:160;input.addEventListener("input",()=>entry[key]=input.value);wrap.append(input);row.append(wrap);});
+    const remove=document.createElement("button");remove.type="button";remove.className="admin-quiet";remove.textContent=lang==="tr"?"Maddeyi sil":"Remove item";remove.addEventListener("click",()=>{announcementChanges.splice(index,1);renderAnnouncementChanges();});row.append(remove);host.append(row);
+   });
+  }
+  function resetAnnouncementEditor(){editingAnnouncement=null;announcementChanges=[];$("#announcementForm").reset();$("#announcementId").value="";$("#announcementEditor").hidden=true;$("#announcementChangelogSection").hidden=true;renderAnnouncementChanges();}
+  function editAnnouncement(item=null){
+   editingAnnouncement=item;announcementChanges=Array.isArray(item?.changelog)?item.changelog.map(x=>({...x})):[];$("#announcementForm").reset();
+   $("#announcementId").value=item?.id||"";$("#announcementKind").value=item?.kind||"info";$("#announcementTitleTr").value=item?.title_tr||"";$("#announcementTitleEn").value=item?.title_en||"";$("#announcementBodyTr").value=item?.body_tr||"";$("#announcementBodyEn").value=item?.body_en||"";$("#announcementPublished").checked=!!item?.is_published;
+   $("#announcementEditorTitle").textContent=item?(lang==="tr"?"Duyuruyu düzenle":"Edit announcement"):(lang==="tr"?"Yeni duyuru":"New announcement");$("#announcementChangelogSection").hidden=$("#announcementKind").value!=="release";$("#announcementEditor").hidden=false;renderAnnouncementChanges();$("#announcementEditor").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function renderAdminAnnouncements(){
+   const host=$("#announcementAdminList");if(!adminAnnouncements.length){host.textContent=lang==="tr"?"Henüz duyuru yok.":"No announcements yet.";return;}
+   host.innerHTML=adminAnnouncements.map(item=>'<article class="announcement-admin-item"><div><span class="announcement-kind-pill kind-'+adminEsc(item.kind)+'">'+adminEsc(announcementKindLabel(item.kind))+'</span><strong>'+adminEsc(announcementText(item,"title"))+'</strong><small>'+adminEsc(item.is_published?(lang==="tr"?"Yayında":"Published"):(lang==="tr"?"Taslak":"Draft"))+' · '+adminEsc(adminDateTime(item.updated_at))+'</small></div><div class="announcement-admin-actions"><button type="button" data-announcement-edit="'+adminEsc(item.id)+'">'+(lang==="tr"?"Düzenle":"Edit")+'</button><button type="button" class="danger" data-announcement-delete="'+adminEsc(item.id)+'">'+(lang==="tr"?"Sil":"Delete")+'</button></div></article>').join("");
+   host.querySelectorAll("[data-announcement-edit]").forEach(b=>b.addEventListener("click",()=>editAnnouncement(adminAnnouncements.find(x=>x.id===b.dataset.announcementEdit))));
+   host.querySelectorAll("[data-announcement-delete]").forEach(b=>b.addEventListener("click",async()=>{const item=adminAnnouncements.find(x=>x.id===b.dataset.announcementDelete);if(!item||!confirm(lang==="tr"?"Bu duyuru kalıcı olarak silinsin mi?":"Permanently delete this announcement?"))return;try{await adminCall({action:"announcements-delete",id:item.id});await refreshAdminAnnouncements();await loadPublicAnnouncements();}catch(e){notify(e.message);}}));
+  }
+  async function refreshAdminAnnouncements(){if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementAdminList").textContent=lang==="tr"?"Duyurular yükleniyor...":"Loading announcements...";try{const d=await adminCall({action:"announcements-list"});adminAnnouncements=d.announcements||[];renderAdminAnnouncements();}catch(e){$("#announcementAdminList").textContent=e.message;}finally{announcementBusy=false;}}
+  async function loadPublicAnnouncements(){
+   if(!supabaseClient)return;
+   try{const {data,error}=await supabaseClient.from("site_announcements").select("id,kind,title_tr,title_en,body_tr,body_en,changelog,published_at,updated_at").eq("is_published",true).order("published_at",{ascending:false}).limit(20);if(error)throw error;activePublicAnnouncement=data?.[0]||null;$("#siteAnnouncementBar").hidden=!activePublicAnnouncement;if(activePublicAnnouncement){$("#siteAnnouncementKind").textContent=announcementKindLabel(activePublicAnnouncement.kind);$("#siteAnnouncementTitle").textContent=announcementText(activePublicAnnouncement,"title");$("#siteAnnouncementLink").textContent=lang==="tr"?"Detayları gör":"View details";}}catch(e){$("#siteAnnouncementBar").hidden=true;debugLog("warn","Duyurular yüklenemedi",{message:e.message});}
+  }
+  function openPublicAnnouncement(item){
+   if(!item)return;$("#siteAnnouncementModalKind").textContent=announcementKindLabel(item.kind);$("#siteAnnouncementModalKind").className="announcement-kind-label kind-"+item.kind;$("#siteAnnouncementModalTitle").textContent=announcementText(item,"title");$("#siteAnnouncementModalBody").textContent=announcementText(item,"body");const host=$("#siteAnnouncementChangelog");host.replaceChildren();
+   if(item.kind==="release"&&Array.isArray(item.changelog)&&item.changelog.length){const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Son güncellemeler":"Latest updates";host.append(heading);item.changelog.forEach(c=>{const article=document.createElement("article"),title=document.createElement("strong"),desc=document.createElement("p");title.textContent=announcementText(c,"title");desc.textContent=announcementText(c,"description");article.append(title,desc);host.append(article);});}
+   $("#siteAnnouncementModal").hidden=false;document.body.classList.add("announcement-open");
+  }
+  function closePublicAnnouncement(){$("#siteAnnouncementModal").hidden=true;document.body.classList.remove("announcement-open");}
+  $("#siteAnnouncementOpen").addEventListener("click",()=>openPublicAnnouncement(activePublicAnnouncement));$("#siteAnnouncementClose").addEventListener("click",closePublicAnnouncement);$("#siteAnnouncementModal").addEventListener("click",e=>{if(e.target.id==="siteAnnouncementModal")closePublicAnnouncement();});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#siteAnnouncementModal").hidden)closePublicAnnouncement();});
+  $("#announcementNewButton").addEventListener("click",()=>editAnnouncement());$("#announcementCancelButton").addEventListener("click",resetAnnouncementEditor);$("#announcementCancelBottom").addEventListener("click",resetAnnouncementEditor);
+  $("#announcementKind").addEventListener("change",()=>$("#announcementChangelogSection").hidden=$("#announcementKind").value!=="release");
+  $("#announcementAddChangeButton").addEventListener("click",()=>{announcementChanges.push({id:crypto.randomUUID(),title_tr:"",title_en:"",description_tr:"",description_en:"",commit:""});renderAnnouncementChanges();});
+  $("#announcementDetectButton").addEventListener("click",async()=>{const button=$("#announcementDetectButton");button.disabled=true;try{const response=await fetch("https://api.github.com/repos/blazystick/valo-vantage/commits?per_page=15",{headers:{Accept:"application/vnd.github+json"}});if(!response.ok)throw new Error("GitHub API: "+response.status);const commits=await response.json(),known=new Set(announcementChanges.map(x=>x.commit).filter(Boolean));let added=0;commits.forEach(c=>{const sha=c.sha||"",message=String(c.commit?.message||"").split("\n")[0].trim();if(!sha||!message||known.has(sha)||message.startsWith("Merge "))return;announcementChanges.push({id:crypto.randomUUID(),commit:sha,title_tr:message.slice(0,160),title_en:message.slice(0,160),description_tr:"GitHub üzerinde eklenen güncelleme.",description_en:"A change detected from GitHub."});known.add(sha);added++;});renderAnnouncementChanges();notify(lang==="tr"?added+" yeni güncelleme bulundu. Maddeleri düzenleyebilir veya silebilirsin.":added+" new updates found. You can edit or remove each item.");}catch(e){notify((lang==="tr"?"GitHub güncellemeleri alınamadı: ":"Could not load GitHub updates: ")+e.message);}finally{button.disabled=false;}});
+  $("#announcementForm").addEventListener("submit",async e=>{e.preventDefault();if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementSaveButton").disabled=true;try{const payload={id:$("#announcementId").value||undefined,kind:$("#announcementKind").value,title_tr:$("#announcementTitleTr").value,title_en:$("#announcementTitleEn").value,body_tr:$("#announcementBodyTr").value,body_en:$("#announcementBodyEn").value,is_published:$("#announcementPublished").checked,changelog:$("#announcementKind").value==="release"?announcementChanges:[],published_at:editingAnnouncement?.published_at||null};await adminCall({action:"announcements-save",announcement:payload});resetAnnouncementEditor();await refreshAdminAnnouncements();await loadPublicAnnouncements();notify(lang==="tr"?"Duyuru kaydedildi.":"Announcement saved.");}catch(e){notify(e.message);}finally{announcementBusy=false;$("#announcementSaveButton").disabled=false;}});
+  function hideAdmin(){adminPanel.hidden=true;$(".intro").hidden=false;$(".upload-card").hidden=false;$(".chat-card").hidden=false;$("main.page-wrap>footer").hidden=false;if($("#videoPreview").src)$("#reviewCard").hidden=false;}
  $(".brand").addEventListener("click",e=>{if(!currentAuthUser)return;e.preventDefault();closeAccountDropdown();hideAdmin();window.scrollTo({top:0,behavior:"smooth"});});
  function askAdminAction(type,id){$("#adminInlineNotice")?.remove();adminTarget=adminUsers.find(u=>u.id===id);if(!adminTarget||adminTarget.is_admin)return;adminAction=type;const alreadyBanned=!!(adminTarget.banned_until&&new Date(adminTarget.banned_until)>new Date());$("#adminActionTitle").textContent=t(type==="ban"?(alreadyBanned?"adminChangeDuration":"adminBan"):type==="unban"?"adminUnban":"adminDelete");$("#adminActionDescription").textContent=t(type==="ban"?"adminBanConfirm":type==="unban"?"adminUnbanConfirm":"adminDeleteConfirm");const editing=type==="ban"&&alreadyBanned;$("#adminEditOptions").hidden=!editing;$("#adminChangeDuration").checked=!editing;$("#adminChangeReason").checked=!editing;$("#adminDurationSection").hidden=type!=="ban"||(editing&&!$("#adminChangeDuration").checked);$("#adminReasonSection").hidden=type!=="ban"||(editing&&!$("#adminChangeReason").checked);$("#adminReasonInput").value=type==="ban"?(adminTarget.ban_reason||""):"";$("#adminDurationInput").value="";setAdminDurationPreset("24");$("#adminManualToggle").hidden=false;$("#adminActionModal").hidden=false;}
  function setAdminDurationPreset(hours){document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.toggle("is-selected",Number(b.dataset.hours)===hours));document.querySelector("#adminDurationInput").hidden=true;document.querySelector("#adminManualToggle").classList.remove("is-active");}
