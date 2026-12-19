@@ -277,10 +277,10 @@ Deno.serve(async (req) => {
             category,
           };
         });
-        return { changelog, reviewed: reviewedFiles.length, windowHours, method: "file-tree-rules" };
+        return { changelog, reviewed: reviewedFiles.length, matched: selected.length, windowHours, method: "file-tree-rules" };
       };
       const recentResult = await scanWindow(24);
-      if (recentResult.changelog.length >= 5) return json(recentResult);
+      if (recentResult.matched >= 5) return json(recentResult);
       const weeklyResult = await scanWindow(24 * 7);
       return json({ ...weeklyResult, fallback: true, fallbackReason: "24 saat içinde 5 güncellemeden az bulundu." });
       } catch (error) {
