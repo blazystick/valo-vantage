@@ -92,6 +92,11 @@ Deno.serve(async (req) => {
       if (!["info", "announcement", "release", "warning"].includes(kind)) return json({ error: "Invalid announcement type." }, 400);
       const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
       const title_tr = clean(item.title_tr, 120);
+      const id = clean(item.id, 64);
+      const { data: activeAnnouncements, error: activeLookupError } = await adminClient.from("site_announcements").select("id").eq("is_published", true).limit(2);
+      if (activeLookupError) return json({ error: "Published announcement status could not be checked: " + activeLookupError.message }, 500);
+      const anotherPublished = (activeAnnouncements || []).some((row) => row.id !== id);
+      if (anotherPublished) return json({ error: "Zaten yayında bir duyuru var. İkinci duyuruyu yayınlamak için önce mevcut duyuruyu silmelisin." }, 409);
       let body_tr = clean(item.body_tr, kind === "release" ? 20 : 2000);
       if (kind === "release" && !body_tr) {
         const { data: priorReleases } = await adminClient.from("site_announcements").select("body_tr").eq("kind", "release").order("updated_at", { ascending: false }).limit(100);
@@ -114,7 +119,6 @@ Deno.serve(async (req) => {
         updated_at: new Date().toISOString(),
         ...(is_published ? { published_at: item.published_at || new Date().toISOString() } : { published_at: null }),
       };
-      const id = clean(item.id, 64);
       const result = id
         ? await adminClient.from("site_announcements").update(payload).eq("id", id).select("*").single()
         : await adminClient.from("site_announcements").insert({ ...payload, created_by: authData.user.id }).select("*").single();
