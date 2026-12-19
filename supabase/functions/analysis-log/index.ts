@@ -47,6 +47,12 @@ Deno.serve(async (req) => {
     if (!user?.id) return json({ error: "Kullanıcı doğrulanamadı." }, 401);
 
     const body = await req.json();
+    if (body?.status === "processing") {
+      const { checkMaintenanceAccess } = await import("../_shared/maintenance.ts");
+      const maintenanceAccess = await checkMaintenanceAccess(supabaseUrl, String(user.id));
+      if (maintenanceAccess === "maintenance") return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda." }, 503);
+      if (maintenanceAccess === "unavailable") return json({ code: "MAINTENANCE_CHECK_UNAVAILABLE", error: "VANTAGE erişim durumunu doğrulayamıyor." }, 503);
+    }
     const allowedStatuses = ["processing", "success", "failed", "declined"];
     if (!allowedStatuses.includes(body?.status)) return json({ error: "Geçersiz analiz durumu." }, 400);
 
