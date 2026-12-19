@@ -93,6 +93,9 @@ Deno.serve(async (req) => {
       return json({ error: "Analiz kaydı veritabanına yazılamadı." }, 500);
     }
     const rows = await response.json().catch(() => []);
+    if (logId !== null && logId !== undefined && String(logId) !== "" && (!Array.isArray(rows) || rows.length === 0)) {
+      return json({ error: "Güncellenecek analiz kaydı bulunamadı." }, 404);
+    }
     const savedId = Array.isArray(rows) && rows.length ? rows[0]?.id : logId || null;
     return json({ success: true, id: savedId });
   } catch (error) {
