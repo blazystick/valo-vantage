@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
       const parts: Array<Record<string, unknown>> = [{ text: system + "\\n" + task + analysisScope }];
       if (action === "analyze-frames") {
         const frames = Array.isArray(body.frameImages) ? body.frameImages : [];
-        if (frames.length < 1 || frames.length > 32) return json({ error: "Whole-match analysis accepts between 1 and 32 images." }, 400);
+        if (frames.length < 1 || frames.length > 72) return json({ error: "Whole-match analysis accepts between 1 and 72 images." }, 400);
         for (const frame of frames) {
           const timestamp = Number(frame?.timestampSeconds);
           const image = String(frame?.image || "");
