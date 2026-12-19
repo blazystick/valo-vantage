@@ -44,7 +44,15 @@ function debugLog(level,event,details){
   if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
-  if(adminVerified){renderAdminUsers();if(!$("#adminAnnouncementsView").hidden)renderAdminAnnouncements();}loadPublicAnnouncements();
+  const maintenanceTab=document.querySelector('[data-admin-view="maintenance"]');
+  if(maintenanceTab)maintenanceTab.textContent=lang==="tr"?"Bakım":"Maintenance";
+  $("#adminMaintenanceTitle").textContent=lang==="tr"?"Sunucu bakımı":"Server maintenance";
+  $("#adminMaintenanceHint").textContent=lang==="tr"?"Bakım açıkken adminler hariç siteye erişim kapatılır.":"Only admins can access the site while maintenance is on.";
+  $("#adminMaintenanceRefresh").textContent=lang==="tr"?"Durumu yenile":"Refresh status";
+  $("#adminMaintenanceNote").textContent=lang==="tr"?"Bakım açıldığında kullanıcılar hesaplarından çıkarılmaz. Adminler siteyi ve yönetim panelini kullanmaya devam eder. Bakımı buradan kapatabilirsin.":"Users are not signed out when maintenance starts. Admins keep access to the site and control panel. You can end maintenance here.";
+  if(adminVerified){renderAdminUsers();if(!$("#adminAnnouncementsView").hidden)renderAdminAnnouncements();if(!$("#adminMaintenanceView").hidden)refreshAdminMaintenance();}
+  if(document.body.classList.contains("maintenance-active"))refreshSiteStatus();
+  loadPublicAnnouncements();
 
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
