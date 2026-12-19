@@ -902,7 +902,7 @@ async function extractFrameIntelligence(file){
    const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message,personalityMode:session.personalityMode==="professional"?"professional":"friendly"},140000);
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
    if(isFirstMessage&&typeof result.title==="string"){
-    const smartTitle=result.title.replace(/[\\r\\n]+/g," ").replace(/\\s+/g," ").trim().slice(0,48);
+    const smartTitle=result.title.replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim().slice(0,48);
     if(smartTitle){session.title=smartTitle;renderChatHistory();}
    }
    debugLog("info","chat:response",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
