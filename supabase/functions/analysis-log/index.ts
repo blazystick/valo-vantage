@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
 
     const headers = {
       apikey: serviceRoleKey,
-      Authorization: "Bearer " + serviceRoleKey,
+      ...(!secretKey ? { Authorization: "Bearer " + serviceRoleKey } : {}),
       "Content-Type": "application/json",
       Prefer: "return=representation",
     };
