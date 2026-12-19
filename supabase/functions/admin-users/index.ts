@@ -281,8 +281,18 @@ Deno.serve(async (req) => {
       };
       const recentResult = await scanWindow(24);
       if (recentResult.matched >= 5) return json(recentResult);
+
       const weeklyResult = await scanWindow(24 * 7);
-      return json({ ...weeklyResult, fallback: true, fallbackReason: "24 saat içinde 5 güncellemeden az bulundu." });
+      if (weeklyResult.matched >= 5) {
+        return json({ ...weeklyResult, fallback: true, fallbackReason: "24 saat içinde 5 güncellemeden az bulundu." });
+      }
+
+      const biweeklyResult = await scanWindow(24 * 14);
+      return json({
+        ...biweeklyResult,
+        fallback: true,
+        fallbackReason: "Son 7 gün içinde de 5 güncellemeden az bulundu; son 14 günde bulunan tüm güncellemeler gösteriliyor.",
+      });
       } catch (error) {
         return json({ error: "Dosya değişiklikleri incelenemedi: " + (error instanceof Error ? error.message : String(error)) }, 502);
       }
