@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
         return json({ error: "Video aktarım boyutu geçersiz." }, 400);
       }
       const { urlHash, session } = await loadUploadSession(uploadUrl);
-      if (!session || session.status !== "uploading" || Date.parse(session.expires_at) <= Date.now()) {
+      if (!session || (session.status !== "uploading" && !(command === "query" && session.status === "uploaded")) || Date.parse(session.expires_at) <= Date.now()) {
         return json({ error: "Bu yükleme oturumu hesabına ait değil veya süresi dolmuş." }, 403);
       }
       if (Number(session.expected_size) !== total) return json({ error: "Aktarım boyutu oturumla uyuşmuyor." }, 400);
