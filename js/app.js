@@ -974,9 +974,9 @@ async function extractFrameIntelligence(file){
    if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site status response was invalid.");
    maintenanceStatusKnown=true;
    const blocked=data.maintenanceEnabled&&!data.isAdmin;
-   if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
    document.body.classList.remove("maintenance-checking");
    document.body.classList.toggle("maintenance-active",blocked);
+   if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
    $("#maintenanceScreen").hidden=!blocked;
    $("#maintenanceTitle").textContent=blocked?(lang==="tr"?"Sunucu bakımda":"Server maintenance"):(lang==="tr"?"Bağlantı kontrol ediliyor":"Checking connection");
    $("#maintenanceMessage").textContent=blocked
