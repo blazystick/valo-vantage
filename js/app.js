@@ -419,7 +419,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(video.readyState<1)await waitFor("loadedmetadata");
    const duration=Number(video.duration)||selectedVideoDuration||0;
    if(!duration)throw new Error("Video süresi okunamadı.");
-   const baseInterval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?90:120;
+   const baseInterval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?24:32;
    const desiredCount=Math.max(2,Math.ceil(duration/baseInterval)+1),sampleCount=Math.min(maxFrames,desiredCount);
    const times=Array.from({length:sampleCount},(_,index)=>duration*index/Math.max(1,sampleCount-1));
    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -443,7 +443,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     evidenceContext.fillText("MINIMAP",650,18);evidenceContext.drawImage(canvas,0,0,Math.max(1,Math.round(canvas.width*0.27)),Math.max(1,Math.round(canvas.height*0.34)),640,26,230,150);
     evidenceContext.fillText("CROSSHAIR / CENTER",650,198);const cropSize=Math.max(1,Math.round(Math.min(canvas.width,canvas.height)*0.38)),cropX=Math.max(0,Math.round(canvas.width/2-cropSize/2)),cropY=Math.max(0,Math.round(canvas.height/2-cropSize/2));
     evidenceContext.drawImage(canvas,cropX,cropY,cropSize,cropSize,640,208,230,170);
-    const dataUrl=evidenceCanvas.toDataURL("image/jpeg",0.72);
+    const compactCanvas=document.createElement("canvas");compactCanvas.width=640;compactCanvas.height=393;const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(evidenceCanvas,0,0,640,393);const dataUrl=compactCanvas.toDataURL("image/jpeg",0.48);
     frames.push({timestampSeconds:Number(sec.toFixed(2)),sceneChange,visualChange:Number(change.toFixed(1)),image:dataUrl});
     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=(lang==="tr"?"Yerel kareler çıkarılıyor ":"Extracting local frames ")+pct+"%";debugLog("info","Frame Intelligence kare çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec,sceneChange,visualChange:Number(change.toFixed(1))});}
    }
@@ -455,30 +455,19 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   try{
    $("#analyzeButton").textContent=lang==="tr"?"Önbellek kontrol ediliyor...":"Checking analysis cache...";
    const fingerprint=await fingerprintVideoFile(file);
-   if(fingerprint){cacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":frame-intelligence-v2:"+fingerprint;const cached=await getCachedVideoAnalysis(cacheKey);if(cached){debugLog("info","Frame Intelligence önbelleği bulundu",{mode:analysisMode});return {analysis:cached,cached:true};}}
+   if(fingerprint){cacheKey=currentAuthUser.id+":"+analysisMode+":"+lang+":whole-match-coach-v1:"+fingerprint;const cached=await getCachedVideoAnalysis(cacheKey);if(cached){debugLog("info","Frame Intelligence önbelleği bulundu",{mode:analysisMode});return {analysis:cached,cached:true};}}
   }catch(error){if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");debugLog("warn","Analiz önbelleği kontrol edilemedi",describeError(error));}
   const started=Date.now();
   const frames=await extractFrameIntelligence(file);
   const sceneChanges=frames.filter(frame=>frame.sceneChange);
   debugLog("info","Frame Intelligence yerel tarama tamamlandı",{totalFrames:frames.length,sceneChanges:sceneChanges.length,videoUploaded:false,audioAnalyzed:false,mode:analysisMode});
-  const batchSize=4,totalBatches=Math.ceil(frames.length/batchSize),batches=Array.from({length:totalBatches},(_,index)=>frames.slice(index*batchSize,(index+1)*batchSize));
-  analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Görsel kanıtlar paralel inceleniyor...":"Reviewing visual evidence in parallel...";$("#momentsStatus").hidden=false;
-  const analyzed=new Array(totalBatches);let nextBatch=0,completedBatches=0;
-  const worker=async()=>{
-   while(true){
-    const batchIndex=nextBatch++;if(batchIndex>=totalBatches)return;
-    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-    const batch=batches[batchIndex],payloadFrames=batch.map(({timestampSeconds,sceneChange,visualChange,image})=>({timestampSeconds,sceneChange,visualChange,image}));
-    const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:crypto.randomUUID(),videoDurationSeconds:selectedVideoDuration},148000);
-    if(!result?.analysis)throw new Error("Görsel kanıt analizi "+(batchIndex+1)+". grupta sonuç döndürmedi.");
-    analyzed[batchIndex]={analysis:result.analysis,offset:0,index:batchIndex+1};completedBatches++;
-    $("#analyzeButton").textContent=(lang==="tr"?"Paralel analiz ":"Parallel analysis ")+completedBatches+"/"+totalBatches;
-    debugLog("info","Paralel görsel kanıt grubu tamamlandı",{batch:batchIndex+1,totalBatches,frameCount:batch.length,mistakes:result.analysis.mistakes?.length||0,combat:result.analysis.combatEncounters?.length||0,elapsedMs:Date.now()-started,parallelWorkers:2});
-   }
-  };
-  await Promise.all(Array.from({length:Math.min(2,totalBatches)},()=>worker()));
-  const merged=mergeSegmentAnalyses(analyzed);
-  merged.frameIntelligence={sampledFrames:frames.length,sceneChanges:sceneChanges.map(frame=>frame.timestampSeconds),method:"local-frame-extraction",videoUploadedToGemini:false,audioAnalyzed:false};
+  analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
+  if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+  const payloadFrames=frames.map(({timestampSeconds,sceneChange,visualChange,image})=>({timestampSeconds,sceneChange,visualChange,image}));
+  const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:crypto.randomUUID(),videoDurationSeconds:selectedVideoDuration},148000);
+  if(!result?.analysis)throw new Error("Bütün maç analizi sonuç döndürmedi.");
+  const merged=result.analysis;
+  merged.frameIntelligence={sampledFrames:frames.length,sceneChanges:sceneChanges.map(frame=>frame.timestampSeconds),method:"single-pass-whole-match",videoUploadedToGemini:false,audioAnalyzed:false};
   if(cacheKey)await saveCachedVideoAnalysis(cacheKey,merged).catch(error=>debugLog("warn","Frame Intelligence önbelleği kaydedilemedi",describeError(error)));
   geminiVideoFile=null;
   return {analysis:merged};
@@ -513,17 +502,6 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    if(!result?.analysis)throw new Error("Gemini analiz sonucu döndürmedi.");
    const povMode=result.analysis.spectator?.mode||"unknown";
-   const povSegments=Array.isArray(result.analysis.playerPovSegments)?result.analysis.playerPovSegments:[];
-   const reportedMistakes=Array.isArray(result.analysis.mistakes)?result.analysis.mistakes:[];
-   const reportedFights=Array.isArray(result.analysis.combatEncounters)?result.analysis.combatEncounters:[];
-   const isPlayerPovTime=event=>povSegments.some(segment=>Number(event.timestampSeconds)>=Number(segment.startSeconds)&&Number(event.timestampSeconds)<=Number(segment.endSeconds));
-   if(povMode==="spectator"||povMode==="unknown"){
-    result.analysis.mistakes=[];result.analysis.combatEncounters=[];
-    result.analysis.coachMessage=lang==="tr"?"Videoda oyuncu POV'u güvenilir şekilde doğrulanamadığı için çatışmaları sana aitmiş gibi değerlendirmeyeceğim. Daha net bir oyuncu POV kaydıyla tekrar analiz edebiliriz.":"I could not reliably verify your player POV, so I won't attribute fights to you. A clearer player-POV recording will allow a proper review.";
-   }else if(povMode==="mixed"){
-    result.analysis.mistakes=reportedMistakes.filter(isPlayerPovTime);
-    result.analysis.combatEncounters=reportedFights.filter(isPlayerPovTime);
-   }
    debugLog("info","Analiz sonucu alındı",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,combatCount:result.analysis.combatEncounters?.length||0,roundCount:result.analysis.rounds?.length||0,coachMessageLength:String(result.analysis.coachMessage||"").length,limitations:result.analysis.limitations||null});
    latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
