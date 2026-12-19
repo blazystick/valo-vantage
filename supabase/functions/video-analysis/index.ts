@@ -140,9 +140,10 @@ Deno.serve(async (req) => {
         });
         const upstreamText = await upstream.text().catch(() => "");
         const receivedHeader = upstream.headers.get("x-goog-upload-size-received") || "";
-        const received = receivedHeader && /^[0-9]+$/.test(receivedHeader) ? Number(receivedHeader) : Number(session.uploaded_bytes);
+        const hasValidReceived = /^[0-9]+$/.test(receivedHeader);
+        const received = hasValidReceived ? Number(receivedHeader) : null;
         const upstreamStatus = String(upstream.headers.get("x-goog-upload-status") || "").toLowerCase();
-        if (upstream.ok && Number.isSafeInteger(received) && received >= 0 && received <= total) {
+        if (upstream.ok && received !== null && Number.isSafeInteger(received) && received >= 0 && received <= total) {
           await callUploadRpc("sync_video_upload_session", {
             p_user_id: user.id, p_upload_url_hash: urlHash, p_uploaded_bytes: received,
             p_status: upstreamStatus === "final" ? "uploaded" : "uploading",
@@ -151,7 +152,7 @@ Deno.serve(async (req) => {
         const responseHeaders = new Headers({
           ...corsHeaders,
           "Content-Type": upstream.headers.get("content-type") || "application/json",
-          "X-Vantage-Upload-Size-Received": String(received),
+          "X-Vantage-Upload-Size-Received": received === null ? "" : String(received),
           "X-Vantage-Upload-Status": upstreamStatus,
         });
         return new Response(upstreamText, { status: upstream.status, headers: responseHeaders });
@@ -192,6 +193,13 @@ Deno.serve(async (req) => {
         const finalStatus = command === "upload, finalize" && received === total ? "uploaded" : "uploading";
         await callUploadRpc("sync_video_upload_session", {
           p_user_id: user.id, p_upload_url_hash: urlHash, p_uploaded_bytes: received, p_status: finalStatus,
+        });
+      } else if ([400, 401, 403, 404, 413, 415, 422].includes(upstream.status)) {
+        await fetch(supabaseUrl + "/rest/v1/video_upload_sessions?user_id=eq." +
+          encodeURIComponent(user.id) + "&upload_url_hash=eq." + urlHash, {
+          method: "PATCH",
+          headers: { ...serviceHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "expired" }),
         });
       }
       const responseHeaders = new Headers({
