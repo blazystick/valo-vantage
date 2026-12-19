@@ -722,11 +722,13 @@ async function extractFrameIntelligence(file){
   out=out.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
   out=out.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
   out=out.replace(/(?:^|\n)([-*] .+(?:\n[-*] .+)*)/g,m=>"<ul>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^[-*] /,"")+"</li>").join("")+"</ul>");
+  out=out.replace(/(?:^|\n)(\d+\. .+(?:\n\d+\. .+)*)/g,m=>"<ol>"+m.trim().split("\n").map(x=>"<li>"+x.replace(/^\d+\. /,"")+"</li>").join("")+"</ol>");
   return out.replace(/\n/g,"<br>");
  }
  async function animateCoachText(element,message){
   const fullText=String(message||"");
   const chatBox=$("#chatMessages");
+  element.classList.add("is-typing");
   element.innerHTML=renderMarkdown(fullText);
   const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
   const nodes=[];let node;
@@ -745,9 +747,12 @@ async function extractFrameIntelligence(file){
     if(remaining<=0)break;
    }
    shown=Math.min(total,shown+2);
+   element.querySelectorAll("li").forEach(item=>item.classList.toggle("has-typed-content",!!item.textContent.trim()));
    chatBox.scrollTop=chatBox.scrollHeight;
    await new Promise(resolve=>setTimeout(resolve,12));
   }
+  element.querySelectorAll("li").forEach(item=>item.classList.add("has-typed-content"));
+  element.classList.remove("is-typing");
   chatBox.scrollTop=chatBox.scrollHeight;
  }
  function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
