@@ -571,6 +571,18 @@ async function extractFrameIntelligence(file){
   if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
   let completedKey=null;try{completedKey=localStorage.getItem("vantage_completed_analysis_"+user.id);}catch{}
   if(completedKey===pending.idempotencyKey){await deletePendingAnalysis(user.id);pendingResumePromptActive=false;return;}
+  const PENDING_ANALYSIS_TTL_MS=30*60*1000;
+  const pendingAgeMs=Date.now()-Number(pending.updatedAt||pending.createdAt||0);
+  if(!Number.isFinite(pendingAgeMs)||pendingAgeMs>=PENDING_ANALYSIS_TTL_MS){
+   try{
+    const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});
+    if(error)debugLog("warn","Sunucu tarafındaki süresi dolmuş analiz kaydı temizlenemedi",{message:error.message});
+   }catch(error){debugLog("warn","Sunucu tarafındaki eski analiz kaydı temizlenemedi",{message:error?.message||String(error)});}
+   await deletePendingAnalysis(user.id);
+   pendingResumePromptActive=false;
+   debugLog("info","30 dakikadır dokunulmayan yarım analiz silindi",{ageMinutes:Math.round(pendingAgeMs/60000),userId:user.id});
+   return;
+  }
   const resumeModal=$("#resumeAnalysisModal");
   const yesButton=$("#resumeAnalysisYes"),noButton=$("#resumeAnalysisNo");
   if(!resumeModal||!yesButton||!noButton){pendingResumePromptActive=false;debugLog("error","Devam analizi penceresi bulunamadı.");return;}
