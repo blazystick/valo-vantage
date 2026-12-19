@@ -1199,3 +1199,10 @@ img,video,canvas,svg{max-width:100%}
  .history-delete{opacity:1}
  .video-controls{opacity:1;transform:none;pointer-events:auto}
 }
+
+/* Announcement type priority palette: warning 4, release 3, announcement 2, info 1. */
+.site-announcement-bar.kind-info{border-bottom-color:#82939b;background:#171d20}#siteAnnouncementKind.kind-info,.announcement-kind-label.kind-info,.announcement-kind-pill.kind-info{color:#b5c4cb}
+.site-announcement-bar.kind-announcement{border-bottom-color:#6d91c7;background:#171c25}#siteAnnouncementKind.kind-announcement,.announcement-kind-label.kind-announcement,.announcement-kind-pill.kind-announcement{color:#9bbce9}
+.site-announcement-bar.kind-release{border-bottom-color:#5b9a75;background:#17211c}#siteAnnouncementKind.kind-release,.announcement-kind-label.kind-release,.announcement-kind-pill.kind-release{color:#86c6a1}
+.site-announcement-bar.kind-warning{border-bottom-color:#c46b70;background:#25191b}#siteAnnouncementKind.kind-warning,.announcement-kind-label.kind-warning,.announcement-kind-pill.kind-warning{color:#f08b91}
+#announcementNewButton:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.5)}
