@@ -46,8 +46,9 @@ Deno.serve(async (req) => {
     const action = String(body.action || "");
     const { data: adminRecord, error: roleError } = await adminClient
       .from("admin_users")
-      .select("user_id")
+      .select("user_id, role")
       .eq("user_id", authData.user.id)
+      .eq("role", "admin")
       .maybeSingle();
 
     if (roleError) return json({ error: "Admin authorization could not be checked." }, 500);
@@ -178,7 +179,7 @@ Deno.serve(async (req) => {
       if (profileError) return json({ error: "User profiles could not be loaded." }, 500);
 
       const { data: adminRows, error: adminsError } = ids.length
-        ? await adminClient.from("admin_users").select("user_id").in("user_id", ids)
+        ? await adminClient.from("admin_users").select("user_id, role").eq("role", "admin").in("user_id", ids)
         : { data: [], error: null };
       if (adminsError) return json({ error: "Admin roles could not be loaded." }, 500);
 
@@ -303,8 +304,9 @@ Deno.serve(async (req) => {
 
     const { data: targetAdmin, error: targetRoleError } = await adminClient
       .from("admin_users")
-      .select("user_id")
+      .select("user_id, role")
       .eq("user_id", targetUserId)
+      .eq("role", "admin")
       .maybeSingle();
     if (targetRoleError) return json({ error: "Target account permissions could not be checked." }, 500);
     if (targetAdmin) return json({ error: "Admin accounts cannot be banned or deleted from this panel." }, 403);
@@ -356,7 +358,7 @@ Deno.serve(async (req) => {
         .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
       if (accountIpsError) return json({ error: "Ban updated, but account IP history could not be loaded: " + accountIpsError.message }, 500);
       if (accountIps?.length) {
-        const { data: adminAccounts, error: adminAccountsError } = await adminClient.from("admin_users").select("user_id");
+        const { data: adminAccounts, error: adminAccountsError } = await adminClient.from("admin_users").select("user_id").eq("role", "admin");
         if (adminAccountsError) return json({ error: "Ban updated, but admin network protection could not be checked: " + adminAccountsError.message }, 500);
         const adminIds = (adminAccounts || []).map((row) => row.user_id);
         const ipHashes = [...new Set(accountIps.map((row) => row.ip_hash))];
