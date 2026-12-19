@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     if (!user?.id) return json({ error: "Kullanıcı doğrulanamadı." }, 401);
 
     const body = await req.json();
-    const allowedStatuses = ["processing", "success", "failed"];
+    const allowedStatuses = ["processing", "success", "failed", "declined"];
     if (!allowedStatuses.includes(body?.status)) return json({ error: "Geçersiz analiz durumu." }, 400);
 
     const duration = Number(body?.duration_seconds);
