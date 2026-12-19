@@ -425,7 +425,7 @@ async function extractFrameIntelligence(file){
  async function uploadAndAnalyzeVideoSegments(file,pendingRecord=null){
    const started=Date.now();
   const frames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frames.length?pendingRecord.frames:await extractFrameIntelligence(file);
-  await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames);
+  await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames,pendingRecord?.analysisLogId||null);
   analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
   const payloadFrames=frames.map(({timestampSeconds,image})=>({timestampSeconds,image}));
@@ -458,7 +458,7 @@ async function extractFrameIntelligence(file){
   if(selectedVideoDuration>60*60){notify(t("durationTooLong"));$("#setupNote").textContent=t("durationTooLong");return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");$("#setupNote").textContent=t("chatLogin");$("#analyzeButton").textContent=t("analyze");return;}
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
-  const analysisStarted=Date.now();activeAnalysisIdempotencyKey=pendingRecord?.idempotencyKey||crypto.randomUUID();if(file.size>450*1024*1024){await deletePendingAnalysis();notify(lang==="tr"?"Bu video 450 MB üzeri olduğu için yenileme sonrası devam kaydı cihazda saklanamayacak. Analiz normal şekilde yapılacak.":"This video is over 450 MB, so a local resume copy cannot be saved. Analysis will continue normally.");}else await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null);debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null,resuming:!!pendingRecord});
+  const analysisStarted=Date.now();activeAnalysisIdempotencyKey=pendingRecord?.idempotencyKey||crypto.randomUUID();if(file.size>450*1024*1024){await deletePendingAnalysis();notify(lang==="tr"?"Bu video 450 MB üzeri olduğu için yenileme sonrası devam kaydı cihazda saklanamayacak. Analiz normal şekilde yapılacak.":"This video is over 450 MB, so a local resume copy cannot be saved. Analysis will continue normally.");}else await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,pendingRecord?.frames||null,pendingRecord?.analysisLogId||analysisLogId);debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null,resuming:!!pendingRecord});
   let analysisLogId=null;
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(!supabaseClient)return;const {data,error}=await supabaseClient.functions.invoke("analysis-log",{body:{status,log_id:analysisLogId,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}}});if(error)throw error;if(data?.id)analysisLogId=data.id;}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
   analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();await writeAnalysisLog("processing");$("#analysisModeWrap").hidden=true;$("#videoPreview").pause();syncVideoControls();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#setupNote").hidden=true;$("#analyzeButton").classList.add("is-loading");
@@ -554,9 +554,9 @@ async function extractFrameIntelligence(file){
    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Yerel video deposu açılamadı."));
   });
  }
- async function savePendingAnalysis(file,key,mode,frames=null){
+ async function savePendingAnalysis(file,key,mode,frames=null,analysisLogId=null){
   if(!currentAuthUser||file.size>450*1024*1024)return false;
-  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,updatedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","Analiz devam kaydı cihazda saklanamadı",{message:error?.message||String(error)});return false;}
+  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,analysisLogId:analysisLogId||null,updatedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","Analiz devam kaydı cihazda saklanamadı",{message:error?.message||String(error)});return false;}
  }
  async function getPendingAnalysis(userId){
   try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId?record:null;}catch(error){debugLog("warn","Bekleyen analiz kaydı okunamadı",{message:error?.message||String(error)});return null;}
@@ -599,6 +599,13 @@ async function extractFrameIntelligence(file){
    yesButton.focus();
   });
   if(!resume){
+   if(pending.analysisLogId){
+    try{
+     const {error}=await supabaseClient.functions.invoke("analysis-log",{body:{status:"declined",log_id:pending.analysisLogId,duration_seconds:Math.round(pendingAgeMs/1000),error_message:"Kullanıcı yarım kalan analize devam etmeyi seçmedi."}});
+     if(error)debugLog("warn","Analiz logu DEVAM ETMEDİ durumuna güncellenemedi",{message:error.message});
+    }catch(error){debugLog("warn","Analiz logu DEVAM ETMEDİ durumuna güncellenemedi",{message:error?.message||String(error)});}
+   }
+   try{const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});if(error)debugLog("warn","Devam edilmeyen analiz kilidi temizlenemedi",{message:error.message});}catch(error){debugLog("warn","Devam edilmeyen analiz kilidi temizlenemedi",{message:error?.message||String(error)});}
    await deletePendingAnalysis(user.id);pendingResumePromptActive=false;
    debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;
   }
@@ -968,7 +975,7 @@ async function extractFrameIntelligence(file){
   if(!adminVerified||adminBusy)return;adminBusy=true;
   try{
    const d=await adminCall({action:"analysis-logs",limit:100});adminLogs=d.logs||[];
-   $("#adminLogsBody").innerHTML=adminLogs.map(log=>'<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.username||"—")+'</td><td><span class="admin-log-filename" title="'+adminEsc(log.file_name||"")+'">'+adminEsc(log.file_name||"—")+'</span></td><td><span class="admin-pill '+(log.status==="success"?"role":log.status==="failed"?"banned":log.status==="processing"?"processing":"")+'">'+adminEsc(log.status||"—")+'</span></td><td>'+adminEsc(log.duration_seconds!=null?Math.round(log.duration_seconds)+"s":"—")+'</td><td><small>'+adminEsc(log.error_message||"—")+'</small></td></tr>').join("");
+   $("#adminLogsBody").innerHTML=adminLogs.map(log=>{const statusMap={processing:{label:"PROCESSING",className:"processing"},success:{label:"SUCCESS",className:"role"},failed:{label:"FAILED",className:"banned"},declined:{label:"DECLINED",className:"declined"}};const status=statusMap[log.status]||{label:String(log.status||"UNKNOWN").toUpperCase(),className:""};return '<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.username||"—")+'</td><td><span class="admin-log-filename" title="'+adminEsc(log.file_name||"")+'">'+adminEsc(log.file_name||"—")+'</span></td><td><span class="admin-pill '+status.className+'">'+adminEsc(status.label)+'</span></td><td>'+adminEsc(log.duration_seconds!=null?Math.round(log.duration_seconds)+"s":"—")+'</td><td><small>'+adminEsc(log.error_message||"—")+'</small></td></tr>';}).join("");
    $("#adminLogsEmpty").hidden=adminLogs.length>0;
   }catch(e){notify(e.message);$("#adminLogsBody").replaceChildren();$("#adminLogsEmpty").hidden=false;}
   finally{adminBusy=false;}
