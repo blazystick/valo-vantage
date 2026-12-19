@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readMaintenanceEnabled } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -52,6 +53,12 @@ Deno.serve(async (req) => {
 
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
+    }
+    if (action === "register") {
+      const maintenanceEnabled = await readMaintenanceEnabled(url);
+      if (maintenanceEnabled !== false) {
+        return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda. Yeni hesap oluşturulamıyor." }, 503);
+      }
     }
 
     const ip = requestIp(req);
