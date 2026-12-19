@@ -957,7 +957,7 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false,maintenanceStatusPending=false;
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false,maintenanceStatusPending=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -999,8 +999,8 @@ async function extractFrameIntelligence(file){
   }finally{maintenanceStatusBusy=false;if(maintenanceStatusPending){maintenanceStatusPending=false;setTimeout(refreshSiteStatus,0);}}
  }
  async function refreshAdminMaintenance(){
-  if(!adminVerified||adminBusy)return;
-  adminBusy=true;
+  if(!adminVerified||adminMaintenanceBusy)return;
+  adminMaintenanceBusy=true;
   const refresh=$("#adminMaintenanceRefresh"),toggle=$("#adminMaintenanceToggle");
   if(refresh)refresh.disabled=true;
   if(toggle)toggle.disabled=true;
@@ -1017,10 +1017,10 @@ async function extractFrameIntelligence(file){
    toggle.className="admin-primary "+(adminMaintenanceEnabled?"maintenance-stop":"maintenance-start");
    updated.textContent=data.updatedAt?(lang==="tr"?"Son değişiklik: ":"Last changed: ")+adminDateTime(data.updatedAt):"";
   }catch(error){notify(error.message);}
-  finally{adminBusy=false;if(refresh)refresh.disabled=false;if(toggle)toggle.disabled=false;}
+  finally{adminMaintenanceBusy=false;if(refresh)refresh.disabled=false;if(toggle)toggle.disabled=false;}
  }
  async function toggleAdminMaintenance(){
-  if(!adminVerified||adminBusy)return;
+  if(!adminVerified||adminBusy||adminMaintenanceBusy)return;
   const enabled=!adminMaintenanceEnabled;
   const question=enabled
    ?(lang==="tr"?"Bakımı başlatmak istiyor musun? Admin olmayan herkes bakım ekranını görecek. Hiç kimsenin oturumu kapatılmayacak; adminler erişmeye devam edecek.":"Start maintenance? Everyone except admins will see the maintenance screen. No one will be signed out; admins keep access.")
