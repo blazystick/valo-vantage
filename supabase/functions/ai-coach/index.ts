@@ -1,7 +1,8 @@
 import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://blazystick.github.io",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -9,6 +10,10 @@ const API = "https://generativelanguage.googleapis.com";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const requestOrigin = req.headers.get("Origin");
+  if (requestOrigin && requestOrigin !== "https://blazystick.github.io") {
+    return new Response("Origin not allowed.", { status: 403 });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
