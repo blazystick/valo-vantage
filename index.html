@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=analysis-status-colors-2">
-<link rel="stylesheet" href="css/clean-ui.css?v=analysis-mode-dialog-1">
+<link rel="stylesheet" href="css/clean-ui.css?v=plain-copy-1">
 </head>
 <body>
 <header class="topbar">
@@ -55,7 +55,7 @@
 <main class="page-wrap">
   <section class="intro">
     <h1 data-i18n="title">Maç analizi</h1>
-    <p data-i18n="intro">Maç kaydını yükle, analizini başlat.</p>
+    <p data-i18n="intro">Videonu yükle ve başlat.</p>
   </section>
 
 <section class="admin-panel" id="adminPanel" hidden>
@@ -99,8 +99,8 @@
 <div class="analysis-mode-modal" id="analysisModeModal" hidden>
   <div class="analysis-mode-dialog" role="dialog" aria-modal="true" aria-labelledby="analysisModeDialogTitle">
     <h2 id="analysisModeDialogTitle">Analiz modu</h2>
-    <p id="analysisModeDialogDescription">Devam etmek için bir analiz modu seç.</p>
-    <div class="analysis-mode-wrap" id="analysisModeWrap"><span class="analysis-mode-label" data-i18n="analysisModeLabel">Analiz modu</span><div class="analysis-mode-switch" id="analysisModeSwitch" role="group" aria-label="Analysis mode"><button type="button" class="active" data-analysis-mode="detailed" aria-pressed="true"><strong data-i18n="detailedMode">Detaylı</strong><small data-i18n="detailedModeHint">Daha kapsamlı inceleme</small></button><button type="button" data-analysis-mode="quick" aria-pressed="false"><strong data-i18n="quickMode">Hızlı</strong><small data-i18n="quickModeHint">Daha az kare, daha kısa bekleme</small></button></div></div>
+    <p id="analysisModeDialogDescription">Bir mod seç.</p>
+    <div class="analysis-mode-wrap" id="analysisModeWrap"><span class="analysis-mode-label" data-i18n="analysisModeLabel">Analiz modu</span><div class="analysis-mode-switch" id="analysisModeSwitch" role="group" aria-label="Analysis mode"><button type="button" class="active" data-analysis-mode="detailed" aria-pressed="true"><strong data-i18n="detailedMode">Detaylı</strong><small data-i18n="detailedModeHint">Daha fazla ayrıntı</small></button><button type="button" data-analysis-mode="quick" aria-pressed="false"><strong data-i18n="quickMode">Hızlı</strong><small data-i18n="quickModeHint">Daha kısa sürer</small></button></div></div>
     <div class="analysis-mode-actions">
       <button type="button" class="analysis-mode-cancel" id="analysisModeCancel">Vazgeç</button>
       <button type="button" class="analysis-mode-confirm" id="analysisModeConfirm" disabled>Analizi başlat</button>
@@ -173,7 +173,7 @@
   <section class="resume-analysis-modal" role="dialog" aria-modal="true" aria-labelledby="resumeAnalysisTitle" aria-describedby="resumeAnalysisDescription">
     <div class="auth-brand">VANTAGE<span class="red">.</span></div>
     <h2 id="resumeAnalysisTitle" data-i18n="resumeAnalysisTitle">Önceki analizine devam edilsin mi?</h2>
-    <p id="resumeAnalysisDescription" data-i18n="resumeAnalysisDescription">Yarım kalan videon cihazında kayıtlı. Aynı analiz isteği kaldığı yerden sürdürülsün mü?</p>
+    <p id="resumeAnalysisDescription" data-i18n="resumeAnalysisDescription">Önceki videon bu cihazda duruyor. Devam edilsin mi?</p>
     <div class="resume-analysis-actions">
       <button type="button" class="resume-analysis-no" id="resumeAnalysisNo" data-i18n="resumeAnalysisNo">Hayır</button>
       <button type="button" class="resume-analysis-yes" id="resumeAnalysisYes" data-i18n="resumeAnalysisYes">Evet, devam et</button>
@@ -185,8 +185,8 @@
   <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <button class="modal-close icon-close" id="closeAuth" type="button" aria-label="Close"></button>
     <div class="auth-brand">VANTAGE<span class="red">.</span></div>
-    <h2 id="authTitle" data-i18n="loginTitle">Hesabına giriş yap</h2>
-    <p class="auth-description" id="authDescription" data-i18n="loginDescription">Kullanıcı adı ve şifreni gir.</p>
+    <h2 id="authTitle" data-i18n="loginTitle">Giriş yap</h2>
+    <p class="auth-description" id="authDescription" data-i18n="loginDescription">Kullanıcı adını ve şifreni yaz.</p>
     <div class="auth-tabs">
       <button type="button" class="auth-tab active" data-auth-tab="login" data-i18n="login">Giriş yap</button>
       <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="register">Kayıt ol</button>
@@ -206,6 +206,6 @@
 <div class="announcement-modal-backdrop" id="siteAnnouncementModal" hidden><section class="announcement-modal" role="dialog" aria-modal="true" aria-labelledby="siteAnnouncementModalTitle"><button type="button" class="announcement-modal-close icon-close" id="siteAnnouncementClose" aria-label="Close"></button><span id="siteAnnouncementModalKind" class="announcement-kind-label"></span><h2 id="siteAnnouncementModalTitle"></h2><p id="siteAnnouncementModalBody"></p><div id="siteAnnouncementChangelog" class="site-announcement-changelog"></div></section></div>
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=analysis-logs-edge-1" defer></script>
+<script src="js/app.js?v=plain-copy-1" defer></script>
 </body>
 </html>
