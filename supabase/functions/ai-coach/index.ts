@@ -268,7 +268,7 @@ Deno.serve(async (req) => {
       if (action === "chat") {
         const candidates = [
           text,
-          text.replace(/^\x60\x60\x60(?:json)?\\s*/i, "").replace(/\\s*\x60\x60\x60$/, ""),
+          text.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, ""),
           (() => { const start = text.indexOf("{"); const end = text.lastIndexOf("}"); return start >= 0 && end > start ? text.slice(start, end + 1) : ""; })(),
         ].filter(Boolean);
         for (const candidate of candidates) {
