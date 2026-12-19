@@ -1284,7 +1284,21 @@ async function extractFrameIntelligence(file){
    if(data?.session){
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
     if(sessionError)throw sessionError;
-    updateAuthUI(sessionData.user||data.user);closeAuth();notify(action==="register"?t("signupSuccess"):t("loginSuccess"));
+    const signedInUser=sessionData.user||data.user;
+    if(action==="login"&&document.body.classList.contains("maintenance-active")){
+     const {data:siteStatus,error:statusError}=await supabaseClient.functions.invoke("site-status",{body:{}});
+     if(statusError||typeof siteStatus?.maintenanceEnabled!=="boolean"){
+      updateAuthUI(signedInUser);
+      showAuthMessage(lang==="tr"?"Bakım devam ediyor. Bu hesabın yönetici yetkisi doğrulanamadı. Yönetici hesabıyla tekrar dene.":"Maintenance is still active. This account's admin access could not be verified. Try an administrator account.",true);
+      return;
+     }
+     if(siteStatus.maintenanceEnabled&&!siteStatus.isAdmin){
+      updateAuthUI(signedInUser);
+      showAuthMessage(lang==="tr"?"Bu hesap yönetici değil. Bakım sırasında yalnızca admin hesapları siteye erişebilir. Hesabından çıkış yapılmadı.":"This account is not an administrator. Only admin accounts can access the site during maintenance. You have not been signed out.",true);
+      return;
+     }
+    }
+    updateAuthUI(signedInUser);closeAuth();notify(action==="register"?t("signupSuccess"):t("loginSuccess"));
    }else if(action==="register"){
     showAuthMessage(lang==="tr"?"Kayıt alındı ancak oturum açılamadı. Supabase'de e-posta doğrulamasının kapalı olduğunu kontrol et.":"Account created, but no session was returned. Check that email confirmation is disabled in Supabase.",true);
    }else{
