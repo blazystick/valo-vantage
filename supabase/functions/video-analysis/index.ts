@@ -398,7 +398,7 @@ Deno.serve(async (req) => {
       if (!fileResponse.ok) {
         await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
           method: "POST",
-          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          headers: serviceHeaders,
           body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini yüklenen videoyu bulamadı." }),
         });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
@@ -408,7 +408,7 @@ Deno.serve(async (req) => {
       if (file.state === "PROCESSING") {
         await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
           method: "POST",
-          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          headers: serviceHeaders,
           body: JSON.stringify({ p_job_id: jobId, p_status: "pending" }),
         });
         return json({ status: "processing" });
@@ -416,7 +416,7 @@ Deno.serve(async (req) => {
       if (file.state !== "ACTIVE") {
         await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
           method: "POST",
-          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          headers: serviceHeaders,
           body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini video dosyasını işleyemedi." }),
         });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
@@ -452,7 +452,7 @@ Deno.serve(async (req) => {
         if (error instanceof Error && error.name === "TimeoutError") {
           await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
             method: "POST",
-            headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+            headers: serviceHeaders,
             body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini analizi zaman aşımına uğradı." }),
           });
           return json({ status: "failed", error: "Gemini analizi 65 saniyeyi aştı. Daha kısa bir video ile tekrar dene." }, 504);
@@ -465,7 +465,7 @@ Deno.serve(async (req) => {
         console.error("Gemini video analysis failed:", analysisResponse.status, result?.error?.status || "unknown", result?.error?.message || "");
         await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
           method: "POST",
-          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          headers: serviceHeaders,
           body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini HTTP " + analysisResponse.status }),
         });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
@@ -484,7 +484,7 @@ Deno.serve(async (req) => {
       if (!rawText) {
         await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
           method: "POST",
-          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          headers: serviceHeaders,
           body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Gemini boş analiz sonucu döndürdü." }),
         });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
@@ -497,7 +497,7 @@ Deno.serve(async (req) => {
         console.error("Gemini returned invalid analysis JSON.");
         await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
           method: "POST",
-          headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+          headers: serviceHeaders,
           body: JSON.stringify({ p_job_id: jobId, p_status: "failed", p_error: "Analiz sonucu geçerli JSON değildi." }),
         });
         await removeGeminiFile(job.gemini_file_name, geminiApiKey);
@@ -516,7 +516,7 @@ Deno.serve(async (req) => {
 
       const finishResponse = await fetch(supabaseUrl + "/rest/v1/rpc/finish_video_analysis_job", {
         method: "POST",
-        headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
+        headers: serviceHeaders,
         body: JSON.stringify({ p_job_id: jobId, p_status: "completed", p_result: { mistakes } }),
         signal: AbortSignal.timeout(10000),
       });
