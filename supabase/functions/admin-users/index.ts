@@ -254,30 +254,38 @@ Deno.serve(async (req) => {
           if (requestedSite) return file.category !== "security" || !/(güvenlik|security)/i.test(headline);
           return true;
         });
-        const groups = new Map<string, typeof selected>();
-        for (const file of selected) {
-          if (!groups.has(file.category)) groups.set(file.category, []);
-          groups.get(file.category)!.push(file);
-        }
-        const descriptions: Record<string, { title: string; description: string }> = {
-          security: { title: "Güvenlik iyileştirmesi", description: "Erişim ve yetki kontrollerini güçlendiren kod değişiklikleri yapıldı." },
-          video: { title: "Video analizi iyileştirildi", description: "Video analiz akışında ve analiz işlemlerinde değişiklikler yapıldı." },
-          coaching: { title: "Koçluk sistemi güncellendi", description: "Sohbet ve koçluk işleyişinde iyileştirmeler yapıldı." },
-          appearance: { title: "Arayüz iyileştirmesi", description: "Site görünümünde ve arayüz dosyalarında düzenlemeler yapıldı." },
-          site: { title: "Site işleyişinde iyileştirme", description: "Site işleyişini etkileyen kod değişiklikleri yapıldı." },
-          database: { title: "Veritabanı güncellendi", description: "Veritabanı yapısında ve veri işlemlerinde değişiklikler yapıldı." },
+        const describeChange = (file: typeof selected[number]) => {
+          const path = file.path.toLowerCase();
+          const diff = (file.added + "\n" + file.removed).toLowerCase();
+          const has = (pattern: RegExp) => pattern.test(diff);
+          if (has(/typewriter|typing.?effect|char.?by.?char|letter.?by.?letter/)) return { title: "Sohbet mesajları harf harf yazılıyor", description: "AI yanıtlarının ekranda tek seferde görünmesi yerine karakter karakter yazılması sağlandı." };
+          if (has(/spell.?check|typo|misspell|yazım hatası|imla hatası|metin düzelt/)) return { title: "Metinlerdeki yazım hataları düzeltildi", description: "Değiştirilen arayüz metinlerindeki yazım ve ifade hataları giderildi." };
+          if (/(app\.js|index\.html|\.html)$/.test(path) && file.added && file.removed && has(/placeholder|aria-label|textcontent|innertext|\.text\s*=/)) return { title: "Arayüz metinleri yenilendi", description: "Kullanıcının gördüğü başlık, açıklama ve alan metinleri daha açık ifadelerle düzenlendi." };
+          if ( has(/translation|translations|i18n|locale|language|turkish|english|title_en|description_en/)) return { title: "Dil desteği güncellendi", description: "Türkçe ve İngilizce arayüz metinleri ile dil seçimine bağlı içeriklerin eşleşmesi düzenlendi." };
+          if (has(/uploadprogress|upload_progress|uploadedbytes|upload.*percent|progress.*upload/)) return { title: "Video yükleme göstergesi iyileştirildi", description: "Video yüklenirken ilerleme yüzdesinin ve yüklenen veri miktarının gösterimi düzenlendi." };
+          if (has(/seekbar|seek-bar|currenttime|duration|playbackrate|skip.*second|video.?player|timeupdate/)) return { title: "Video oynatıcı kontrolleri güncellendi", description: "Video oynatma, ileri-geri sarma ve zaman çizelgesi kontrollerinde düzenlemeler yapıldı." };
+          if (has(/gemini|generatecontent|systeminstruction|prompt|coaching.?mode/)) return { title: "AI koçun yanıt sistemi güncellendi", description: "AI koçun istekleri işleme ve yanıt oluşturma kuralları değiştirildi." };
+          if (has(/chat.?message|message.?list|sendmessage|appendmessage|conversation|chat.?title/)) return { title: "Sohbet işleyişi düzenlendi", description: "Mesaj gönderme, sohbet geçmişi ve sohbet başlıklarının oluşturulma davranışı değiştirildi." };
+          if (has(/quota|rate.?limit|usage.?limit|daily.?limit|minute.?limit/)) return { title: "Kullanım limitleri güncellendi", description: "İstek sınırları ve dakika/gün bazlı kullanım kontrolleri düzenlendi." };
+          if (has(/auth\.getuser|authorization|admin_users|adminrecord|row level security|create policy|with check/)) return { title: "Hesap ve erişim kontrolleri güçlendirildi", description: "Oturum doğrulama, yetki kontrolü ve izinsiz istekleri engelleyen kurallar üzerinde değişiklik yapıldı." };
+          if (has(/maintenance_enabled|bakım modu|maintenance mode/)) return { title: "Bakım modu yönetimi güncellendi", description: "Sitenin bakım moduna alınması ve bakım durumunun kontrol edilmesiyle ilgili işlemler düzenlendi." };
+          if (has(/analysis_logs|video_analysis_jobs|analysis.?status|job.?status/)) return { title: "Video analiz kayıtları düzenlendi", description: "Analiz işlerinin durum takibi ve işlem kayıtlarının yönetimi güncellendi." };
+          if (has(/create table|alter table|create index|drop index|add column|references|constraint/)) return { title: "Veritabanı yapısı değiştirildi", description: "Uygulamanın kullandığı tablo, alan veya indeks yapısında güncelleme yapıldı." };
+          if (/\.css$|\.scss$/.test(path)) {
+            if (has(/font|line-height|letter-spacing|text-transform|text-decoration/)) return { title: "Yazı görünümü düzenlendi", description: "Yazı tipi, satır aralığı veya metin biçimlendirmesi üzerinde görsel düzenlemeler yapıldı." };
+            if (has(/@media|responsive|breakpoint|flex-wrap|grid-template/)) return { title: "Mobil ve ekran uyumu iyileştirildi", description: "Farklı ekran genişliklerinde öğelerin yerleşimi ve boyutları düzenlendi." };
+            return { title: "Arayüz bileşenlerinin görünümü değiştirildi", description: "Sayfadaki ilgili bileşenlerin renk, boşluk, boyut veya yerleşim stilleri güncellendi." };
+          }
+          if (/\.sql$/.test(path)) return { title: "Veritabanı işlemleri güncellendi", description: "Veri saklama, erişim veya tablo kurallarında kod değişiklikleri yapıldı." };
+          if (/(video-analysis|video)/.test(path)) return { title: "Video analiz akışı güncellendi", description: "Video dosyasının alınması, işlenmesi veya analiz durumunun yönetilmesiyle ilgili kod değiştirildi." };
+          if (/(coach|chat|prompt)/.test(path)) return { title: "Koçluk ve sohbet davranışı değiştirildi", description: "Koçluk isteklerinin işlenmesi veya sohbet yanıtlarının yönetilmesiyle ilgili kod güncellendi." };
+          return { title: "Uygulama davranışı güncellendi", description: "Uygulamanın çalışma mantığını etkileyen kod eklendi, kaldırıldı veya yeniden düzenlendi." };
         };
-        const changelog = [...groups.entries()].slice(0, 12).map(([category, files]) => {
-          const item = descriptions[category] || descriptions.site;
-          return {
-            commit: headSha + ":" + category,
-            title_tr: item.title,
-            description_tr: item.description,
-            priority: category === "security" ? "high" : "normal",
-            category,
-          };
+        const changelog = selected.slice(0, 40).map((file, index) => {
+          const item = describeChange(file);
+          return { commit: headSha + ":" + index + ":" + file.category, title_tr: item.title, description_tr: item.description, priority: file.category === "security" ? "high" : "normal", category: file.category };
         });
-        return { changelog, reviewed: reviewedFiles.length, matched: selected.length, windowHours, method: "file-tree-rules" };
+                return { changelog, reviewed: reviewedFiles.length, matched: selected.length, windowHours, method: "file-tree-rules" };
       };
       const recentResult = await scanWindow(24);
       if (recentResult.matched >= 5) return json(recentResult);
