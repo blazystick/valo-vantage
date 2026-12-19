@@ -56,7 +56,7 @@ function debugLog(level,event,details){
   if(file.size>2*1024*1024*1024){notify(t("tooLarge"));input.value="";return}
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);selectedVideoDuration=null;
   $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
-  $("#fileRow").hidden=false;$("#analysisModeWrap").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");
+  $("#fileRow").hidden=false;$("#analysisModeWrap").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");$("#setupNote").hidden=true;
   $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","Video metadata arka planda alındı",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","Video önizleme metadata okunamadı; analiz başlatılırken kontrol edilecek.");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
  }
 function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
@@ -239,7 +239,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      result=await uploadGeminiChunk(init.uploadUrl,chunk,uploaded,file.size,isFinal,(sent,total)=>{
       const percent=Math.min(100,Math.floor(sent/total*100)),now=performance.now();
       if(percent!==lastUiPercent||now-lastUiUpdate>=150){updateUploadTimeline(sent,total,segmentStart,segmentEnd);lastUiPercent=percent;lastUiUpdate=now;}
-      if(percent!==lastLoggedPercent){lastLoggedPercent=percent;$("#analyzeButton").textContent=(lang==="tr"?"Yükleniyor ":"Uploading ")+percent+"%";}
+      if(percent!==lastLoggedPercent){lastLoggedPercent=percent;$("#analyzeButton").textContent=percent+"%";}
      },signal,uploadAccessToken);
      lastError=null;break;
     }catch(error){
@@ -391,7 +391,7 @@ async function extractFrameIntelligence(file){
      let dataUrl=canvas.toDataURL("image/jpeg",0.48);
      if(dataUrl.length>70000){const compactCanvas=document.createElement("canvas");compactCanvas.width=480;compactCanvas.height=Math.max(1,Math.round(480*canvas.height/canvas.width));const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.34);if(dataUrl.length>70000){compactCanvas.width=360;compactCanvas.height=Math.max(1,Math.round(360*canvas.height/canvas.width));compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.24);}}
      frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl});
-     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=(lang==="tr"?"Yerel kareler çıkarılıyor ":"Extracting local frames ")+pct+"%";debugLog("info","Maç görüntüsü çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec});}
+     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=pct+"%";debugLog("info","Maç görüntüsü çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec});}
    }
    return frames;
   }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
@@ -420,7 +420,7 @@ async function extractFrameIntelligence(file){
     debugLog("error","Gemini dosyası FAILED durumunda",current);
     throw new Error("Gemini video dosyasını işleyemedi: "+detail);
    }
-   $("#analyzeButton").textContent=lang==="tr"?"Gemini hazırlıyor...":"Gemini is processing...";
+   $("#analyzeButton").textContent="100%";
    await new Promise(resolve=>setTimeout(resolve,attempt<10?1500:attempt<30?2500:4000));
   }
   throw new Error("Gemini videoyu hazırlamak için bekledi ancak işlem tamamlanmadı. Biraz sonra tekrar deneyebilirsin.");
@@ -433,7 +433,7 @@ async function extractFrameIntelligence(file){
   if(!personalitySelectionConfirmed){$(".chat-card")?.scrollIntoView({behavior:"smooth",block:"center"});$("#coachPersonalitySwitch")?.classList.add("needs-selection");notify(t("personalityRequired"));return;}
   const analysisStarted=Date.now();debugLog("info","Video analiz akışı başladı",{fileName:file.name,fileSizeBytes:file.size,userId:currentAuthUser?.id||null});
   const writeAnalysisLog=async(status,errorMessage="")=>{try{if(currentAuthUser&&supabaseClient)await supabaseClient.from("analysis_logs").insert({user_id:currentAuthUser.id,file_name:String(file.name||"").slice(0,255),file_size_bytes:file.size,video_duration_seconds:Number(selectedVideoDuration)||null,status,duration_seconds:Math.round((Date.now()-analysisStarted)/1000),error_message:errorMessage?String(errorMessage).slice(0,1000):null,details:{mime_type:file.type||null}});}catch(logError){debugLog("warn","Analiz logu kaydedilemedi",{message:logError?.message||String(logError)});}};
-  analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();$("#analysisModeWrap").hidden=true;$("#videoPreview").pause();syncVideoControls();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#analyzeButton").classList.add("is-loading");
+  analysisBusy=true;analysisInferenceStarted=false;activeAnalysisController=new AbortController();$("#analysisModeWrap").hidden=true;$("#videoPreview").pause();syncVideoControls();beginUploadTimeline();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analysisStarting");$("#setupNote").textContent=t("analysisDurationNote");$("#setupNote").hidden=true;$("#analyzeButton").classList.add("is-loading");
   const cancelButton=document.createElement("button");cancelButton.id="cancelAnalysisButton";cancelButton.type="button";cancelButton.className="remove-file";cancelButton.style.marginTop="10px";cancelButton.textContent=lang==="tr"?"Analizi iptal et":"Cancel analysis";$("#analyzeButton").insertAdjacentElement("afterend",cancelButton);cancelButton.onclick=()=>{activeAnalysisController?.abort();cancelButton.disabled=true;cancelButton.textContent=lang==="tr"?"İptal ediliyor...":"Cancelling...";};
   try{
    const result=await uploadAndAnalyzeVideoSegments(file);if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
@@ -448,7 +448,7 @@ async function extractFrameIntelligence(file){
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
    addChatMessage("model",coachMessage,true,true,true);
    renderChatHistory();setChatEnabled(true);
-   $("#setupNote").textContent=t("analysisDone");$("#analyzeButton").textContent=t("analysisDone");
+   $("#setupNote").hidden=true;$("#analyzeButton").textContent=t("analysisDone");
    await writeAnalysisLog("success");
   }catch(error){
    const wasCancelled=error?.name==="AbortError"||activeAnalysisController?.signal.aborted;
@@ -456,7 +456,7 @@ async function extractFrameIntelligence(file){
    const failureType=getCapacityFailureType(error);
    await writeAnalysisLog("failed",error?.message||"Analysis failed");
    const message=wasCancelled?(lang==="tr"?"Analiz iptal edildi. Yüklenmiş geçici dosyalar sağlayıcı tarafında bir süre kalabilir.":"Analysis cancelled. Uploaded temporary files may remain temporarily."):failureType==="memory"?t("memoryError"):failureType==="capacity"||failureType==="storage"?t("capacityError"):String(error.message||t("analysisFailed"));
-   $("#setupNote").textContent=message;$("#analyzeButton").textContent=t("analyze");notify(message);
+   $("#setupNote").textContent=message;$("#setupNote").hidden=false;$("#analyzeButton").textContent=t("analyze");notify(message);
   }finally{analysisBusy=false;analysisInferenceStarted=false;activeAnalysisController=null;if(!analysisReady)$("#analysisModeWrap").hidden=false;syncVideoControls();$("#cancelAnalysisButton")?.remove();$("#momentsStatus").hidden=true;$("#analyzeButton").disabled=analysisReady;$("#analyzeButton").classList.remove("is-loading");if(!analysisReady)$("#analyzeButton").textContent=t("analyze");}
  }
  function renderAnalysis(result){
@@ -467,12 +467,15 @@ async function extractFrameIntelligence(file){
   (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Hata "+(index+1)),kind:"mistake"}));
   (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,title:"Round "+round.number,kind:"round"}));
   const duration=Math.max(1,$("#videoPreview").duration||1);
-  events.sort((a,b)=>a.sec-b.sec).forEach(event=>{
+  events.sort((a,b)=>a.sec-b.sec).forEach((event,index)=>{
    if(!Number.isFinite(event.sec)||event.sec<0)return;
-   const pin=document.createElement("button");pin.type="button";pin.className="timeline-pin "+(event.kind==="combat"?"combat-pin":event.kind==="round"?"round-pin":"");
-   pin.style.left=Math.max(0,Math.min(100,event.sec/duration*100))+"%";pin.title=formatClock(event.sec)+" — "+event.title;pin.setAttribute("aria-label",formatClock(event.sec)+" — "+event.title);
-   const pinLabel=document.createElement("span");pinLabel.className="timeline-pin-label";pinLabel.textContent=event.title;pin.append(pinLabel);
-   pin.addEventListener("click",()=>{seekVideoTo(event.sec);$("#videoPreview").play().catch(()=>{});});track.append(pin);
+   const range=document.createElement("button");range.type="button";range.className="timeline-range "+(event.kind==="combat"?"combat-range":event.kind==="round"?"round-range":"mistake-range");
+   const spanSeconds=Math.max(3,Math.min(7,duration*0.018)),start=Math.max(0,event.sec-spanSeconds/2),end=Math.min(duration,event.sec+spanSeconds/2);
+   const left=Math.max(0,Math.min(100,start/duration*100)),width=Math.max(1.8,Math.min(100-left,(end-start)/duration*100));
+   range.style.left=left+"%";range.style.width=width+"%";range.style.top=(index%2===0?"50%":"32%");
+   range.title=formatClock(event.sec)+" — "+event.title;range.setAttribute("aria-label",formatClock(event.sec)+" — "+event.title);
+   const rangeLabel=document.createElement("span");rangeLabel.className="timeline-range-label";rangeLabel.textContent=event.title;range.append(rangeLabel);
+   range.addEventListener("click",()=>{seekVideoTo(event.sec);$("#videoPreview").play().catch(()=>{});});track.append(range);
   });
   if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
  }
@@ -507,7 +510,7 @@ async function extractFrameIntelligence(file){
  zone.addEventListener("drop",e=>choose(e.dataTransfer.files[0]));
  $("#removeFile").addEventListener("click",()=>{
   input.value="";$("#fileRow").hidden=true;$("#uploadTitle").textContent=t("chooseVideo");$("#uploadSubtitle").innerHTML=t("dropVideo");
-  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#reviewCard").hidden=true;$("#videoPreview").pause();$("#videoPreview").removeAttribute("src");syncVideoControls();$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);
+  $("#analyzeButton").disabled=true;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("setupNote");$("#setupNote").hidden=true;$("#reviewCard").hidden=true;$("#videoPreview").pause();$("#videoPreview").removeAttribute("src");syncVideoControls();$("#analysisResults").hidden=true;$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);
   if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
@@ -697,15 +700,28 @@ async function extractFrameIntelligence(file){
  }
  async function animateCoachText(element,message){
   const fullText=String(message||"");
-  element.textContent="";
   const chatBox=$("#chatMessages");
-  // Reveal the reply character by character, in small batches for a natural typing effect.
-  for(let i=0;i<fullText.length;i+=2){
-   element.textContent=fullText.slice(0,i+2);
+  element.innerHTML=renderMarkdown(fullText);
+  const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+  const nodes=[];let node;
+  while((node=walker.nextNode())){if(node.nodeValue)nodes.push({node,text:node.nodeValue});}
+  nodes.forEach(item=>item.node.nodeValue="");
+  const total=nodes.reduce((sum,item)=>sum+item.text.length,0);
+  let shown=0;
+  for(let offset=0;offset<total;offset+=2){
+   let remaining=Math.min(2,total-offset),cursor=shown;
+   for(const item of nodes){
+    const length=item.text.length;
+    if(cursor>=length){cursor-=length;continue;}
+    const take=Math.min(remaining,length-cursor);
+    item.node.nodeValue+=item.text.slice(cursor,cursor+take);
+    remaining-=take;cursor=0;
+    if(remaining<=0)break;
+   }
+   shown=Math.min(total,shown+2);
    chatBox.scrollTop=chatBox.scrollHeight;
    await new Promise(resolve=>setTimeout(resolve,12));
   }
-  element.innerHTML=renderMarkdown(fullText);
   chatBox.scrollTop=chatBox.scrollHeight;
  }
  function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
