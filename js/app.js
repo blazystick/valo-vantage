@@ -293,7 +293,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    debugLog("info","upload:chunk-done",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted,throughputMBps:Number(throughputMBps.toFixed(2)),nextChunkSizeMB:Number((chunkSize/1048576).toFixed(1))});
    if(isFinal&&result?.file){
     debugLog("info","upload:done",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
-    const registration=await supabaseClient.functions.invoke("video-analysis",{body:{action:"finish",fileName:result.file.name,fileUri:result.file.uri,mimeType:result.file.mimeType||mimeType}});
+    const registration=await supabaseClient.functions.invoke("video-analysis",{body:{action:"finish",fileName:result.file.name,fileUri:result.file.uri,mimeType:result.file.mimeType||mimeType,uploadUrl:init.uploadUrl}});
     if(registration.error){
      let detail=registration.data?.error||"";
      const response=registration.error.context;
