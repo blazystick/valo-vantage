@@ -25,10 +25,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=analysis-status-colors-2">
+<link rel="stylesheet" href="css/styles.css?v=maintenance-mode-1">
 <link rel="stylesheet" href="css/clean-ui.css?v=plain-copy-1">
 </head>
-<body>
+<body class="maintenance-checking">
+<div id="maintenanceScreen" class="maintenance-screen" role="status" aria-live="polite">
+  <section class="maintenance-card">
+    <div class="maintenance-brand">VANTAGE<span class="red">.</span></div>
+    <div class="maintenance-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h1 id="maintenanceTitle">Bağlantı kontrol ediliyor</h1>
+    <p id="maintenanceMessage">Sunucu durumu kontrol ediliyor.</p>
+    <div id="maintenanceStatus" class="maintenance-status">Lütfen bekle</div>
+    <div class="maintenance-actions">
+      <button id="maintenanceAdminLogin" type="button" class="maintenance-login">Yönetici girişi</button>
+      <button id="maintenanceRetry" type="button" class="maintenance-retry">Tekrar dene</button>
+    </div>
+  </section>
+</div>
 <header class="topbar">
   <a class="brand" href="#" aria-label="Vantage ana sayfa"><span class="brand-mark"><i></i><i></i><i></i></span><span>VANTAGE<span class="red">.</span></span></a>
   <div class="top-actions">
@@ -61,7 +74,7 @@
 <section class="admin-panel" id="adminPanel" hidden>
 <div class="admin-head"><div><small>VANTAGE / CONTROL</small><h1 data-i18n="adminTitle">Yönetim paneli</h1><p data-i18n="adminSubtitle">Hesapları ve erişimleri yönet.</p></div><div><button id="adminBackButton" class="admin-quiet">Siteye dön</button> <button id="adminRefreshButton" class="admin-primary" data-i18n="adminRefresh">Yenile</button></div></div>
 <div class="admin-stats"><div><span data-i18n="adminTotal">Toplam hesap</span><strong id="adminTotalCount">—</strong></div><div><span data-i18n="adminBanned">Banlı hesap</span><strong id="adminBannedCount">—</strong></div><div><span data-i18n="adminAdmins">Yönetici</span><strong id="adminCount">—</strong></div></div>
-<div class="admin-view-tabs"><button type="button" class="is-active" data-admin-view="users" data-i18n="adminUsers">Kullanıcılar</button><button type="button" data-admin-view="logs" data-i18n="adminAnalysisLogs">Analiz logları</button><button type="button" data-admin-view="usage" data-i18n="adminGeminiUsage">Gemini kotaları</button><button type="button" data-admin-view="announcements" data-i18n="adminAnnouncements">Duyurular</button></div>
+<div class="admin-view-tabs"><button type="button" class="is-active" data-admin-view="users" data-i18n="adminUsers">Kullanıcılar</button><button type="button" data-admin-view="logs" data-i18n="adminAnalysisLogs">Analiz logları</button><button type="button" data-admin-view="usage" data-i18n="adminGeminiUsage">Gemini kotaları</button><button type="button" data-admin-view="announcements" data-i18n="adminAnnouncements">Duyurular</button><button type="button" data-admin-view="maintenance">Bakım</button></div>
 <div class="admin-table-card" id="adminUsersView"><div class="admin-table-head"><h2 data-i18n="adminUsers">Kullanıcılar</h2><input id="adminSearchInput" type="search" data-i18n-placeholder="adminSearch" placeholder="Kullanıcı ara..."></div><div class="admin-table-scroll"><table><thead><tr><th data-i18n="adminUsername">Kullanıcı adı</th><th data-i18n="adminCreated">Kayıt tarihi</th><th data-i18n="adminLastSeen">Son giriş</th><th data-i18n="adminStatus">Durum</th><th data-i18n="adminActions">İşlemler</th></tr></thead><tbody id="adminUsersBody"></tbody></table></div><p id="adminEmpty" hidden data-i18n="adminNoUsers">Kullanıcı bulunamadı.</p></div>
 <div class="admin-table-card" id="adminLogsView" hidden><div class="admin-table-head"><h2 data-i18n="adminAnalysisLogs">Analiz logları</h2><button type="button" class="admin-quiet" id="adminLogsRefresh" data-i18n="adminRefresh">Yenile</button></div><div class="admin-table-scroll"><table><thead><tr><th data-i18n="adminLogDate">Tarih</th><th data-i18n="adminLogUser">Kullanıcı</th><th data-i18n="adminLogFile">Video</th><th data-i18n="adminLogStatus">Durum</th><th data-i18n="adminLogDuration">Süre</th><th data-i18n="adminLogDetails">Detay</th></tr></thead><tbody id="adminLogsBody"></tbody></table></div><p id="adminLogsEmpty" hidden data-i18n="adminLogsEmpty">Henüz analiz kaydı yok.</p></div>
 <div class="admin-table-card" id="adminUsageView" hidden>
@@ -79,6 +92,15 @@
   <section class="announcement-changelog" id="announcementChangelogSection"><div class="announcement-editor-head"><div><h4>Son güncellemeler</h4><small>GitHub değişiklikleri Türkçe, anlaşılır ve önem sırasına göre hazırlanır.</small></div><button type="button" class="admin-quiet" id="announcementDetectButton">GitHub güncellemelerini algıla</button></div><div id="announcementChangelogRows"></div><button type="button" class="admin-quiet" id="announcementAddChangeButton">+ Güncelleme maddesi ekle</button></section>
   <div class="announcement-form-actions"><button type="button" class="admin-quiet" id="announcementCancelBottom">Vazgeç</button><button type="submit" class="admin-primary" id="announcementSaveButton">Kaydet</button></div>
  </form></div><div id="announcementAdminList" class="announcement-admin-list"><p>Duyurular yükleniyor...</p></div>
+</div>
+<div class="admin-table-card admin-maintenance-card" id="adminMaintenanceView" hidden>
+  <div class="admin-table-head"><div><h2>Sunucu bakımı</h2><small>Bakım açıkken adminler hariç siteye erişim kapatılır.</small></div><span id="adminMaintenanceBadge" class="admin-pill">DURUM KONTROL EDİLMEDİ</span></div>
+  <div class="admin-maintenance-content">
+    <p id="adminMaintenanceDescription">Bakım ayarı yükleniyor...</p>
+    <div class="admin-maintenance-actions"><button type="button" id="adminMaintenanceToggle" class="admin-primary" disabled>Durum yükleniyor...</button><button type="button" id="adminMaintenanceRefresh" class="admin-quiet">Durumu yenile</button></div>
+    <small id="adminMaintenanceUpdated"></small>
+    <p class="admin-maintenance-note">Bakım açıldığında kullanıcılar hesaplarından çıkarılmaz. Adminler siteyi ve yönetim panelini kullanmaya devam eder. Bakımı buradan kapatabilirsin.</p>
+  </div>
 </div>
 </section>
   <section class="upload-card">
@@ -206,6 +228,6 @@
 <div class="announcement-modal-backdrop" id="siteAnnouncementModal" hidden><section class="announcement-modal" role="dialog" aria-modal="true" aria-labelledby="siteAnnouncementModalTitle"><button type="button" class="announcement-modal-close icon-close" id="siteAnnouncementClose" aria-label="Close"></button><span id="siteAnnouncementModalKind" class="announcement-kind-label"></span><h2 id="siteAnnouncementModalTitle"></h2><p id="siteAnnouncementModalBody"></p><div id="siteAnnouncementChangelog" class="site-announcement-changelog"></div></section></div>
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=plain-copy-1" defer></script>
+<script src="js/app.js?v=maintenance-mode-1" defer></script>
 </body>
 </html>
