@@ -1,4 +1,5 @@
 import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
+import { checkMaintenanceAccess } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -25,6 +26,9 @@ Deno.serve(async (req) => {
     const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseAnonKey, Authorization: authorization } });
     if (!userResponse.ok) return json({ error: "Your session is invalid. Please log in again." }, 401);
     const user = await userResponse.json();
+    const maintenanceAccess = await checkMaintenanceAccess(supabaseUrl, String(user.id || ""));
+    if (maintenanceAccess === "maintenance") return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda. Biraz sonra tekrar dene." }, 503);
+    if (maintenanceAccess === "unavailable") return json({ code: "MAINTENANCE_CHECK_UNAVAILABLE", error: "VANTAGE şu anda erişim durumunu doğrulayamıyor." }, 503);
     const url = new URL(req.url);
     const body = await req.json();
     const action = String(body.action || "");
