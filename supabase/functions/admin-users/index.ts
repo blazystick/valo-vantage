@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
               return data.files.slice(0, 50).map((file: any) => {
                 const path = String(file.filename || "").slice(0, 300);
                 const rawPatch = typeof file.patch === "string" ? file.patch : "";
-                const sourceFile = /\\.(?:[cm]?[jt]sx?|ts|html?|css|scss|json|sql|md|ya?ml|toml|sh|ps1)$/i.test(path);
+                const sourceFile = /\.(?:[cm]?[jt]sx?|ts|html?|css|scss|json|sql|md|ya?ml|toml|sh|ps1)$/i.test(path);
                 const complete = rawPatch.length > 0 && rawPatch.length <= 12000 && rawPatch.length <= remaining;
                 const patch = complete ? rawPatch : "";
                 if (complete) remaining -= rawPatch.length;
