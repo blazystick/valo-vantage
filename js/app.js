@@ -974,7 +974,7 @@ async function extractFrameIntelligence(file){
  async function refreshAdminLogs(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
   try{
-   const d=await adminCall({action:"analysis-logs",limit:100});adminLogs=d.logs||[];
+   const d=await adminCall({action:"analysis-logs",limit:100});const cutoff=Date.now()-24*60*60*1000;adminLogs=(d.logs||[]).filter(log=>{const createdAt=Date.parse(log.created_at);return Number.isFinite(createdAt)&&createdAt>=cutoff;});
    $("#adminLogsBody").innerHTML=adminLogs.map(log=>{const statusMap={processing:{label:"PROCESSING",className:"processing"},success:{label:"SUCCESS",className:"success"},failed:{label:"FAILED",className:"banned"},declined:{label:"DECLINED",className:"declined"}};const status=statusMap[log.status]||{label:String(log.status||"UNKNOWN").toUpperCase(),className:""};return '<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.username||"—")+'</td><td><span class="admin-log-filename" title="'+adminEsc(log.file_name||"")+'">'+adminEsc(log.file_name||"—")+'</span></td><td><span class="admin-pill '+status.className+'">'+adminEsc(status.label)+'</span></td><td>'+adminEsc(log.duration_seconds!=null?Math.round(log.duration_seconds)+"s":"—")+'</td><td><small>'+adminEsc(log.error_message||"—")+'</small></td></tr>';}).join("");
    $("#adminLogsEmpty").hidden=adminLogs.length>0;
   }catch(e){notify(e.message);$("#adminLogsBody").replaceChildren();$("#adminLogsEmpty").hidden=false;}
