@@ -7,6 +7,17 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// Small per-isolate cache reduces repeated status table reads during refresh bursts.
+// A maintenance toggle may take up to 5 seconds to reach this isolate.
+let maintenanceCache: { value: boolean; expiresAt: number } | null = null;
+async function cachedMaintenanceStatus(supabaseUrl: string): Promise<boolean | null> {
+  const now = Date.now();
+  if (maintenanceCache && maintenanceCache.expiresAt > now) return maintenanceCache.value;
+  const value = await readMaintenanceEnabled(supabaseUrl);
+  if (value !== null) maintenanceCache = { value, expiresAt: now + 5000 };
+  return value;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -23,7 +34,7 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   if (!supabaseUrl || !anonKey) return json({ error: "Service status is unavailable." }, 503);
 
-  const maintenanceEnabled = await readMaintenanceEnabled(supabaseUrl);
+  const maintenanceEnabled = await cachedMaintenanceStatus(supabaseUrl);
   if (maintenanceEnabled === null) return json({ error: "Service status could not be verified." }, 503);
 
   let isAdmin = false;
