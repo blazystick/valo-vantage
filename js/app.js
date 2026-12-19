@@ -957,7 +957,7 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false,maintenanceStatusPending=false;
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -985,7 +985,6 @@ async function extractFrameIntelligence(file){
    $("#maintenanceStatus").textContent=blocked
     ?(lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS")
     :(lang==="tr"?"":"");
-   $("#maintenanceAdminLogin").textContent=lang==="tr"?"Yönetici girişi":"Admin login";
    $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
    const registerTab=document.querySelector('[data-auth-tab="register"]');
    if(registerTab)registerTab.hidden=blocked;
