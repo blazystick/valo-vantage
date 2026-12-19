@@ -181,3 +181,17 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .analysis-mode-confirm{border:1px solid #ff4655;background:#ff4655;color:#fff}
 .analysis-mode-confirm:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:480px){.analysis-mode-dialog{padding:18px}.analysis-mode-switch{gap:16px}}
+
+/* Resume analysis confirmation: a centered, explicit Yes/No dialog. */
+.resume-analysis-backdrop{z-index:1100}
+.resume-analysis-modal{width:min(430px,100%);padding:26px;border:1px solid #3b4245;border-radius:6px;background:#1a1e1f;box-shadow:0 18px 55px rgba(0,0,0,.4);animation:adminModalIn .2s ease both}
+.resume-analysis-modal .auth-brand{font-size:12px;font-weight:700;letter-spacing:1.4px;color:#dce0e0}
+.resume-analysis-modal h2{margin:18px 0 8px;color:#f0f2f2;font-size:19px;font-weight:600;letter-spacing:-.25px}
+.resume-analysis-modal p{margin:0;color:#aab1b3;font-size:12px;line-height:1.65}
+.resume-analysis-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}
+.resume-analysis-actions button{min-height:39px;padding:0 16px;border:1px solid #454d50;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer}
+.resume-analysis-no{background:#252b2d;color:#d7dddd}
+.resume-analysis-yes{border-color:#bd3945!important;background:#d94350;color:#fff}
+.resume-analysis-actions button:hover{filter:brightness(1.1)}
+body.resume-analysis-open{overflow:hidden}
+@media(max-width:520px){.resume-analysis-modal{padding:21px}.resume-analysis-actions{display:grid;grid-template-columns:1fr 1fr}.resume-analysis-actions button{padding:0 8px}}
