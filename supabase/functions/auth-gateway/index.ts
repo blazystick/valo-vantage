@@ -21,9 +21,14 @@ async function hashIp(ip: string, secret: string): Promise<string> {
 
 function requestIp(req: Request): string {
   const forwardedChain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
-
   const candidate = forwardedChain?.at(-1) || req.headers.get("x-real-ip") || "";
   return candidate.trim().toLowerCase();
+}
+
+function trustedRateLimitIp(req: Request): string {
+  // Supabase's hosted Edge Functions are behind Cloudflare. Do not trust a
+  // client-supplied X-Forwarded-For value for the new abuse limiter.
+  return (req.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
 }
 
 Deno.serve(async (req) => {
@@ -64,6 +69,38 @@ Deno.serve(async (req) => {
     const ip = requestIp(req);
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // Throttle by a keyed username hash and, when Supabase supplies it, the
+    // trusted client IP. No plaintext username/IP is stored in the database.
+    const usernameRateKey = await hashIp("username:" + username.toLowerCase(), hashSecret);
+    const trustedIp = trustedRateLimitIp(req);
+    const trustedIpRateKey = trustedIp ? await hashIp("ip:" + trustedIp, hashSecret) : "";
+    const claimRateLimit = async (key: string, windowSeconds: number, limit: number) => {
+      const { data, error } = await admin.rpc("claim_auth_rate_limit", {
+        p_key: key, p_window_seconds: windowSeconds, p_limit: limit,
+      });
+      if (error) throw new Error("Authentication rate limit could not be checked.");
+      return data as { allowed?: boolean; retry_after_seconds?: number };
+    };
+
+    const usernameLimit = await claimRateLimit(usernameRateKey, action === "login" ? 900 : 3600, action === "login" ? 8 : 3);
+    if (!usernameLimit?.allowed) {
+      return json({
+        code: "AUTH_RATE_LIMITED",
+        error: "Çok fazla giriş veya kayıt denemesi yapıldı. Bir süre sonra tekrar dene.",
+        retry_after_seconds: Math.max(1, Number(usernameLimit?.retry_after_seconds) || 60),
+      }, 429);
+    }
+    if (trustedIpRateKey) {
+      const ipLimit = await claimRateLimit(trustedIpRateKey, action === "login" ? 60 : 3600, action === "login" ? 60 : 5);
+      if (!ipLimit?.allowed) {
+        return json({
+          code: "AUTH_RATE_LIMITED",
+          error: "Bu bağlantıdan çok fazla giriş veya kayıt denemesi yapıldı. Bir süre sonra tekrar dene.",
+          retry_after_seconds: Math.max(1, Number(ipLimit?.retry_after_seconds) || 60),
+        }, 429);
+      }
+    }
 
     const findActiveIpBan = async () => {
       const { data: bans, error } = await admin.from("ip_bans")
