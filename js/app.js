@@ -424,7 +424,8 @@ async function extractFrameIntelligence(file){
  }
  async function uploadAndAnalyzeVideoSegments(file,pendingRecord=null){
    const started=Date.now();
-  const frames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frames.length?pendingRecord.frames:await extractFrameIntelligence(file);\n  await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames);
+  const frames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frames.length?pendingRecord.frames:await extractFrameIntelligence(file);
+  await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames);
   analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
   const payloadFrames=frames.map(({timestampSeconds,image})=>({timestampSeconds,image}));
@@ -564,7 +565,7 @@ async function extractFrameIntelligence(file){
  }
  async function askToResumePendingAnalysis(user){
   if(!user?.id||analysisBusy)return;const pending=await getPendingAnalysis(user.id);if(!pending?.fileBlob||!pending.idempotencyKey)return;
-  const resume=window.confirm(lang==="tr"?"Önceki analizinden devam etmek istiyor musun?\n\nEvet: Video yeniden açılır ve aynı analiz isteği sürdürülür.\nHayır: Bekleyen analiz bu cihazdan silinir.":"Would you like to continue your previous analysis?\n\nYes: Reopen the video and resume the same analysis request.\nNo: Remove the pending analysis from this device.");
+  const resume=window.confirm(lang==="tr"?["Önceki analizinden devam etmek istiyor musun?","","Evet: Video yeniden açılır ve aynı analiz isteği sürdürülür.","Hayır: Bekleyen analiz bu cihazdan silinir."].join(String.fromCharCode(10)):["Would you like to continue your previous analysis?","","Yes: Reopen the video and resume the same analysis request.","No: Remove the pending analysis from this device."].join(String.fromCharCode(10)));
   if(!resume){await deletePendingAnalysis(user.id);debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;}
   if(url)URL.revokeObjectURL(url);choose(pending.fileBlob);analysisMode=pending.analysisMode==="quick"?"quick":"detailed";
   const video=$("#videoPreview");if(video.readyState<1)await new Promise(resolve=>{video.addEventListener("loadedmetadata",resolve,{once:true});video.addEventListener("error",resolve,{once:true});});
