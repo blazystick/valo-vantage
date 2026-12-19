@@ -192,9 +192,11 @@ Deno.serve(async (req) => {
 
     if (action === "analysis-logs") {
       const limit = Math.max(1, Math.min(200, Number(body.limit) || 100));
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const { data: logs, error: logsError } = await adminClient
         .from("analysis_logs")
         .select("id, user_id, file_name, file_size_bytes, video_duration_seconds, status, duration_seconds, error_message, details, created_at")
+        .gte("created_at", sevenDaysAgo)
         .order("created_at", { ascending: false })
         .limit(limit);
       if (logsError) return json({ error: "Analysis logs could not be loaded: " + logsError.message }, 500);
