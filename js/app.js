@@ -513,12 +513,12 @@ async function extractFrameIntelligence(file){
  $("#analyzeButton").addEventListener("click",()=>{if(input.files[0]&&!analysisBusy&&!analysisReady)startVideoAnalysis(input.files[0]);});
  let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
 
- const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=2,VIDEO_STORE="archives";
+ const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=3,VIDEO_STORE="archives";
  function openVideoDb(){
   return new Promise((resolve,reject)=>{
    if(!("indexedDB" in window)){reject(new Error("Bu tarayıcı yerel video depolamasını desteklemiyor."));return;}
    const request=indexedDB.open(VIDEO_DB_NAME,VIDEO_DB_VERSION);
-   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});};
+   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(VIDEO_STORE))db.createObjectStore(VIDEO_STORE,{keyPath:"id"});if(db.objectStoreNames.contains("analysis-cache"))db.deleteObjectStore("analysis-cache");};
    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Yerel video deposu açılamadı."));
   });
  }
