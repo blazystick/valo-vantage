@@ -994,8 +994,13 @@ async function extractFrameIntelligence(file){
   }catch(error){
    debugLog("warn","maintenance:status-unavailable",{message:error?.message||String(error)});
    if(!maintenanceStatusKnown){
-    document.body.classList.remove("maintenance-checking");
-    $("#maintenanceScreen").hidden=true;
+    // Keep the page covered until the server status can be verified.
+    document.body.classList.add("maintenance-checking");
+    $("#maintenanceScreen").hidden=false;
+    $("#maintenanceTitle").textContent=lang==="tr"?"Bağlantı kurulamadı":"Could not verify connection";
+    $("#maintenanceMessage").textContent=lang==="tr"?"Site durumu doğrulanamadı. Güvenlik için içerik kapalı tutuluyor. Tekrar deneyebilirsin.":"The site status could not be verified. The page stays unavailable until the check succeeds. Please try again.";
+    $("#maintenanceStatus").textContent=lang==="tr"?"SUNUCUYA ERİŞİLEMİYOR":"STATUS UNAVAILABLE";
+    $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
    }
   }finally{maintenanceStatusBusy=false;if(maintenanceStatusPending){maintenanceStatusPending=false;setTimeout(refreshSiteStatus,0);}}
  }
