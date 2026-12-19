@@ -219,11 +219,48 @@ Deno.serve(async (req) => {
       if (!text) return json({ error: "Gemini returned an empty response." }, 502);
       if (action === "chat") return json({ text });
       let parsed: unknown;
-      try { parsed = JSON.parse(text); } catch {
-        const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-        try { parsed = JSON.parse(cleaned); } catch { return json({ error: "Gemini video response was not valid JSON.", raw: text.slice(0, 1000) }, 502); }
+      const jsonCandidates = [
+        text,
+        text.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, ""),
+        (() => { const start = text.indexOf("{"); const end = text.lastIndexOf("}"); return start >= 0 && end > start ? text.slice(start, end + 1) : ""; })(),
+      ].filter(Boolean);
+      let parseSucceeded = false;
+      for (const candidate of jsonCandidates) {
+        try { parsed = JSON.parse(candidate); parseSucceeded = true; break; } catch { /* Try the next candidate. */ }
       }
-      if (action === "classify-video") return json({ classification: parsed });
+      if (!parseSucceeded) {
+        console.warn("[VANTAGE][AI] Gemini JSON could not be parsed; using a safe text fallback.", { action, responseLength: text.length });
+        if (action === "classify-video") {
+          parsed = { isValorant: false, detectedGame: "uncertain", confidence: "low", evidence: "The model response could not be parsed reliably." };
+        } else {
+          const coachMatch = text.match(/"coachMessage"\s*:\s*"((?:\\.|[^"\\])*)/);
+          let recoveredMessage = "";
+          if (coachMatch?.[1]) {
+            try { recoveredMessage = JSON.parse('"'+coachMatch[1]+'"'); }
+            catch { recoveredMessage = coachMatch[1].replace(/\\n/g, "\n").replace(/\\"/g, '"'); }
+          }
+          if (!recoveredMessage) {
+            recoveredMessage = text
+              .replace(/^\x60\x60\x60(?:json)?\s*/i, "")
+              .replace(/\s*\x60\x60\x60$/, "")
+              .replace(/^\s*\{?\s*"?(?:summary|coachMessage)"?\s*:\s*/i, "")
+              .replace(/[{}\s]*$/, "")
+              .trim();
+          }
+          parsed = {
+            summary: "Best-effort coaching response",
+            videoType: "uncertain",
+            editSegments: [],
+            coachMessage: recoveredMessage || "The analysis response could not be fully formatted. Please retry the analysis.",
+            spectator: { mode: "unknown", confidence: "low" },
+            playerPovSegments: [],
+            rounds: [],
+            combatEncounters: [],
+            mistakes: [],
+            limitations: ["Some response details could not be parsed; the available coaching text is preserved."]
+          };
+        }
+      }
       const responsePayload = { analysis: parsed };
       if (action === "analyze-video" || action === "analyze-frames") {
         const completeResponse = await fetch(supabaseUrl + "/rest/v1/rpc/complete_ai_request", {
