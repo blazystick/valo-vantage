@@ -68,41 +68,137 @@ Deno.serve(async (req) => {
     });
     if (!userResponse.ok) return json({ error: "Oturumun geçerli değil. Yeniden giriş yap." }, 401);
     const user = await userResponse.json();
-    if (req.headers.get("X-Vantage-Action") === "upload-chunk") {
-      const uploadUrl = req.headers.get("X-Vantage-Upload-Url") || "";
-      const offset = req.headers.get("X-Vantage-Upload-Offset") || "";
-      const total = req.headers.get("X-Vantage-Upload-Total") || "";
-      const command = req.headers.get("X-Vantage-Upload-Command") || "";
-      if (!uploadUrl.startsWith("https://generativelanguage.googleapis.com/upload/v1beta/files?") ||
-          !/^[0-9]+$/.test(offset) || !/^[0-9]+$/.test(total) ||
-          !["upload", "upload, finalize", "query"].includes(command)) {
-        return json({ error: "Gemini aktarım parçası parametreleri geçersiz." }, 400);
-      }
-      let chunk: ArrayBuffer | undefined;
-      if (command !== "query") {
-        chunk = await req.arrayBuffer();
-        if (!chunk || !chunk.byteLength || chunk.byteLength > 32 * 1024 * 1024 ||
-            Number(offset) + chunk.byteLength > Number(total)) {
-          return json({ error: "Video aktarım parçası boş, sınırı aşıyor veya toplam dosya boyutuyla uyuşmuyor." }, 400);
-        }
-      }
-      const upstreamHeaders: Record<string, string> = { "X-Goog-Upload-Command": command };
-      if (command !== "query") {
-        upstreamHeaders["Content-Type"] = "application/octet-stream";
-        upstreamHeaders["X-Goog-Upload-Offset"] = offset;
-      }
-      const upstream = await fetch(uploadUrl, {
+    if (!serviceRoleKey) return json({ error: "Video upload security is not configured." }, 503);
+    const serviceHeaders: Record<string, string> = {
+      apikey: serviceRoleKey,
+      ...(!secretKey ? { Authorization: "Bearer " + serviceRoleKey } : {}),
+      "Content-Type": "application/json",
+    };
+    const hashUploadUrl = async (value: string) => {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+      return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    };
+    const parseUploadUrl = (value: string) => {
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === "https:" &&
+          parsed.hostname === "generativelanguage.googleapis.com" &&
+          parsed.pathname === "/upload/v1beta/files" &&
+          !!parsed.search && !parsed.username && !parsed.password && !parsed.port && !parsed.hash
+          ? parsed.toString() : "";
+      } catch { return ""; }
+    };
+    const loadUploadSession = async (uploadUrl: string) => {
+      const urlHash = await hashUploadUrl(uploadUrl);
+      const response = await fetch(
+        supabaseUrl + "/rest/v1/video_upload_sessions?select=id,user_id,expected_size,uploaded_bytes,status,expires_at&user_id=eq." +
+          encodeURIComponent(user.id) + "&upload_url_hash=eq." + urlHash + "&limit=1",
+        { headers: serviceHeaders, signal: AbortSignal.timeout(10000) },
+      );
+      if (!response.ok) throw new Error("Video upload session could not be verified.");
+      const rows = await response.json();
+      return { urlHash, session: Array.isArray(rows) ? rows[0] || null : null };
+    };
+    const callUploadRpc = async (name: string, args: Record<string, unknown>) => {
+      const response = await fetch(supabaseUrl + "/rest/v1/rpc/" + name, {
         method: "POST",
-        headers: upstreamHeaders,
-        ...(chunk ? { body: chunk } : {}),
+        headers: serviceHeaders,
+        body: JSON.stringify(args),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw new Error("Video upload security check failed.");
+      return await response.json();
+    };
+    if (req.headers.get("X-Vantage-Action") === "upload-chunk") {
+      const rawUploadUrl = req.headers.get("X-Vantage-Upload-Url") || "";
+      const uploadUrl = parseUploadUrl(rawUploadUrl);
+      const offsetText = req.headers.get("X-Vantage-Upload-Offset") || "";
+      const totalText = req.headers.get("X-Vantage-Upload-Total") || "";
+      const command = req.headers.get("X-Vantage-Upload-Command") || "";
+      if (!uploadUrl || uploadUrl !== rawUploadUrl ||
+          !/^[0-9]+$/.test(offsetText) || !/^[0-9]+$/.test(totalText) ||
+          !["upload", "upload, finalize", "query"].includes(command)) {
+        return json({ error: "Gemini aktarım parametreleri geçersiz." }, 400);
+      }
+      const offset = Number(offsetText);
+      const total = Number(totalText);
+      if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(total) || total <= 0 || total > 2 * 1024 * 1024 * 1024) {
+        return json({ error: "Video aktarım boyutu geçersiz." }, 400);
+      }
+      const { urlHash, session } = await loadUploadSession(uploadUrl);
+      if (!session || session.status !== "uploading" || Date.parse(session.expires_at) <= Date.now()) {
+        return json({ error: "Bu yükleme oturumu hesabına ait değil veya süresi dolmuş." }, 403);
+      }
+      if (Number(session.expected_size) !== total) return json({ error: "Aktarım boyutu oturumla uyuşmuyor." }, 400);
+
+      let chunk: ArrayBuffer | undefined;
+      if (command === "query") {
+        const upstream = await fetch(uploadUrl, {
+          method: "POST",
+          headers: { "X-Goog-Upload-Command": "query" },
+          signal: AbortSignal.timeout(30000),
+        });
+        const upstreamText = await upstream.text().catch(() => "");
+        const receivedHeader = upstream.headers.get("x-goog-upload-size-received") || "";
+        const received = receivedHeader && /^[0-9]+$/.test(receivedHeader) ? Number(receivedHeader) : Number(session.uploaded_bytes);
+        const upstreamStatus = String(upstream.headers.get("x-goog-upload-status") || "").toLowerCase();
+        if (upstream.ok && Number.isSafeInteger(received) && received >= 0 && received <= total) {
+          await callUploadRpc("sync_video_upload_session", {
+            p_user_id: user.id, p_upload_url_hash: urlHash, p_uploaded_bytes: received,
+            p_status: upstreamStatus === "final" ? "uploaded" : "uploading",
+          });
+        }
+        const responseHeaders = new Headers({
+          ...corsHeaders,
+          "Content-Type": upstream.headers.get("content-type") || "application/json",
+          "X-Vantage-Upload-Size-Received": String(received),
+          "X-Vantage-Upload-Status": upstreamStatus,
+        });
+        return new Response(upstreamText, { status: upstream.status, headers: responseHeaders });
+      }
+
+      chunk = await req.arrayBuffer();
+      if (!chunk || !chunk.byteLength || chunk.byteLength > 32 * 1024 * 1024 || offset + chunk.byteLength > total) {
+        return json({ error: "Video aktarım parçası boş veya sınırları aşıyor." }, 400);
+      }
+      const claim = await callUploadRpc("claim_video_upload_chunk", {
+        p_user_id: user.id, p_upload_url_hash: urlHash, p_offset: offset,
+        p_chunk_size: chunk.byteLength, p_total: total,
+      });
+      if (claim?.status !== "claimed") {
+        return json({
+          error: claim?.status === "offset_mismatch"
+            ? "Gemini aktarım konumu değişti. Önce yükleme konumunu yeniden doğrula."
+            : "Bu video parçası bu oturum için kabul edilmedi.",
+          uploadedBytes: claim?.uploaded_bytes ?? null,
+        }, 409);
+      }
+
+      const upstreamHeaders: Record<string, string> = {
+        "X-Goog-Upload-Command": command,
+        "Content-Type": "application/octet-stream",
+        "X-Goog-Upload-Offset": offsetText,
+      };
+      const upstream = await fetch(uploadUrl, {
+        method: "POST", headers: upstreamHeaders, body: chunk,
         signal: AbortSignal.timeout(120000),
       });
       const upstreamText = await upstream.text().catch(() => "");
+      const receivedHeader = upstream.headers.get("x-goog-upload-size-received") || "";
+      const received = receivedHeader && /^[0-9]+$/.test(receivedHeader)
+        ? Number(receivedHeader) : offset + chunk.byteLength;
+      const upstreamStatus = String(upstream.headers.get("x-goog-upload-status") || "").toLowerCase();
+      if (upstream.ok && Number.isSafeInteger(received) && received >= 0 && received <= total) {
+        const finalStatus = command === "upload, finalize" && received === total ? "uploaded" : "uploading";
+        await callUploadRpc("sync_video_upload_session", {
+          p_user_id: user.id, p_upload_url_hash: urlHash, p_uploaded_bytes: received, p_status: finalStatus,
+        });
+      }
       const responseHeaders = new Headers({
         ...corsHeaders,
         "Content-Type": upstream.headers.get("content-type") || "application/json",
-        "X-Vantage-Upload-Size-Received": upstream.headers.get("x-goog-upload-size-received") || "",
-        "X-Vantage-Upload-Status": upstream.headers.get("x-goog-upload-status") || "",
+        "X-Vantage-Upload-Size-Received": String(received),
+        "X-Vantage-Upload-Status": upstreamStatus,
       });
       return new Response(upstreamText, { status: upstream.status, headers: responseHeaders });
     }
@@ -231,7 +327,7 @@ Deno.serve(async (req) => {
       const mimeType = String(body?.mimeType || "");
       const size = Number(body?.size || 0);
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "MP4, MOV veya WEBM video yüklemelisin." }, 400);
-      if (!Number.isFinite(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video en fazla 2 GB olabilir." }, 400);
+      if (!Number.isSafeInteger(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video en fazla 2 GB olabilir." }, 400);
 
       const startResponse = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
         method: "POST",
@@ -243,16 +339,39 @@ Deno.serve(async (req) => {
           "X-Goog-Upload-Header-Content-Type": mimeType,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ file: { display_name: "VANTAGE match " + user.id.slice(0, 8) } }),
+        body: JSON.stringify({ file: { display_name: "VANTAGE match " + user.id } }),
         signal: AbortSignal.timeout(30000),
       });
       if (!startResponse.ok) {
         const details = await startResponse.text().catch(() => "");
-        console.error("Gemini upload session failed:", startResponse.status, details.slice(0, 400));
-        return json({ error: "Gemini yükleme oturumu açamadı (HTTP " + startResponse.status + ")." }, 502);
+        console.error("Gemini upload session failed:", startResponse.status, details.slice(0, 300));
+        return json({ error: "Gemini yükleme oturumu açılamadı." }, 502);
       }
-      const uploadUrl = startResponse.headers.get("x-goog-upload-url");
-      if (!uploadUrl) return json({ error: "Gemini yükleme adresi göndermedi." }, 502);
+      const rawUploadUrl = startResponse.headers.get("x-goog-upload-url") || "";
+      const uploadUrl = parseUploadUrl(rawUploadUrl);
+      if (!uploadUrl || uploadUrl !== rawUploadUrl) return json({ error: "Gemini geçerli bir yükleme adresi göndermedi." }, 502);
+
+      const urlHash = await hashUploadUrl(uploadUrl);
+      const registrationResponse = await fetch(supabaseUrl + "/rest/v1/rpc/register_video_upload_session", {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({ p_user_id: user.id, p_upload_url_hash: urlHash, p_expected_size: size }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!registrationResponse.ok) {
+        console.error("Video upload session registration failed:", registrationResponse.status);
+        return json({ error: "Video yükleme güvenlik kaydı oluşturulamadı." }, 503);
+      }
+      const registration = await registrationResponse.json();
+      if (registration?.status !== "registered") {
+        const code = registration?.status || "unavailable";
+        const message = code === "active" ? "Zaten devam eden bir video yüklemen var."
+          : code === "user_minute_limit" ? "Dakikada yalnızca bir video yükleme oturumu başlatabilirsin."
+          : code === "site_minute_limit" ? "VANTAGE'ın dakikalık video yükleme kapasitesi dolu."
+          : code === "site_daily_limit" ? "VANTAGE'ın günlük video yükleme kapasitesi doldu."
+          : "Video yükleme oturumu başlatılamadı.";
+        return json({ code: "VIDEO_UPLOAD_" + String(code).toUpperCase(), error: message }, code === "invalid" ? 400 : 429);
+      }
       const chunkGranularity = Number(startResponse.headers.get("x-goog-upload-chunk-granularity")) || 8 * 1024 * 1024;
       return json({ uploadUrl, chunkGranularity, status: "ready" });
     }
@@ -261,10 +380,33 @@ Deno.serve(async (req) => {
       const fileName = String(body?.fileName || "");
       const fileUri = String(body?.fileUri || "");
       const mimeType = String(body?.mimeType || "");
-      if (!/^files\/[a-z0-9-]{1,80}$/i.test(fileName) ||
+      const rawUploadUrl = String(body?.uploadUrl || "");
+      const uploadUrl = parseUploadUrl(rawUploadUrl);
+      if (!uploadUrl || uploadUrl !== rawUploadUrl ||
+          !/^files\/[a-z0-9-]{1,80}$/i.test(fileName) ||
           !fileUri.startsWith("https://generativelanguage.googleapis.com/") ||
           !["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) {
         return json({ error: "Gemini dosya bilgileri geçersiz." }, 400);
+      }
+      const { urlHash, session } = await loadUploadSession(uploadUrl);
+      if (!session || !["uploaded", "completed"].includes(session.status) ||
+          Number(session.uploaded_bytes) !== Number(session.expected_size)) {
+        return json({ error: "Bu video yüklemesi hesabınla doğrulanamadı veya tamamlanmadı." }, 403);
+      }
+
+      const existingJobResponse = await fetch(
+        supabaseUrl + "/rest/v1/video_analysis_jobs?select=id&user_id=eq." +
+          encodeURIComponent(user.id) + "&gemini_file_name=eq." + encodeURIComponent(fileName) + "&limit=1",
+        { headers: serviceHeaders, signal: AbortSignal.timeout(10000) },
+      );
+      if (!existingJobResponse.ok) return json({ error: "Mevcut video kaydı doğrulanamadı." }, 503);
+      const existingJobs = await existingJobResponse.json();
+      if (Array.isArray(existingJobs) && existingJobs.length) {
+        await fetch(supabaseUrl + "/rest/v1/video_upload_sessions?id=eq." + encodeURIComponent(session.id), {
+          method: "PATCH", headers: { ...serviceHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "completed" }),
+        });
+        return json({ jobId: existingJobs[0].id, status: "processing" }, 202);
       }
 
       const verifyResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/" + fileName, {
@@ -274,18 +416,12 @@ Deno.serve(async (req) => {
       if (!verifyResponse.ok) return json({ error: "Gemini yüklenen videoyu doğrulayamadı." }, 502);
       const file = await verifyResponse.json();
       if (file.uri !== fileUri || file.name !== fileName) return json({ error: "Yüklenen video doğrulanamadı." }, 400);
-      const expectedDisplayName = "VANTAGE match " + user.id.slice(0, 8);
+      const expectedDisplayName = "VANTAGE match " + user.id;
       if (file.displayName !== expectedDisplayName) return json({ error: "Bu Gemini videosu bu hesaba ait değil." }, 403);
-      if (!serviceRoleKey) return json({ error: "Video kayıt servisi yapılandırılmamış." }, 503);
 
       const jobResponse = await fetch(supabaseUrl + "/rest/v1/video_analysis_jobs", {
         method: "POST",
-        headers: {
-          apikey: serviceRoleKey,
-          ...(!secretKey ? { Authorization: "Bearer " + serviceRoleKey } : {}),
-          "Content-Type": "application/json",
-          Prefer: "return=representation",
-        },
+        headers: { ...serviceHeaders, Prefer: "return=representation" },
         body: JSON.stringify({
           user_id: user.id,
           gemini_file_name: file.name,
@@ -295,16 +431,20 @@ Deno.serve(async (req) => {
       });
       if (!jobResponse.ok) {
         const details = await jobResponse.text().catch(() => "");
-        console.error("Could not save video analysis job:", jobResponse.status, details.slice(0, 500));
+        console.error("Could not save video analysis job:", jobResponse.status, details.slice(0, 300));
         await removeGeminiFile(file.name, geminiApiKey);
-        const safeDetails = details.replace(/(apikey|authorization|service.?role|secret)[^,}]*[:,=][^,}]*/gi, "[redacted]").slice(0, 350);
-        return json({ error: "Analiz görevi kaydedilemedi (HTTP " + jobResponse.status + "): " + (safeDetails || "Veritabanından ayrıntı alınamadı.") }, 500);
+        return json({ error: "Analiz görevi kaydedilemedi." }, 500);
       }
       const rows = await jobResponse.json();
+      await fetch(supabaseUrl + "/rest/v1/video_upload_sessions?id=eq." + encodeURIComponent(session.id), {
+        method: "PATCH",
+        headers: { ...serviceHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "completed" }),
+      });
       return json({ jobId: rows?.[0]?.id, status: "processing" }, 202);
     }
 
-    if (body?.action === "check") {
+        if (body?.action === "check") {
       const jobId = String(body?.jobId || "");
       if (!/^[0-9a-f-]{36}$/i.test(jobId)) return json({ error: "Analiz numarası geçersiz." }, 400);
       const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_video_analysis_job", {
