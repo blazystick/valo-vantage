@@ -1,4 +1,5 @@
 import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
+import { checkMaintenanceAccess } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -68,6 +69,9 @@ Deno.serve(async (req) => {
     });
     if (!userResponse.ok) return json({ error: "Oturumun geçerli değil. Yeniden giriş yap." }, 401);
     const user = await userResponse.json();
+    const maintenanceAccess = await checkMaintenanceAccess(supabaseUrl, String(user.id || ""));
+    if (maintenanceAccess === "maintenance") return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda. Biraz sonra tekrar dene." }, 503);
+    if (maintenanceAccess === "unavailable") return json({ code: "MAINTENANCE_CHECK_UNAVAILABLE", error: "VANTAGE şu anda erişim durumunu doğrulayamıyor." }, 503);
     if (!serviceRoleKey) return json({ error: "Video upload security is not configured." }, 503);
     const serviceHeaders: Record<string, string> = {
       apikey: serviceRoleKey,
