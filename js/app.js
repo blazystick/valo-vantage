@@ -1337,7 +1337,7 @@ async function extractFrameIntelligence(file){
  if(supabaseClient){
   supabaseClient.auth.getSession().then(({data})=>{updateAuthUI(data.session?.user||null);refreshSiteStatus();});
   supabaseClient.auth.onAuthStateChange((_event,session)=>{updateAuthUI(session?.user||null);refreshSiteStatus();});
-  maintenanceStatusPollTimer=setInterval(refreshSiteStatus,15000);
+  maintenanceStatusPollTimer=setInterval(refreshSiteStatus,5000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
 
