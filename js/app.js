@@ -957,7 +957,7 @@ async function extractFrameIntelligence(file){
   function editAnnouncement(item=null){
    editingAnnouncement=item;announcementChanges=Array.isArray(item?.changelog)?item.changelog.map(x=>({...x})):[];$("#announcementForm").reset();
    $("#announcementId").value=item?.id||"";$("#announcementKind").value=item?.kind||"info";$("#announcementTitleTr").value=item?.title_tr||"";$("#announcementBodyTr").value=item?.body_tr||"";$("#announcementPublished").checked=!!item?.is_published;
-   $("#announcementEditorTitle").textContent=item?(lang==="tr"?"Duyuruyu düzenle":"Edit announcement"):(lang==="tr"?"Yeni duyuru":"New announcement");$("#announcementChangelogSection").hidden=$("#announcementKind").value!=="release";$("#announcementEditor").hidden=false;renderAnnouncementChanges();$("#announcementEditor").scrollIntoView({behavior:"smooth",block:"start"});
+   $("#announcementEditorTitle").textContent=item?(lang==="tr"?"Duyuruyu düzenle":"Edit announcement"):(lang==="tr"?"Yeni duyuru":"New announcement");$("#announcementChangelogSection").hidden=$("#announcementKind").value!=="release";$("#announcementEditor").hidden=false;renderAnnouncementChanges();
   }
   function renderAdminAnnouncements(){
    const host=$("#announcementAdminList");if(!adminAnnouncements.length){host.textContent=lang==="tr"?"Henüz duyuru yok.":"No announcements yet.";return;}
