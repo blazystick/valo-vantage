@@ -181,3 +181,44 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .analysis-mode-confirm{border:1px solid #ff4655;background:#ff4655;color:#fff}
 .analysis-mode-confirm:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:480px){.analysis-mode-dialog{padding:18px}.analysis-mode-switch{gap:16px}}
+
+
+/* Further reduce decorative AI-style treatment in analysis output. */
+.ai-coach-card{
+  margin:16px 0 18px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  border-left:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ai-coach-card h3{
+  display:block!important;
+  margin:0 0 7px!important;
+  color:#eceeed!important;
+  font-size:13px!important;
+  font-weight:600!important;
+}
+.ai-coach-card h3:before{content:none!important;display:none!important}
+.ai-coach-card p{color:#c1c7c8!important;font-size:12px!important;line-height:1.7!important}
+.spectator-result{
+  margin:12px 0 16px!important;
+  padding:10px 0!important;
+  border:0!important;
+  border-top:1px solid #303638!important;
+  border-bottom:1px solid #303638!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+.round-list{gap:0!important}
+.round-item{
+  padding:10px 0!important;
+  border:0!important;
+  border-bottom:1px solid #303638!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+.mistake-card{padding:12px 0!important}
+.notes-empty{gap:10px!important}
+.pin-icon{background:transparent!important;border:0!important;color:#aeb5b7!important}
