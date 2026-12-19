@@ -103,15 +103,31 @@ Deno.serve(async (req) => {
     }
 
     if (action === "announcements-detect") {
+      const githubToken = Deno.env.get("GITHUB_TOKEN")?.trim();
+      const githubHeaders: Record<string, string> = {
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "VANTAGE-release-review",
+        ...(githubToken ? { Authorization: "Bearer " + githubToken } : {}),
+      };
       const known = new Set(Array.isArray(body.knownCommits) ? body.knownCommits.slice(0, 100).map((sha: unknown) => String(sha).trim()) : []);
       const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
       const commits: Array<{ sha: string; message: string; committedAt: string; ageHours: number }> = [];
       for (let page = 1; ; page++) {
         const recentResponse = await fetch("https://api.github.com/repos/blazystick/valo-vantage/commits?since=" + encodeURIComponent(twoDaysAgo.toISOString()) + "&per_page=100&page=" + page, {
-          headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "VANTAGE-release-review" },
+          headers: githubHeaders,
           signal: AbortSignal.timeout(15000),
         });
-        if (!recentResponse.ok) return json({ error: "GitHub commit list could not be retrieved (" + recentResponse.status + "). No changes were accepted." }, 502);
+        if (!recentResponse.ok) {
+          const remaining = recentResponse.headers.get("x-ratelimit-remaining");
+          const reset = recentResponse.headers.get("x-ratelimit-reset");
+          const details = await recentResponse.text().catch(() => "");
+          const rateLimited = recentResponse.status === 403 && (remaining === "0" || /rate limit/i.test(details));
+          return json({ error: rateLimited
+            ? "GitHub API rate limit reached. Configure the server-side GITHUB_TOKEN secret in Supabase and retry."
+            : "GitHub commit list could not be retrieved (" + recentResponse.status + "). " + details.slice(0, 300),
+            rateLimited, rateLimitRemaining: remaining, rateLimitReset: reset }, 502);
+        }
         const pageCommits = await recentResponse.json();
         if (!Array.isArray(pageCommits) || !pageCommits.length) break;
         for (const c of pageCommits) {
@@ -142,10 +158,17 @@ Deno.serve(async (req) => {
         const batch = commits.slice(offset, offset + 3);
         const details = await Promise.all(batch.map(async (commit) => {
           const response = await fetch("https://api.github.com/repos/blazystick/valo-vantage/commits/" + commit.sha, {
-            headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "VANTAGE-release-review" },
+            headers: githubHeaders,
             signal: AbortSignal.timeout(15000),
           });
-          if (!response.ok) throw new Error("GitHub commit diff could not be retrieved (" + response.status + "). No changes were accepted.");
+          if (!response.ok) {
+            const remaining = response.headers.get("x-ratelimit-remaining");
+            const details = await response.text().catch(() => "");
+            if (response.status === 403 && (remaining === "0" || /rate limit/i.test(details))) {
+              throw new Error("GitHub API rate limit reached while retrieving commit diffs. Configure the server-side GITHUB_TOKEN secret in Supabase and retry.");
+            }
+            throw new Error("GitHub commit diff could not be retrieved (" + response.status + "). " + details.slice(0, 300));
+          }
           const data = await response.json();
           if (String(data?.sha || "").toLowerCase() !== commit.sha.toLowerCase() || !Array.isArray(data?.files) || !data.files.length) {
             throw new Error("GitHub returned incomplete commit details. No changes were accepted.");
