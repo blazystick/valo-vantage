@@ -892,6 +892,7 @@ async function extractFrameIntelligence(file){
   if(!session){notify(t("chatError"));return;}
   currentVideoChatId=session.id;
   const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
+  const isFirstMessage=history.length===0&&!session.videoName&&["Yeni sohbet","New chat","Sohbet"].includes(session.title||"");
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
   chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
@@ -900,6 +901,10 @@ async function extractFrameIntelligence(file){
    debugLog("info","chat:request",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
    const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message,personalityMode:session.personalityMode==="professional"?"professional":"friendly"},140000);
    const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
+   if(isFirstMessage&&typeof result.title==="string"){
+    const smartTitle=result.title.replace(/[\\r\\n]+/g," ").replace(/\\s+/g," ").trim().slice(0,48);
+    if(smartTitle){session.title=smartTitle;renderChatHistory();}
+   }
    debugLog("info","chat:response",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
    await animateCoachText(pending,reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
   }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;resizeChatInput(field);debugLog("error","chat:error",describeError(error));}
