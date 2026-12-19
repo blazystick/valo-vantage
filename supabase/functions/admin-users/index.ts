@@ -91,16 +91,24 @@ Deno.serve(async (req) => {
       const kind = String(item.kind || "");
       if (!["info", "announcement", "release", "warning"].includes(kind)) return json({ error: "Invalid announcement type." }, 400);
       const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
-      const title_tr = clean(item.title_tr, 120), body_tr = clean(item.body_tr, kind === "release" ? 20 : 2000);
+      const title_tr = clean(item.title_tr, 120);
+      let body_tr = clean(item.body_tr, kind === "release" ? 20 : 2000);
+      if (kind === "release" && !body_tr) {
+        const { data: priorReleases } = await adminClient.from("site_announcements").select("body_tr").eq("kind", "release").order("updated_at", { ascending: false }).limit(100);
+        const versions = (priorReleases || []).map((row) => String(row.body_tr || "").trim()).filter((value) => /^v\d+\.\d+\.\d+$/.test(value));
+        versions.sort((a, b) => { const av = a.slice(1).split(".").map(Number), bv = b.slice(1).split(".").map(Number); for (let i = 0; i < 3; i++) if (av[i] !== bv[i]) return bv[i] - av[i]; return 0; });
+        body_tr = versions[0] || "v1.0.0";
+      }
       if (!title_tr || !body_tr) return json({ error: kind === "release" ? "Başlık ve sürüm numarası zorunludur." : "Başlık ve mesaj zorunludur." }, 400);
-      if (kind === "release" && !/^v\d+\.\d+\.\d+$/.test(body_tr)) return json({ error: "Sürüm numarası v1.2.3 biçiminde olmalı." }, 400);
-      const sourceChanges = Array.isArray(item.changelog) ? item.changelog.slice(0, 100).map((entry: Record<string, unknown>) => ({ id: clean(entry.id, 100), title_tr: clean(entry.title_tr, 160), description_tr: clean(entry.description_tr, 500), commit: clean(entry.commit, 80) })).filter((entry: { title_tr: string }) => entry.title_tr) : [];
+      if (kind === "release" && !/^v\d+\.\d+\.\d+$/.test(body_tr)) return json({ error: "Sürüm numarası v1.2.3 biçiminde olmalı; başında v bulunmalı." }, 400);
+      const sourceChanges = Array.isArray(item.changelog) ? item.changelog.slice(0, 100).map((entry: Record<string, unknown>) => ({ id: clean(entry.id, 100), title_tr: clean(entry.title_tr, 160), description_tr: clean(entry.description_tr, 500), commit: clean(entry.commit, 80) })).filter((entry: { title_tr: string; description_tr: string }) => entry.title_tr && entry.description_tr) : [];
+      if (kind === "release" && !sourceChanges.length) return json({ error: "Yenilik paylaşmak için en az bir güncelleme maddesi eklemelisin." }, 400);
       const localized = await announcementGemini("Translate this VANTAGE announcement from Turkish to natural English. Preserve meaning, game terminology and concise tone. Translate every changelog title and description. Do not add or remove items. If the body is a semantic version such as v1.0.0, copy it exactly without translation or modification. Return JSON only with title_en, body_en, changelog [{id,title_en,description_en,commit}]. Source: " + JSON.stringify({ title_tr, body_tr, changelog: sourceChanges }));
       const title_en = clean(localized?.title_en, 120), body_en = kind === "release" ? body_tr : clean(localized?.body_en, 2000);
       if (!title_en || !body_en) return json({ error: "İngilizce sürüm otomatik hazırlanamadı. Tekrar dene." }, 502);
       const translatedChanges = Array.isArray(localized?.changelog) ? localized.changelog : [];
       const changelog = sourceChanges.map((entry) => { const translated = translatedChanges.find((x: any) => x.id === entry.id || x.commit === entry.commit) || {}; return { ...entry, title_en: clean(translated.title_en, 160) || entry.title_tr, description_en: clean(translated.description_en, 500) || entry.description_tr }; });
-      const is_published = item.is_published === true;
+      const is_published = true;
       const payload = {
         kind, title_tr, title_en, body_tr, body_en, changelog, is_published,
         updated_at: new Date().toISOString(),
