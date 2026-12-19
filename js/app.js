@@ -967,7 +967,7 @@ async function extractFrameIntelligence(file){
   function resetAnnouncementEditor(){editingAnnouncement=null;announcementChanges=[];$("#announcementForm").reset();$("#announcementId").value="";$("#announcementEditor").hidden=true;$("#announcementChangelogSection").hidden=true;updateAnnouncementBodyMode();renderAnnouncementChanges();}
   function editAnnouncement(item=null){
    editingAnnouncement=item;announcementChanges=Array.isArray(item?.changelog)?item.changelog.map(x=>({...x})):[];$("#announcementForm").reset();
-   $("#announcementId").value=item?.id||"";$("#announcementKind").value=item?.kind||"info";$("#announcementTitleTr").value=item?.title_tr||"";$("#announcementBodyTr").value=item?.body_tr||"";$("#announcementPublished").checked=!!item?.is_published;
+   $("#announcementId").value=item?.id||"";$("#announcementKind").value=item?.kind||"info";$("#announcementTitleTr").value=item?.title_tr||"";$("#announcementBodyTr").value=item?.body_tr||"";
    $("#announcementEditorTitle").textContent=item?(lang==="tr"?"Duyuruyu düzenle":"Edit announcement"):(lang==="tr"?"Yeni duyuru":"New announcement");$("#announcementChangelogSection").hidden=$("#announcementKind").value!=="release";updateAnnouncementBodyMode();$("#announcementEditor").hidden=false;renderAnnouncementChanges();
   }
   function renderAdminAnnouncements(){
