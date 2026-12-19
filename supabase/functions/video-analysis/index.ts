@@ -220,6 +220,38 @@ Deno.serve(async (req) => {
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "MP4, MOV veya WEBM video yüklemelisin." }, 400);
       if (!Number.isSafeInteger(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video en fazla 2 GB olabilir." }, 400);
 
+      // Reserve the user's upload slot BEFORE opening a paid-provider session.
+      const reservationHash = await hashUploadUrl(crypto.randomUUID() + crypto.randomUUID());
+      const registrationResponse = await fetch(supabaseUrl + "/rest/v1/rpc/register_video_upload_session", {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({ p_user_id: user.id, p_upload_url_hash: reservationHash, p_expected_size: size }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!registrationResponse.ok) {
+        console.error("Video upload slot reservation failed:", registrationResponse.status);
+        return json({ error: "Video yükleme güvenlik kontrolü şu anda yapılamıyor." }, 503);
+      }
+      const registration = await registrationResponse.json();
+      if (registration?.status !== "registered") {
+        const code = registration?.status || "unavailable";
+        const message = code === "active" ? "Zaten devam eden bir video yüklemen var."
+          : code === "user_minute_limit" ? "Dakikada yalnızca bir video yükleme oturumu başlatabilirsin."
+          : code === "site_minute_limit" ? "VANTAGE'ın dakikalık video yükleme kapasitesi dolu."
+          : code === "site_daily_limit" ? "VANTAGE'ın günlük video yükleme kapasitesi doldu."
+          : "Video yükleme oturumu başlatılamadı.";
+        return json({ code: "VIDEO_UPLOAD_" + String(code).toUpperCase(), error: message }, code === "invalid" ? 400 : 429);
+      }
+
+      const expireReservation = async () => {
+        await fetch(supabaseUrl + "/rest/v1/video_upload_sessions?user_id=eq." +
+          encodeURIComponent(user.id) + "&upload_url_hash=eq." + reservationHash, {
+          method: "PATCH",
+          headers: { ...serviceHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "expired" }),
+        }).catch(() => {});
+      };
+
       const startResponse = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
         method: "POST",
         headers: {
@@ -236,38 +268,39 @@ Deno.serve(async (req) => {
       if (!startResponse.ok) {
         const details = await startResponse.text().catch(() => "");
         console.error("Gemini upload session failed:", startResponse.status, details.slice(0, 300));
+        await expireReservation();
         return json({ error: "Gemini yükleme oturumu açılamadı." }, 502);
       }
       const rawUploadUrl = startResponse.headers.get("x-goog-upload-url") || "";
       const uploadUrl = parseUploadUrl(rawUploadUrl);
-      if (!uploadUrl || uploadUrl !== rawUploadUrl) return json({ error: "Gemini geçerli bir yükleme adresi göndermedi." }, 502);
+      if (!uploadUrl || uploadUrl !== rawUploadUrl) {
+        await expireReservation();
+        return json({ error: "Gemini geçerli bir yükleme adresi göndermedi." }, 502);
+      }
 
       const urlHash = await hashUploadUrl(uploadUrl);
-      const registrationResponse = await fetch(supabaseUrl + "/rest/v1/rpc/register_video_upload_session", {
-        method: "POST",
-        headers: serviceHeaders,
-        body: JSON.stringify({ p_user_id: user.id, p_upload_url_hash: urlHash, p_expected_size: size }),
+      const attachResponse = await fetch(supabaseUrl + "/rest/v1/video_upload_sessions?user_id=eq." +
+        encodeURIComponent(user.id) + "&upload_url_hash=eq." + reservationHash, {
+        method: "PATCH",
+        headers: { ...serviceHeaders, Prefer: "return=representation" },
+        body: JSON.stringify({ upload_url_hash: urlHash }),
         signal: AbortSignal.timeout(10000),
       });
-      if (!registrationResponse.ok) {
-        console.error("Video upload session registration failed:", registrationResponse.status);
-        return json({ error: "Video yükleme güvenlik kaydı oluşturulamadı." }, 503);
+      if (!attachResponse.ok) {
+        await expireReservation();
+        console.error("Could not bind Gemini upload URL to its reserved session:", attachResponse.status);
+        return json({ error: "Video yükleme oturumu güvenli şekilde kaydedilemedi." }, 503);
       }
-      const registration = await registrationResponse.json();
-      if (registration?.status !== "registered") {
-        const code = registration?.status || "unavailable";
-        const message = code === "active" ? "Zaten devam eden bir video yüklemen var."
-          : code === "user_minute_limit" ? "Dakikada yalnızca bir video yükleme oturumu başlatabilirsin."
-          : code === "site_minute_limit" ? "VANTAGE'ın dakikalık video yükleme kapasitesi dolu."
-          : code === "site_daily_limit" ? "VANTAGE'ın günlük video yükleme kapasitesi doldu."
-          : "Video yükleme oturumu başlatılamadı.";
-        return json({ code: "VIDEO_UPLOAD_" + String(code).toUpperCase(), error: message }, code === "invalid" ? 400 : 429);
+      const attachedRows = await attachResponse.json().catch(() => []);
+      if (!Array.isArray(attachedRows) || attachedRows.length !== 1) {
+        await expireReservation();
+        return json({ error: "Video yükleme oturumu doğrulanamadı." }, 503);
       }
       const chunkGranularity = Number(startResponse.headers.get("x-goog-upload-chunk-granularity")) || 8 * 1024 * 1024;
       return json({ uploadUrl, chunkGranularity, status: "ready" });
     }
 
-    if (body?.action === "finish") {
+        if (body?.action === "finish") {
       const fileName = String(body?.fileName || "");
       const fileUri = String(body?.fileUri || "");
       const mimeType = String(body?.mimeType || "");
