@@ -98,10 +98,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   seek.value=String(total>0?Math.round(now/total*1000):0);
   seek.style.setProperty("--seek-progress",(total>0?Math.max(0,Math.min(100,now/total*100)):0)+"%");
   current.textContent=formatClock(now);duration.textContent=formatClock(total);
-  toggle.textContent=video.paused?"▶":"Ⅱ";
+  toggle.classList.toggle("icon-play",video.paused);toggle.classList.toggle("icon-pause",!video.paused);
   toggle.setAttribute("aria-label",video.paused?(lang==="tr"?"Videoyu oynat":"Play video"):(lang==="tr"?"Videoyu duraklat":"Pause video"));
-  $("#rewindVideo10").textContent="↶";
-  $("#forwardVideo10").textContent="↷";
+  $("#rewindVideo10").classList.add("icon-rewind");
+  $("#forwardVideo10").classList.add("icon-forward");
   seek.setAttribute("aria-label",lang==="tr"?"Video konumu":"Video position");
   $("#rewindVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye geri sar":"Rewind 10 seconds");
   $("#forwardVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye ileri sar":"Forward 10 seconds");
@@ -117,7 +117,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const willPlay=video.paused;
   if(willPlay)video.play().catch(()=>{});else video.pause();
   const feedback=$("#videoPlayerFeedback");
-  if(feedback){feedback.textContent=willPlay?"▶":"Ⅱ";feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
+  if(feedback){feedback.classList.toggle("icon-play",!willPlay);feedback.classList.toggle("icon-pause",willPlay);feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
  }
  let videoFeedbackTimer=null;
  const previewVideo=$("#videoPreview");
@@ -780,7 +780,7 @@ async function extractFrameIntelligence(file){
   [...chatSessions].reverse().forEach(session=>{
    const row=document.createElement("div");row.className="history-row";
    const button=document.createElement("button");button.type="button";button.className="history-item"+(session.id===activeChatId?" active":"");button.textContent=session.title||"Sohbet";button.title=button.textContent;button.addEventListener("click",()=>{activateChatSession(session.id);});
-   const remove=document.createElement("button");remove.type="button";remove.className="history-delete";remove.textContent="×";remove.title=lang==="tr"?"Sohbeti sil":"Delete chat";remove.setAttribute("aria-label",remove.title);remove.addEventListener("click",event=>{event.stopPropagation();deleteChatSession(session.id);});
+   const remove=document.createElement("button");remove.type="button";remove.className="history-delete";remove.classList.add("icon-trash");remove.title=lang==="tr"?"Sohbeti sil":"Delete chat";remove.setAttribute("aria-label",remove.title);remove.addEventListener("click",event=>{event.stopPropagation();deleteChatSession(session.id);});
    row.append(button,remove);list.append(row);
   });
  }
@@ -972,7 +972,7 @@ async function extractFrameIntelligence(file){
   }
   function openPublicAnnouncement(item){
    if(!item)return;$("#siteAnnouncementModalKind").textContent=announcementKindLabel(item.kind);$("#siteAnnouncementModalKind").className="announcement-kind-label kind-"+item.kind;$("#siteAnnouncementModalTitle").textContent=announcementText(item,"title");$("#siteAnnouncementModalBody").textContent=announcementText(item,"body");const host=$("#siteAnnouncementChangelog");host.replaceChildren();
-   if(item.kind==="release"&&Array.isArray(item.changelog)&&item.changelog.length){const heading=document.createElement("h3");heading.textContent="✦";heading.setAttribute("aria-label",lang==="tr"?"Güncellemeler":"Updates");host.append(heading);item.changelog.forEach(c=>{const article=document.createElement("article"),title=document.createElement("strong"),desc=document.createElement("p");title.textContent=announcementText(c,"title");desc.textContent=announcementText(c,"description");article.append(title,desc);host.append(article);});}
+   if(item.kind==="release"&&Array.isArray(item.changelog)&&item.changelog.length){const heading=document.createElement("h3");heading.className="icon-spark";heading.setAttribute("aria-label",lang==="tr"?"Güncellemeler":"Updates");host.append(heading);item.changelog.forEach(c=>{const article=document.createElement("article"),title=document.createElement("strong"),desc=document.createElement("p");title.textContent=announcementText(c,"title");desc.textContent=announcementText(c,"description");article.append(title,desc);host.append(article);});}
    const older=publicAnnouncements.filter(x=>x.id!==item.id);
    if(older.length){const history=document.createElement("section");history.className="site-announcement-history";const heading=document.createElement("h3");heading.textContent=lang==="tr"?"Diğer duyurular":"More announcements";history.append(heading);older.forEach(other=>{const button=document.createElement("button");button.type="button";button.textContent=announcementKindLabel(other.kind)+" · "+announcementText(other,"title");button.addEventListener("click",()=>openPublicAnnouncement(other));history.append(button);});host.append(history);}
    $("#siteAnnouncementModal").hidden=false;document.body.classList.add("announcement-open");
@@ -1007,7 +1007,7 @@ async function extractFrameIntelligence(file){
   if(!loggedIn){adminVerified=false;adminUsers=[];adminButton.hidden=true;if(!adminPanel.hidden)hideAdmin();}else checkAdmin(user);
   document.querySelectorAll(".login-trigger, .register-trigger").forEach(el=>el.hidden=loggedIn);
   $("#accountWrap").hidden=!loggedIn;
-  $("#signedInLabel").replaceChildren();if(loggedIn){const icon=document.createElement("span");icon.className="profile-icon";icon.textContent=(user.user_metadata?.username||"U").slice(0,1).toUpperCase();const copy=document.createElement("span");copy.className="profile-copy";const label=document.createElement("small");label.textContent=lang==="tr"?"PROFİL":"PROFILE";const username=document.createElement("strong");username.textContent=user.user_metadata?.username||"Oyuncu";copy.append(label,username);const chevron=document.createElement("span");chevron.className="profile-chevron";chevron.textContent="⌄";$("#signedInLabel").append(icon,copy,chevron);$("#signedInLabel").setAttribute("aria-label",(lang==="tr"?"Profil: ":"Profile: ")+(user.user_metadata?.username||""));}else $("#signedInLabel").removeAttribute("aria-label");
+  $("#signedInLabel").replaceChildren();if(loggedIn){const icon=document.createElement("span");icon.className="profile-icon";icon.textContent=(user.user_metadata?.username||"U").slice(0,1).toUpperCase();const copy=document.createElement("span");copy.className="profile-copy";const label=document.createElement("small");label.textContent=lang==="tr"?"PROFİL":"PROFILE";const username=document.createElement("strong");username.textContent=user.user_metadata?.username||"Oyuncu";copy.append(label,username);const chevron=document.createElement("span");chevron.className="profile-chevron";chevron.className="profile-chevron icon-chevron";$("#signedInLabel").append(icon,copy,chevron);$("#signedInLabel").setAttribute("aria-label",(lang==="tr"?"Profil: ":"Profile: ")+(user.user_metadata?.username||""));}else $("#signedInLabel").removeAttribute("aria-label");
   $("#accountUsernameValue").textContent=loggedIn?(user.user_metadata?.username||"VANTAGE"):"";
   $("#newChatButton").hidden=!loggedIn;
   $(".history-heading").hidden=!loggedIn;
