@@ -949,13 +949,83 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[];
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
  const adminDateTime=v=>v?new Date(v).toLocaleString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
  async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data||{};}
+ async function refreshSiteStatus(){
+  if(!supabaseClient||maintenanceStatusBusy)return;
+  maintenanceStatusBusy=true;
+  try{
+   const {data,error}=await supabaseClient.functions.invoke("site-status",{body:{}});
+   if(error)throw error;
+   if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site status response was invalid.");
+   maintenanceStatusKnown=true;
+   const blocked=data.maintenanceEnabled&&!data.isAdmin;
+   document.body.classList.remove("maintenance-checking");
+   document.body.classList.toggle("maintenance-active",blocked);
+   $("#maintenanceScreen").hidden=!blocked;
+   $("#maintenanceTitle").textContent=blocked?(lang==="tr"?"Sunucu bakımda":"Server maintenance"):(lang==="tr"?"Bağlantı kontrol ediliyor":"Checking connection");
+   $("#maintenanceMessage").textContent=blocked
+    ?(lang==="tr"?"Şu anda siteye erişilemiyor. Bakım tamamlandığında tekrar açılacak. Hesabından çıkış yapılmadı.":"The site is temporarily unavailable. It will return when maintenance is complete. You have not been signed out.")
+    :(lang==="tr"?"Sunucuya erişim açık.":"The site is available.");
+   $("#maintenanceStatus").textContent=blocked
+    ?(lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS")
+    :(lang==="tr"?"":"");
+   $("#maintenanceAdminLogin").textContent=lang==="tr"?"Yönetici girişi":"Admin login";
+   $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
+   const registerTab=document.querySelector('[data-auth-tab="register"]');
+   if(registerTab)registerTab.hidden=blocked;
+   if(blocked&&authMode==="register")setAuthMode("login");
+  }catch(error){
+   debugLog("warn","maintenance:status-unavailable",{message:error?.message||String(error)});
+   if(!maintenanceStatusKnown){
+    document.body.classList.remove("maintenance-checking");
+    $("#maintenanceScreen").hidden=true;
+   }
+  }finally{maintenanceStatusBusy=false;}
+ }
+ async function refreshAdminMaintenance(){
+  if(!adminVerified||adminBusy)return;
+  adminBusy=true;
+  const refresh=$("#adminMaintenanceRefresh"),toggle=$("#adminMaintenanceToggle");
+  if(refresh)refresh.disabled=true;
+  if(toggle)toggle.disabled=true;
+  try{
+   const data=await adminCall({action:"maintenance-get"});
+   adminMaintenanceEnabled=data.maintenanceEnabled===true;
+   const badge=$("#adminMaintenanceBadge"),description=$("#adminMaintenanceDescription"),updated=$("#adminMaintenanceUpdated");
+   badge.className="admin-pill "+(adminMaintenanceEnabled?"banned":"success");
+   badge.textContent=adminMaintenanceEnabled?(lang==="tr"?"BAKIM AÇIK":"MAINTENANCE ON"):(lang==="tr"?"NORMAL":"ONLINE");
+   description.textContent=adminMaintenanceEnabled
+    ?(lang==="tr"?"Bakım açık. Admin olmayan kullanıcılar bakım ekranını görüyor; hesapları açık kalıyor.":"Maintenance is on. Non-admin users see the maintenance screen and remain signed in.")
+    :(lang==="tr"?"Bakım kapalı. Site tüm kullanıcılar için açık.":"Maintenance is off. The site is available to everyone.");
+   toggle.textContent=adminMaintenanceEnabled?(lang==="tr"?"Bakımı bitir":"End maintenance"):(lang==="tr"?"Bakımı başlat":"Start maintenance");
+   toggle.className="admin-primary "+(adminMaintenanceEnabled?"maintenance-stop":"maintenance-start");
+   updated.textContent=data.updatedAt?(lang==="tr"?"Son değişiklik: ":"Last changed: ")+adminDateTime(data.updatedAt):"";
+  }catch(error){notify(error.message);}
+  finally{adminBusy=false;if(refresh)refresh.disabled=false;if(toggle)toggle.disabled=false;}
+ }
+ async function toggleAdminMaintenance(){
+  if(!adminVerified||adminBusy)return;
+  const enabled=!adminMaintenanceEnabled;
+  const question=enabled
+   ?(lang==="tr"?"Bakımı başlatmak istiyor musun? Admin olmayan herkes bakım ekranını görecek. Hiç kimsenin oturumu kapatılmayacak; adminler erişmeye devam edecek.":"Start maintenance? Everyone except admins will see the maintenance screen. No one will be signed out; admins keep access.")
+   :(lang==="tr"?"Bakımı bitirip siteyi herkese açmak istiyor musun?":"End maintenance and reopen the site to everyone?");
+  if(!window.confirm(question))return;
+  const button=$("#adminMaintenanceToggle");button.disabled=true;
+  try{
+   const result=await adminCall({action:"maintenance-set",enabled});
+   adminMaintenanceEnabled=result.maintenanceEnabled===true;
+   await refreshAdminMaintenance();
+   await refreshSiteStatus();
+   notify(adminMaintenanceEnabled?(lang==="tr"?"Bakım açıldı.":"Maintenance enabled."):(lang==="tr"?"Bakım kapatıldı.":"Maintenance disabled."));
+  }catch(error){notify(error.message);}
+  finally{button.disabled=false;}
+ }
  async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user)return;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;}catch(error){debugLog("warn","admin:permission-error",{message:error?.message||String(error)});}}
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
@@ -980,15 +1050,15 @@ async function extractFrameIntelligence(file){
   }catch(e){notify(e.message);$("#adminLogsBody").replaceChildren();$("#adminLogsEmpty").hidden=false;}
   finally{adminBusy=false;}
  }
- async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
+ async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;$("#adminMaintenanceView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
  function setAdminView(view){
   $("#adminUsersView").hidden=view!=="users";
   $("#adminLogsView").hidden=view!=="logs";
-  $("#adminUsageView").hidden=view!=="usage";$("#adminAnnouncementsView").hidden=view!=="announcements";
+  $("#adminUsageView").hidden=view!=="usage";$("#adminAnnouncementsView").hidden=view!=="announcements";$("#adminMaintenanceView").hidden=view!=="maintenance";
   document.querySelectorAll("[data-admin-view]").forEach(b=>b.classList.toggle("is-active",b.dataset.adminView===view));
   if(adminLogsPollTimer){clearInterval(adminLogsPollTimer);adminLogsPollTimer=null;}
   if(view==="logs"){refreshAdminLogs();adminLogsPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminLogsView").hidden)refreshAdminLogs();},5000);}
-  if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();
+  if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();if(view==="maintenance")refreshAdminMaintenance();
  }
  async function refreshAdminUsage(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
@@ -1069,7 +1139,7 @@ async function extractFrameIntelligence(file){
  function setAdminDurationPreset(hours){document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.toggle("is-selected",Number(b.dataset.hours)===hours));document.querySelector("#adminDurationInput").hidden=true;document.querySelector("#adminManualToggle").classList.remove("is-active");}
  function parseAdminDuration(raw){const value=raw.trim().toLowerCase();if(!value)throw new Error(t("adminDurationInvalid"));const re=/(\d+)\s*([mdh])/g;let match,total=0,last=0,seen=new Set();while((match=re.exec(value))){if(value.slice(last,match.index).trim())throw new Error(t("adminDurationInvalid"));const unit=match[2];if(seen.has(unit)||Number(match[1])<1)throw new Error(t("adminDurationInvalid"));seen.add(unit);total+=Number(match[1])*(unit==="m"?720:unit==="d"?24:1);last=re.lastIndex;}if(!seen.size||value.slice(last).trim()||!Number.isSafeInteger(total)||total>876000)throw new Error(t("adminDurationInvalid"));return total;}
  function closeAdminModal(){$("#adminActionModal").hidden=true;adminTarget=null;adminAction=null;}
- adminButton.addEventListener("click",showAdmin);document.querySelectorAll("[data-admin-view]").forEach(b=>b.addEventListener("click",()=>setAdminView(b.dataset.adminView)));document.querySelector("#adminLogsRefresh").addEventListener("click",refreshAdminLogs);document.querySelector("#adminUsageRefresh").addEventListener("click",refreshAdminUsage);document.querySelector("#adminBackButton").addEventListener("click",hideAdmin);document.querySelector("#adminRefreshButton").addEventListener("click",refreshAdmin);document.querySelector("#adminSearchInput").addEventListener("input",renderAdminUsers);
+ adminButton.addEventListener("click",showAdmin);document.querySelectorAll("[data-admin-view]").forEach(b=>b.addEventListener("click",()=>setAdminView(b.dataset.adminView)));document.querySelector("#adminLogsRefresh").addEventListener("click",refreshAdminLogs);document.querySelector("#adminUsageRefresh").addEventListener("click",refreshAdminUsage);document.querySelector("#adminBackButton").addEventListener("click",hideAdmin);document.querySelector("#adminRefreshButton").addEventListener("click",refreshAdmin);document.querySelector("#adminMaintenanceToggle").addEventListener("click",toggleAdminMaintenance);document.querySelector("#adminMaintenanceRefresh").addEventListener("click",refreshAdminMaintenance);document.querySelector("#adminSearchInput").addEventListener("input",renderAdminUsers);
  $("#adminUsersBody").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b)askAdminAction(b.dataset.act,b.dataset.id);});
  $("#adminCancelButton").addEventListener("click",closeAdminModal);
   $("#adminChangeDuration").addEventListener("change",e=>{$("#adminDurationSection").hidden=!e.target.checked;});
@@ -1179,6 +1249,7 @@ async function extractFrameIntelligence(file){
   setAuthBusy(true);
   try{
    const action=authMode==="register"?"register":"login";
+  if(action==="register"&&document.body.classList.contains("maintenance-active")){showAuthMessage(lang==="tr"?"Bakım sırasında yeni hesap açılamaz.":"New accounts cannot be created during maintenance.",true);setAuthBusy(false);return;}
    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
     body:{action,username,email:internalAuthEmail(username),password}
    });
@@ -1212,6 +1283,8 @@ async function extractFrameIntelligence(file){
   finally{setAuthBusy(false)}
  }
  $("#authForm").addEventListener("submit",handleAuthSubmit);
+ $("#maintenanceAdminLogin").addEventListener("click",()=>openAuth("login"));
+ $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
  $("#logoutButton").addEventListener("click",async()=>{
   const button=$("#logoutButton");
   if(!supabaseClient||button.disabled)return;
@@ -1224,8 +1297,9 @@ async function extractFrameIntelligence(file){
   finally{button.disabled=false;}
  });
  if(supabaseClient){
-  supabaseClient.auth.getSession().then(({data})=>updateAuthUI(data.session?.user||null));
-  supabaseClient.auth.onAuthStateChange((_event,session)=>updateAuthUI(session?.user||null));
+  supabaseClient.auth.getSession().then(({data})=>{updateAuthUI(data.session?.user||null);refreshSiteStatus();});
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{updateAuthUI(session?.user||null);refreshSiteStatus();});
+  maintenanceStatusPollTimer=setInterval(refreshSiteStatus,15000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
 
