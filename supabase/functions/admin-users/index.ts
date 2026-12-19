@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
       const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
       const title_tr = clean(item.title_tr, 120), body_tr = clean(item.body_tr, kind === "release" ? 20 : 2000);
       if (!title_tr || !body_tr) return json({ error: kind === "release" ? "Başlık ve sürüm numarası zorunludur." : "Başlık ve mesaj zorunludur." }, 400);
-      if (kind === "release" && !/^v\\d+\\.\\d+\\.\\d+$/.test(body_tr)) return json({ error: "Sürüm numarası v1.2.3 biçiminde olmalı." }, 400);
+      if (kind === "release" && !/^v\d+\.\d+\.\d+$/.test(body_tr)) return json({ error: "Sürüm numarası v1.2.3 biçiminde olmalı." }, 400);
       const sourceChanges = Array.isArray(item.changelog) ? item.changelog.slice(0, 40).map((entry: Record<string, unknown>) => ({ id: clean(entry.id, 100), title_tr: clean(entry.title_tr, 160), description_tr: clean(entry.description_tr, 500), commit: clean(entry.commit, 80) })).filter((entry: { title_tr: string }) => entry.title_tr) : [];
       const localized = await announcementGemini("Translate this VANTAGE announcement from Turkish to natural English. Preserve meaning, game terminology and concise tone. Translate every changelog title and description. Do not add or remove items. If the body is a semantic version such as v1.0.0, copy it exactly without translation or modification. Return JSON only with title_en, body_en, changelog [{id,title_en,description_en,commit}]. Source: " + JSON.stringify({ title_tr, body_tr, changelog: sourceChanges }));
       const title_en = clean(localized?.title_en, 120), body_en = kind === "release" ? body_tr : clean(localized?.body_en, 2000);
