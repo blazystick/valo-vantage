@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
         if (upstream.ok && received !== null && Number.isSafeInteger(received) && received >= 0 && received <= total) {
           await callUploadRpc("sync_video_upload_session", {
             p_user_id: user.id, p_upload_url_hash: urlHash, p_uploaded_bytes: received,
-            p_status: upstreamStatus === "final" ? "uploaded" : "uploading",
+            p_status: upstreamStatus === "final" || session.status === "uploaded" ? "uploaded" : "uploading",
           });
         }
         const responseHeaders = new Headers({
