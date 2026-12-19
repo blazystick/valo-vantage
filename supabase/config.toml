@@ -11,3 +11,7 @@ verify_jwt = false
 
 [functions.analysis-log]
 verify_jwt = true
+
+[functions.site-status]
+verify_jwt = false
+
