@@ -50,6 +50,35 @@ Deno.serve(async (req) => {
     if (!adminRecord) return json({ error: "You do not have permission to use the admin panel." }, 403);
     const reason = String(body.reason || "").trim().slice(0, 500);
 
+    const announcementModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+    async function announcementGemini(prompt: string) {
+      const key = Deno.env.get("GEMINI_API_KEY");
+      if (!key) throw new Error("GEMINI_API_KEY is not configured.");
+      let last = "Translation service unavailable.";
+      for (const model of announcementModels) {
+        try {
+          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+            method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
+            signal: AbortSignal.timeout(20000),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) { last = String(data?.error?.message || "Gemini HTTP " + response.status); if ([400, 401, 403].includes(response.status)) break; continue; }
+          const raw = String(data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "").replace(/^\s*`{3}(?:json)?/i, "").replace(/`{3}\s*$/, "").trim();
+          return JSON.parse(raw);
+        } catch (error) { last = error instanceof Error ? error.message : String(error); }
+      }
+      throw new Error(last);
+    }
+
+    if (action === "announcements-detect") {
+      const commits = Array.isArray(body.commits) ? body.commits.slice(0, 20).map((c: any) => ({ sha: String(c.sha || "").slice(0, 40), message: String(c.message || "").slice(0, 500) })).filter((c: any) => c.sha && c.message) : [];
+      if (!commits.length) return json({ changelog: [] });
+      const prompt = "Convert Git commit messages into concise, natural Turkish release notes for end users. Messages may be in any language and may be technical. Explain only user-visible changes; do not invent features. Ignore merge commits, internal-only refactors, formatting-only changes and duplicates. Order by impact: major features, important changes, bug fixes, minor polish. Return JSON only: {\\"changelog\\":[{\\"commit\\":\\"exact sha\\",\\"title_tr\\":\\"short Turkish title\\",\\"description_tr\\":\\"clear Turkish explanation\\",\\"priority\\":\\"high|normal|low\\"}]}. Use only provided SHAs. Input: " + JSON.stringify(commits);
+      try { const result = await announcementGemini(prompt); const valid = Array.isArray(result?.changelog) ? result.changelog.filter((x: any) => commits.some((c: any) => c.sha === String(x.commit || ""))).slice(0, 20) : []; return json({ changelog: valid }); }
+      catch (error) { return json({ error: "GitHub changes could not be summarized: " + (error instanceof Error ? error.message : String(error)) }, 502); }
+    }
+
     if (action === "announcements-list") {
       const { data, error } = await adminClient.from("site_announcements")
         .select("*").order("updated_at", { ascending: false }).limit(100);
@@ -62,17 +91,14 @@ Deno.serve(async (req) => {
       const kind = String(item.kind || "");
       if (!["info", "announcement", "release", "warning"].includes(kind)) return json({ error: "Invalid announcement type." }, 400);
       const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
-      const title_tr = clean(item.title_tr, 120), title_en = clean(item.title_en, 120);
-      const body_tr = clean(item.body_tr, 2000), body_en = clean(item.body_en, 2000);
-      if (!title_tr || !title_en || !body_tr || !body_en) return json({ error: "Both language versions need a title and message." }, 400);
-      const changelog = Array.isArray(item.changelog) ? item.changelog.slice(0, 40).map((entry: Record<string, unknown>) => ({
-        id: clean(entry.id, 100),
-        title_tr: clean(entry.title_tr, 160),
-        title_en: clean(entry.title_en, 160),
-        description_tr: clean(entry.description_tr, 500),
-        description_en: clean(entry.description_en, 500),
-        commit: clean(entry.commit, 80),
-      })).filter((entry: { title_tr: string; title_en: string }) => entry.title_tr && entry.title_en) : [];
+      const title_tr = clean(item.title_tr, 120), body_tr = clean(item.body_tr, 2000);
+      if (!title_tr || !body_tr) return json({ error: "Başlık ve mesaj zorunludur." }, 400);
+      const sourceChanges = Array.isArray(item.changelog) ? item.changelog.slice(0, 40).map((entry: Record<string, unknown>) => ({ id: clean(entry.id, 100), title_tr: clean(entry.title_tr, 160), description_tr: clean(entry.description_tr, 500), commit: clean(entry.commit, 80) })).filter((entry: { title_tr: string }) => entry.title_tr) : [];
+      const localized = await announcementGemini("Translate this VANTAGE announcement from Turkish to natural English. Preserve meaning, game terminology and concise tone. Translate every changelog title and description. Do not add or remove items. Return JSON only with title_en, body_en, changelog [{id,title_en,description_en,commit}]. Source: " + JSON.stringify({ title_tr, body_tr, changelog: sourceChanges }));
+      const title_en = clean(localized?.title_en, 120), body_en = clean(localized?.body_en, 2000);
+      if (!title_en || !body_en) return json({ error: "İngilizce sürüm otomatik hazırlanamadı. Tekrar dene." }, 502);
+      const translatedChanges = Array.isArray(localized?.changelog) ? localized.changelog : [];
+      const changelog = sourceChanges.map((entry) => { const translated = translatedChanges.find((x: any) => x.id === entry.id || x.commit === entry.commit) || {}; return { ...entry, title_en: clean(translated.title_en, 160) || entry.title_tr, description_en: clean(translated.description_en, 500) || entry.description_tr }; });
       const is_published = item.is_published === true;
       const payload = {
         kind, title_tr, title_en, body_tr, body_en, changelog, is_published,
