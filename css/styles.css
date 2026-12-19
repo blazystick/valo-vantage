@@ -1080,3 +1080,22 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .history-delete.icon-trash::before{content:"";width:15px;height:15px}
 .profile-chevron.icon-chevron{width:15px;height:15px;font-size:0!important}
 .announcement-modal h3.icon-spark{width:15px;height:15px;font-size:0!important}
+
+/* Icon buttons use the SVG on their pseudo-element so button backgrounds remain intact. */
+.video-transport button.icon-play,.video-transport button.icon-pause,.video-transport button.icon-rewind,.video-transport button.icon-forward,
+.modal-close.icon-close,.announcement-modal-close.icon-close,.history-delete.icon-trash{
+ -webkit-mask:none!important;mask:none!important;background-color:transparent;
+}
+.video-transport button.icon-play{background-color:rgba(255,255,255,.14)!important}
+.video-transport button.icon-play::before,.video-transport button.icon-pause::before,
+.video-transport button.icon-rewind::before,.video-transport button.icon-forward::before,
+.modal-close.icon-close::before,.announcement-modal-close.icon-close::before,.history-delete.icon-trash::before{
+ background-color:currentColor;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:contain;mask-size:contain;
+}
+.video-transport button.icon-play::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M7 4.8v14.4L19 12z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M7 4.8v14.4L19 12z'/%3E%3C/svg%3E")}
+.video-transport button.icon-pause::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M6 4h4.5v16H6zm7.5 0H18v16h-4.5z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M6 4h4.5v16H6zm7.5 0H18v16h-4.5z'/%3E%3C/svg%3E")}
+.video-transport button.icon-rewind::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M11 5 3 12l8 7V5Zm10 0-8 7 8 7V5Z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M11 5 3 12l8 7V5Zm10 0-8 7 8 7V5Z'/%3E%3C/svg%3E")}
+.video-transport button.icon-forward::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='m13 5 8 7-8 7V5ZM3 5l8 7-8 7V5Z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='m13 5 8 7-8 7V5ZM3 5l8 7-8 7V5Z'/%3E%3C/svg%3E")}
+.modal-close.icon-close::before,.announcement-modal-close.icon-close::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 6 12 12M18 6 6 18' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 6 12 12M18 6 6 18' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.history-delete.icon-trash::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.video-transport .video-skip-button{background-color:transparent!important}
