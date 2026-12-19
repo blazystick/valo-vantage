@@ -430,22 +430,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     if(Math.abs(video.currentTime-sec)>0.01){const seeked=waitFor("seeked");video.currentTime=sec;await seeked;}
     const scale=Math.min(1,640/Math.max(1,video.videoWidth));canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
     ctx.drawImage(video,0,0,canvas.width,canvas.height);
-    const thumb=document.createElement("canvas");thumb.width=32;thumb.height=18;const tc=thumb.getContext("2d",{willReadFrequently:true});tc.drawImage(canvas,0,0,32,18);
-    const pixels=tc.getImageData(0,0,32,18).data;let change=0;
-    if(previous){for(let p=0;p<pixels.length;p+=4)change+=(Math.abs(pixels[p]-previous[p])+Math.abs(pixels[p+1]-previous[p+1])+Math.abs(pixels[p+2]-previous[p+2]))/3;change/=32*18;}
-    const sceneChange=previous!==null&&change>34;
-    previous=pixels;
-    const evidenceCanvas=document.createElement("canvas");evidenceCanvas.width=880;evidenceCanvas.height=540;
-    const evidenceContext=evidenceCanvas.getContext("2d");evidenceContext.fillStyle="#10131a";evidenceContext.fillRect(0,0,880,540);
-    evidenceContext.drawImage(canvas,0,0,640,360);
-    evidenceContext.fillStyle="#ffffff";evidenceContext.font="bold 13px sans-serif";evidenceContext.fillText("ENLARGED HUD STRIP",10,382);
-    evidenceContext.drawImage(canvas,0,Math.round(canvas.height*0.68),canvas.width,Math.max(1,canvas.height-Math.round(canvas.height*0.68)),0,390,640,140);
-    evidenceContext.fillText("MINIMAP",650,18);evidenceContext.drawImage(canvas,0,0,Math.max(1,Math.round(canvas.width*0.27)),Math.max(1,Math.round(canvas.height*0.34)),640,26,230,150);
-    evidenceContext.fillText("CROSSHAIR / CENTER",650,198);const cropSize=Math.max(1,Math.round(Math.min(canvas.width,canvas.height)*0.38)),cropX=Math.max(0,Math.round(canvas.width/2-cropSize/2)),cropY=Math.max(0,Math.round(canvas.height/2-cropSize/2));
-    evidenceContext.drawImage(canvas,cropX,cropY,cropSize,cropSize,640,208,230,170);
-    const compactCanvas=document.createElement("canvas");compactCanvas.width=560;compactCanvas.height=344;const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(evidenceCanvas,0,0,560,344);let dataUrl=compactCanvas.toDataURL("image/jpeg",0.42);if(dataUrl.length>160000){compactCanvas.width=480;compactCanvas.height=295;compactContext.drawImage(evidenceCanvas,0,0,480,295);dataUrl=compactCanvas.toDataURL("image/jpeg",0.32);}
-    frames.push({timestampSeconds:Number(sec.toFixed(2)),sceneChange,visualChange:Number(change.toFixed(1)),image:dataUrl});
-    if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=(lang==="tr"?"Yerel kareler çıkarılıyor ":"Extracting local frames ")+pct+"%";debugLog("info","Frame Intelligence kare çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec,sceneChange,visualChange:Number(change.toFixed(1))});}
+     let dataUrl=canvas.toDataURL("image/jpeg",0.62);
+     if(dataUrl.length>160000){const compactCanvas=document.createElement("canvas");compactCanvas.width=480;compactCanvas.height=Math.max(1,Math.round(480*canvas.height/canvas.width));const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.48);}
+     frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl});
+     if(i%8===0||i===times.length-1){const pct=Math.round((i+1)/times.length*100);$("#analyzeButton").textContent=(lang==="tr"?"Yerel kareler çıkarılıyor ":"Extracting local frames ")+pct+"%";debugLog("info","Maç görüntüsü çıkarımı",{frame:i+1,total:times.length,timestampSeconds:sec});}
    }
    return frames;
   }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
@@ -463,11 +451,11 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   debugLog("info","Frame Intelligence yerel tarama tamamlandı",{totalFrames:frames.length,sceneChanges:sceneChanges.length,videoUploaded:false,audioAnalyzed:false,mode:analysisMode});
   analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-  const payloadFrames=frames.map(({timestampSeconds,sceneChange,visualChange,image})=>({timestampSeconds,sceneChange,visualChange,image}));
+  const payloadFrames=frames.map(({timestampSeconds,image})=>({timestampSeconds,image}));
   const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:crypto.randomUUID(),videoDurationSeconds:selectedVideoDuration},148000);
   if(!result?.analysis)throw new Error("Bütün maç analizi sonuç döndürmedi.");
   const merged=result.analysis;
-  merged.frameIntelligence={sampledFrames:frames.length,sceneChanges:sceneChanges.map(frame=>frame.timestampSeconds),method:"single-pass-whole-match",videoUploadedToGemini:false,audioAnalyzed:false};
+  merged.frameIntelligence={sampledFrames:frames.length,method:"single-pass-whole-match",videoUploadedToGemini:false,audioAnalyzed:false};
   if(cacheKey)await saveCachedVideoAnalysis(cacheKey,merged).catch(error=>debugLog("warn","Frame Intelligence önbelleği kaydedilemedi",describeError(error)));
   geminiVideoFile=null;
   return {analysis:merged};
