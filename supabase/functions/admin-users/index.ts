@@ -103,11 +103,59 @@ Deno.serve(async (req) => {
     }
 
     if (action === "announcements-detect") {
-      const commits = Array.isArray(body.commits) ? body.commits.slice(0, 100).map((c: any) => ({ sha: String(c.sha || "").slice(0, 40), message: String(c.message || "").slice(0, 500) })).filter((c: any) => c.sha && c.message) : [];
+      const commits = Array.isArray(body.commits)
+        ? body.commits.slice(0, 30).map((c: any) => ({ sha: String(c.sha || "").trim(), message: String(c.message || "").trim().slice(0, 500) }))
+          .filter((c: any) => /^[0-9a-f]{40}$/i.test(c.sha) && c.message && !/^merge\s/i.test(c.message))
+        : [];
       if (!commits.length) return json({ changelog: [] });
-      const prompt = "Review every supplied commit and return ALL genuinely important, user-visible updates you can verify from the commit messages. Do not stop after one or two: include every distinct major feature, substantial improvement, and important user-facing fix. Combine related commits into one item, but keep unrelated changes separate. Exclude trivial fixes, tiny CSS adjustments, spelling, translations, dependency bumps, tests, docs, formatting, and internal refactors. Be selective about importance, not about the number of valid results. Write clear, natural Turkish. Titles must tell users exactly what changed and where; never use vague labels such as \"Geliştirilmiş Duyarlı Tasarım\", \"Daha iyi deneyim\", \"Geliştirilmiş performans\", or \"Yeni özellikler\". When supported by the commits, prefer a concrete title like \"Yönetim paneli artık telefon ekranına sığıyor\" over \"Mobil deneyim geliştirildi\". Descriptions must explain what changed, which part of the site is affected, and the practical result. Do not merely rephrase the title or copy commit messages. Never invent details; if a concrete user benefit cannot be established, exclude it. Return JSON only with a top-level changelog array. Each item must contain commit (exact SHA), title_tr, description_tr, and priority set to high. Use only provided SHAs. Return every qualifying major item. Input: " + JSON.stringify(commits);
-      try { const result = await announcementGemini(prompt); const valid = Array.isArray(result?.changelog) ? result.changelog.filter((x: any) => x?.priority === "high" && commits.some((c: any) => c.sha === String(x.commit || "")) && String(x.title_tr || "").trim() && String(x.description_tr || "").trim()).slice(0, 100).map((x: any) => ({ ...x, priority: "high" })) : []; return json({ changelog: valid }); }
-      catch (error) { return json({ error: "GitHub changes could not be summarized: " + (error instanceof Error ? error.message : String(error)) }, 502); }
+
+      const redactSensitive = (value: string) => value
+        .replace(/(api[_-]?key|secret|access[_-]?token|refresh[_-]?token|password|service[_-]?role|authorization)(\s*[:=]\s*)["\x27]?[^\s"\x27,;]+/gi, "$1$2[REDACTED]")
+        .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED_KEY]")
+        .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, "[REDACTED_TOKEN]")
+        .replace(/\bsb_secret_[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_SECRET]")
+        .replace(/\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]");
+
+      const reviewed: Array<{ sha: string; title: string; message: string; files: Array<{ path: string; status: string; additions: number; deletions: number; patch: string }> }> = [];
+      for (let offset = 0; offset < commits.length; offset += 4) {
+        const batch = commits.slice(offset, offset + 4);
+        const details = await Promise.all(batch.map(async (commit) => {
+          const response = await fetch("https://api.github.com/repos/blazystick/valo-vantage/commits/" + commit.sha, {
+            headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "VANTAGE-release-review" },
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!response.ok) throw new Error("GitHub commit diff could not be retrieved (" + response.status + "). No changes were accepted.");
+          const data = await response.json();
+          if (String(data?.sha || "").toLowerCase() !== commit.sha.toLowerCase() || !Array.isArray(data?.files)) {
+            throw new Error("GitHub returned incomplete commit details. No changes were accepted.");
+          }
+          return {
+            sha: commit.sha,
+            title: commit.message.split(/\r?\n/, 1)[0].slice(0, 180),
+            message: commit.message,
+            files: data.files.slice(0, 80).map((file: any) => ({
+              path: String(file.filename || "").slice(0, 300),
+              status: String(file.status || "").slice(0, 30),
+              additions: Math.max(0, Number(file.additions) || 0),
+              deletions: Math.max(0, Number(file.deletions) || 0),
+              patch: redactSensitive(String(file.patch || "").slice(0, 7000)),
+            })),
+          };
+        }));
+        reviewed.push(...details);
+      }
+
+      const prompt = "You are reviewing proposed VANTAGE release-note items. For EACH commit, the first line of its GitHub commit message is the SCOPE TITLE, not proof. Read the actual changed file paths, statuses, additions/deletions and patch contents. Include a commit only when its real diff clearly and directly implements the scope stated by its title AND produces a meaningful user-visible improvement. If the title says Güvenlik Açıkları (or an equivalent phrase in any language), include it only if the diff directly fixes an identifiable security vulnerability; do not include unrelated features, cosmetic changes, refactors, or generic hardening merely because the title says security. Reject mismatches, vague or unsupported claims, incomplete/truncated diffs, commits with no reviewable patch evidence, and changes whose purpose cannot be established. Be especially strict about authentication, authorization, admin access, RLS, database grants, secrets, Edge Functions, rate limits and user data: reject changes that add backdoors, hidden access paths, privilege escalation, expose secrets, weaken access controls, or make normal site access depend on GitHub credentials or repository permissions. A GitHub account or repository access must NEVER be required for ordinary VANTAGE users to use the site. Do not treat the title, author, or commit message as evidence that a security change is safe. Do not claim code has been installed or a vulnerability is fully resolved; this task creates release-note candidates only. Do not reproduce source code or secret values. From accepted diffs, write concise, natural Turkish user-facing titles and descriptions that accurately state the verified change and practical impact. Exclude internal-only work and trivial changes. Return JSON only: {changelog:[{commit,title_tr,description_tr,priority}]} where commit is an exact supplied SHA and priority is always high. Return an empty array if no commit passes every check. Reviewed GitHub diffs: " + JSON.stringify(reviewed);
+      try {
+        const result = await announcementGemini(prompt);
+        const valid = Array.isArray(result?.changelog) ? result.changelog.filter((x: any) =>
+          x?.priority === "high" && reviewed.some((c) => c.sha === String(x.commit || "")) &&
+          String(x.title_tr || "").trim() && String(x.description_tr || "").trim()
+        ).slice(0, 30).map((x: any) => ({ commit: String(x.commit), title_tr: String(x.title_tr).trim().slice(0, 160), description_tr: String(x.description_tr).trim().slice(0, 500), priority: "high" })) : [];
+        return json({ changelog: valid, reviewed: reviewed.length });
+      } catch (error) {
+        return json({ error: "GitHub changes could not be reviewed: " + (error instanceof Error ? error.message : String(error)) }, 502);
+      }
     }
 
     if (action === "announcements-list") {
