@@ -558,18 +558,42 @@ async function extractFrameIntelligence(file){
   try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,updatedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","Analiz devam kaydı cihazda saklanamadı",{message:error?.message||String(error)});return false;}
  }
  async function getPendingAnalysis(userId){
-  try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId&&Date.now()-Number(record.updatedAt||0)<24*60*60*1000?record:null;}catch(error){debugLog("warn","Bekleyen analiz kaydı okunamadı",{message:error?.message||String(error)});return null;}
+  try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId?record:null;}catch(error){debugLog("warn","Bekleyen analiz kaydı okunamadı",{message:error?.message||String(error)});return null;}
  }
  async function deletePendingAnalysis(userId=currentAuthUser?.id){
   if(!userId)return;try{const db=await openVideoDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(userId);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(error){debugLog("warn","Bekleyen analiz kaydı silinemedi",{message:error?.message||String(error)});}
  }
  async function askToResumePendingAnalysis(user){
-  if(!user?.id||analysisBusy||pendingResumePromptActive)return;pendingResumePromptActive=true;const pending=await getPendingAnalysis(user.id);if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
-  const resume=window.confirm(lang==="tr"?["Önceki analizinden devam etmek istiyor musun?","","Evet: Video yeniden açılır ve aynı analiz isteği sürdürülür.","Hayır: Bekleyen analiz bu cihazdan silinir."].join(String.fromCharCode(10)):["Would you like to continue your previous analysis?","","Yes: Reopen the video and resume the same analysis request.","No: Remove the pending analysis from this device."].join(String.fromCharCode(10)));
-  if(!resume){await deletePendingAnalysis(user.id);pendingResumePromptActive=false;debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;}
-  if(url)URL.revokeObjectURL(url);choose(pending.fileBlob);analysisMode=pending.analysisMode==="quick"?"quick":"detailed";
-  const video=$("#videoPreview");if(video.readyState<1)await new Promise(resolve=>{video.addEventListener("loadedmetadata",resolve,{once:true});video.addEventListener("error",resolve,{once:true});});
-  selectedVideoDuration=Number.isFinite(video.duration)?video.duration:Number(pending.videoDurationSeconds)||null;$("#reviewCard").hidden=false;$("#reviewCard").scrollIntoView({behavior:"smooth",block:"center"});pendingResumePromptActive=false;await startVideoAnalysis(pending.fileBlob,pending);
+  if(!user?.id||analysisBusy||pendingResumePromptActive)return;
+  pendingResumePromptActive=true;
+  const pending=await getPendingAnalysis(user.id);
+  if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
+  const resumeModal=$("#resumeAnalysisModal");
+  const yesButton=$("#resumeAnalysisYes"),noButton=$("#resumeAnalysisNo");
+  if(!resumeModal||!yesButton||!noButton){pendingResumePromptActive=false;debugLog("error","Devam analizi penceresi bulunamadı.");return;}
+  resumeModal.hidden=false;
+  document.body.classList.add("resume-analysis-open");
+  const resume=await new Promise(resolve=>{
+   const finish=value=>{
+    resumeModal.hidden=true;document.body.classList.remove("resume-analysis-open");
+    yesButton.removeEventListener("click",onYes);noButton.removeEventListener("click",onNo);
+    resolve(value);
+   };
+   const onYes=()=>finish(true),onNo=()=>finish(false);
+   yesButton.addEventListener("click",onYes);noButton.addEventListener("click",onNo);
+   yesButton.focus();
+  });
+  if(!resume){
+   await deletePendingAnalysis(user.id);pendingResumePromptActive=false;
+   debugLog("info","Kullanıcı önceki analize devam etmemeyi seçti.");return;
+  }
+  if(url)URL.revokeObjectURL(url);
+  choose(pending.fileBlob);analysisMode=pending.analysisMode==="quick"?"quick":"detailed";
+  const video=$("#videoPreview");
+  if(video.readyState<1)await new Promise(resolve=>{video.addEventListener("loadedmetadata",resolve,{once:true});video.addEventListener("error",resolve,{once:true});});
+  selectedVideoDuration=Number.isFinite(video.duration)?video.duration:Number(pending.videoDurationSeconds)||null;
+  $("#reviewCard").hidden=false;$("#reviewCard").scrollIntoView({behavior:"smooth",block:"center"});
+  pendingResumePromptActive=false;await startVideoAnalysis(pending.fileBlob,pending);
  }
  async function saveVideoArchive(chatId,file,analysis){
   await cleanupExpiredVideoArchives();
