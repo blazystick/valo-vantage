@@ -123,9 +123,9 @@ Deno.serve(async (req) => {
         }
         return await response.json();
       };
-      const scanWindow = async (windowHours: number) => {
-        const since = new Date(Date.now() - windowHours * 60 * 60 * 1000);
       try {
+        const scanWindow = async (windowHours: number) => {
+          const since = new Date(Date.now() - windowHours * 60 * 60 * 1000);
         const ref = await requestGitHub(api + "/git/ref/heads/main");
         const headSha = String(ref?.object?.sha || "");
         if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error("The main branch reference is invalid.");
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
             if (/^[0-9a-f]{40}$/i.test(String(entry?.sha || ""))) inWindow.push(entry);
           }
           if (recent.length < 100 || reachedOlderCommit) break;
-          if (page === 10) throw new Error("More than 1,000 commits were found in 24 hours. The scan stopped to avoid an incomplete result.");
+          if (page === 10) throw new Error("More than 1,000 commits were found in the selected scan period. The scan stopped to avoid an incomplete result.");
         }
         if (!inWindow.length) return { changelog: [], reviewed: 0, windowHours };
 
