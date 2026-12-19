@@ -953,8 +953,7 @@ async function extractFrameIntelligence(file){
   function updateAnnouncementBodyMode(){
    const release=$("#announcementKind").value==="release",label=$("#announcementBodyLabel"),field=$("#announcementBodyTr"),help=$("#announcementBodyHelp");
    label.textContent=release?(lang==="tr"?"Site sürümü":"Site version"):(lang==="tr"?"Mesaj":"Message");
-   field.type="text";field.maxLength=release?20:2000;field.placeholder=release?latestReleaseVersion():"";
-   field.pattern=release?"v?\\d+\\.\\d+\\.\\d+":"";
+   field.rows=release?1:4;field.maxLength=release?20:2000;field.placeholder=release?latestReleaseVersion():"";
    help.textContent=release?(lang==="tr"?"Mevcut sürüm: "+latestReleaseVersion()+". Yeni sürüm numarasını buraya yaz. İlk sürüm v1.0.0.":"Current version: "+latestReleaseVersion()+". Enter the new version here. The first release is v1.0.0."):(lang==="tr"?"Yalnızca Türkçe yaz. İngilizce sürüm otomatik hazırlanır.":"Write in Turkish. The English version is generated automatically.");
   }
   function renderAnnouncementChanges(){
