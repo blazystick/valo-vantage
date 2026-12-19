@@ -103,11 +103,18 @@ Deno.serve(async (req) => {
     }
 
     if (action === "announcements-detect") {
-      const commits = Array.isArray(body.commits)
-        ? body.commits.slice(0, 10).map((c: any) => ({ sha: String(c.sha || "").trim(), message: String(c.message || "").trim().slice(0, 500) }))
-          .filter((c: any) => /^[0-9a-f]{40}$/i.test(c.sha) && c.message && !/^merge\s/i.test(c.message))
-        : [];
-      if (!commits.length) return json({ changelog: [] });
+      const known = new Set(Array.isArray(body.knownCommits) ? body.knownCommits.slice(0, 100).map((sha: unknown) => String(sha).trim()) : []);
+      const recentResponse = await fetch("https://api.github.com/repos/blazystick/valo-vantage/commits?per_page=10", {
+        headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "VANTAGE-release-review" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!recentResponse.ok) return json({ error: "GitHub commit list could not be retrieved (" + recentResponse.status + "). No changes were accepted." }, 502);
+      const recentCommits = await recentResponse.json();
+      const commits = Array.isArray(recentCommits) ? recentCommits.map((c: any) => ({
+        sha: String(c.sha || "").trim(),
+        message: String(c.commit?.message || "").trim().slice(0, 500),
+      })).filter((c: any) => /^[0-9a-f]{40}$/i.test(c.sha) && c.message && !known.has(c.sha) && !/^merge\s/i.test(c.message)) : [];
+      if (!commits.length) return json({ changelog: [], reviewed: 0 });
 
       const redactSensitive = (value: string) => value
         .replace(/(api[_-]?key|secret|access[_-]?token|refresh[_-]?token|password|service[_-]?role|authorization)(\s*[:=]\s*)["\x27]?[^\s"\x27,;]+/gi, "$1$2[REDACTED]")
