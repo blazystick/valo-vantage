@@ -68,6 +68,18 @@
  <div class="admin-usage-grid" id="adminUsageGrid"><p data-i18n="adminUsageLoading">Yükleniyor...</p></div>
  <p class="admin-usage-footnote" data-i18n="adminUsageDisclaimer">Günlük sayaç son 24 saati kapsar. Limiti bilinmeyen modellerde kalan kota hesaplanamaz.</p>
 </div>
+<div class="admin-table-card" id="adminAnnouncementsView" hidden>
+ <div class="admin-table-head"><div><h2>Duyurular</h2><small>Bilgilendirme, duyuru, yenilik ve uyarıları yönet.</small></div><button type="button" class="admin-primary" id="announcementNewButton">Yeni duyuru</button></div>
+ <div id="announcementEditor" class="announcement-editor" hidden><form id="announcementForm">
+  <div class="announcement-editor-head"><h3 id="announcementEditorTitle">Duyuru oluştur</h3><button type="button" class="admin-quiet" id="announcementCancelButton">İptal</button></div>
+  <input type="hidden" id="announcementId">
+  <label for="announcementKind">Duyuru türü</label><select id="announcementKind"><option value="info">Bilgilendirme / Information</option><option value="announcement">Duyuru / Announcement</option><option value="release">Yenilik / What’s new</option><option value="warning">Uyarı / Warning</option></select>
+  <div class="announcement-language-grid"><fieldset><legend>Türkçe</legend><label for="announcementTitleTr">Başlık</label><input id="announcementTitleTr" maxlength="120" required><label for="announcementBodyTr">Mesaj</label><textarea id="announcementBodyTr" rows="4" maxlength="2000" required></textarea></fieldset><fieldset><legend>English</legend><label for="announcementTitleEn">Title</label><input id="announcementTitleEn" maxlength="120" required><label for="announcementBodyEn">Message</label><textarea id="announcementBodyEn" rows="4" maxlength="2000" required></textarea></fieldset></div>
+  <section class="announcement-changelog" id="announcementChangelogSection"><div class="announcement-editor-head"><div><h4>Son güncellemeler</h4><small>GitHub’daki son commit’leri al; sonra maddeleri düzenle veya sil.</small></div><button type="button" class="admin-quiet" id="announcementDetectButton">GitHub güncellemelerini algıla</button></div><div id="announcementChangelogRows"></div><button type="button" class="admin-quiet" id="announcementAddChangeButton">+ Güncelleme maddesi ekle</button></section>
+  <label class="announcement-publish-toggle"><input type="checkbox" id="announcementPublished"> Site genelinde yayınla</label>
+  <div class="announcement-form-actions"><button type="button" class="admin-quiet" id="announcementCancelBottom">Vazgeç</button><button type="submit" class="admin-primary" id="announcementSaveButton">Kaydet</button></div>
+ </form></div><div id="announcementAdminList" class="announcement-admin-list"><p>Duyurular yükleniyor...</p></div>
+</div>
 </section>
   <section class="upload-card">
     <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
