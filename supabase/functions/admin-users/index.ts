@@ -123,7 +123,8 @@ Deno.serve(async (req) => {
         }
         return await response.json();
       };
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const scanWindow = async (windowHours: number) => {
+        const since = new Date(Date.now() - windowHours * 60 * 60 * 1000);
       try {
         const ref = await requestGitHub(api + "/git/ref/heads/main");
         const headSha = String(ref?.object?.sha || "");
@@ -143,7 +144,7 @@ Deno.serve(async (req) => {
           if (recent.length < 100 || reachedOlderCommit) break;
           if (page === 10) throw new Error("More than 1,000 commits were found in 24 hours. The scan stopped to avoid an incomplete result.");
         }
-        if (!inWindow.length) return json({ changelog: [], reviewed: 0, windowHours: 24 });
+        if (!inWindow.length) return { changelog: [], reviewed: 0, windowHours };
 
         const oldest = inWindow.reduce((a: any, b: any) => {
           const ta = Date.parse(String(a.commit?.committer?.date || a.commit?.author?.date || ""));
@@ -181,7 +182,7 @@ Deno.serve(async (req) => {
         }
         for (const filePath of baseFiles.keys()) if (!headFiles.has(filePath)) changedPaths.add(filePath);
         const reviewPaths = [...changedPaths].filter((filePath) => sourcePattern.test(filePath) && !ignoredPattern.test(filePath)).sort();
-        if (!reviewPaths.length) return json({ changelog: [], reviewed: 0, windowHours: 24 });
+        if (!reviewPaths.length) return { changelog: [], reviewed: 0, windowHours };
         if (reviewPaths.length > 80) throw new Error("More than 80 source files changed in 24 hours. Review the changes in smaller batches; no partial result was returned.");
 
         const redactSensitive = (value: string) => value
@@ -276,7 +277,12 @@ Deno.serve(async (req) => {
             category,
           };
         });
-        return json({ changelog, reviewed: reviewedFiles.length, windowHours: 24, method: "file-tree-rules" });
+        return { changelog, reviewed: reviewedFiles.length, windowHours, method: "file-tree-rules" };
+      };
+      const recentResult = await scanWindow(24);
+      if (recentResult.changelog.length >= 5) return json(recentResult);
+      const weeklyResult = await scanWindow(24 * 7);
+      return json({ ...weeklyResult, fallback: true, fallbackReason: "24 saat içinde 5 güncellemeden az bulundu." });
       } catch (error) {
         return json({ error: "Dosya değişiklikleri incelenemedi: " + (error instanceof Error ? error.message : String(error)) }, 502);
       }
