@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
         if (!Array.isArray(headTree?.tree) || !Array.isArray(baseTree?.tree)) throw new Error("GitHub returned an invalid file tree.");
 
         const sourcePattern = /\.(?:[cm]?[jt]sx?|html?|css|scss|sql)$/i;
-        const ignoredPattern = /(^|\/)(?:node_modules|vendor|dist|build|\.git)(\/|$)|(?:^|\/)index\.ts$|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|20261219020000_analysis_log_live_status\.sql|20261219030000_analysis_log_insert_ownership\.sql|20261219130000_site_maintenance_mode\.sql|20261219150000_track_admin_users_schema\.sql)$/i;
+        const ignoredPattern = /(^|\/)(?:node_modules|vendor|dist|build|\.git)(\/|$)|(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/i;
         const baseFiles = new Map<string, any>(baseTree.tree.filter((x: any) => x?.type === "blob").map((x: any) => [String(x.path), x] as [string, any]));
         const headFiles = new Map<string, any>(headTree.tree.filter((x: any) => x?.type === "blob").map((x: any) => [String(x.path), x] as [string, any]));
         const changedPaths = new Set<string>();
@@ -268,11 +268,10 @@ Deno.serve(async (req) => {
         };
         const changelog = [...groups.entries()].slice(0, 12).map(([category, files]) => {
           const item = descriptions[category] || descriptions.site;
-          const paths = files.slice(0, 5).map((file) => file.path.split("/").pop()).join(", ");
           return {
             commit: headSha + ":" + category,
             title_tr: item.title,
-            description_tr: item.description + (paths ? " (" + paths + ")" : ""),
+            description_tr: item.description,
             priority: category === "security" ? "high" : "normal",
             category,
           };
