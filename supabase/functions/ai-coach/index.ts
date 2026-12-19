@@ -116,6 +116,31 @@ Deno.serve(async (req) => {
         if (claim?.status === "unauthorized") return json({ error: "Your session is invalid. Please log in again." }, 401);
         if (claim?.status === "invalid") return json({ error: "Invalid analysis request ID." }, 400);
         if (claim?.status === "processing") return json({ status: "processing", message: "This analysis request is already being processed." }, 202);
+        if (claim?.status === "active") return json({
+          code: "AI_ANALYSIS_ALREADY_ACTIVE",
+          retryAfterSeconds: Math.max(1, Number(claim.retry_after_seconds) || 60),
+          error: language === "English" ? "You already have a video analysis in progress. Wait for it to finish before starting another." : "Zaten devam eden bir video analizin var. Yeni analiz başlatmadan önce bitmesini bekle."
+        }, 429);
+        if (claim?.status === "user_minute_limit") return json({
+          code: "AI_USER_ANALYSIS_MINUTE_LIMIT",
+          retryAfterSeconds: 60,
+          error: language === "English" ? "You can start only one video analysis per minute. Please try again shortly." : "Dakikada yalnızca 1 video analizi başlatabilirsin. Biraz sonra tekrar dene."
+        }, 429);
+        if (claim?.status === "user_daily_limit") return json({
+          code: "AI_USER_ANALYSIS_DAILY_LIMIT",
+          retryAfterSeconds: 86400,
+          error: language === "English" ? "You have reached the limit of 5 video analyses in 24 hours." : "24 saat içinde en fazla 5 video analizi başlatabilirsin. Daha sonra tekrar dene."
+        }, 429);
+        if (claim?.status === "site_minute_limit") return json({
+          code: "AI_SITE_ANALYSIS_MINUTE_LIMIT",
+          retryAfterSeconds: 60,
+          error: language === "English" ? "VANTAGE's per-minute video analysis capacity is currently full. Please try again shortly." : "VANTAGE'ın dakikalık video analiz kapasitesi şu anda dolu. Biraz sonra tekrar dene."
+        }, 429);
+        if (claim?.status === "site_daily_limit") return json({
+          code: "AI_SITE_ANALYSIS_DAILY_LIMIT",
+          retryAfterSeconds: 86400,
+          error: language === "English" ? "VANTAGE's daily video analysis capacity has been reached. Please try again after it resets." : "VANTAGE'ın günlük video analiz kapasitesi doldu. Kota yenilendiğinde tekrar deneyebilirsin."
+        }, 429);
         if (claim?.status === "completed" && claim.response) return json(claim.response);
         if (claim?.status !== "claimed") return json({ error: "Could not claim this analysis request." }, 503);
       }
@@ -216,7 +241,7 @@ Deno.serve(async (req) => {
       }
       console.info("[VANTAGE][Timing] Gemini yanıtı alındı", { action, mode: body.analysisMode || "n/a", model: selectedModel, elapsedMs: Date.now() - requestStartedAt, promptChars: system.length + task.length, outputTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0) });
       const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
-      if (!text) return json({ error: "Gemini returned an empty response." }, 502);
+      if (!text) { await failAnalysisRequest({ code: "GEMINI_EMPTY_RESPONSE" }); return json({ error: "Gemini returned an empty response." }, 502); }
       if (action === "chat") return json({ text });
       let parsed: unknown;
       const jsonCandidates = [
