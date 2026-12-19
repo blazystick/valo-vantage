@@ -1292,7 +1292,15 @@ async function extractFrameIntelligence(file){
   finally{setAuthBusy(false)}
  }
  $("#authForm").addEventListener("submit",handleAuthSubmit);
- $("#maintenanceAdminLogin").addEventListener("click",()=>openAuth("login"));
+ document.addEventListener("keydown",event=>{
+  if(!document.body.classList.contains("maintenance-active")||modal?.hidden===false)return;
+  if(event.key.length!==1||!/[a-z0-9]/i.test(event.key))return;
+  maintenanceAdminCodeBuffer=(maintenanceAdminCodeBuffer+event.key.toLowerCase()).slice(-"vantagebl4zadmin".length);
+  if(maintenanceAdminCodeBuffer==="vantagebl4zadmin"){
+   maintenanceAdminCodeBuffer="";
+   openAuth("login");
+  }
+ });
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
  $("#logoutButton").addEventListener("click",async()=>{
   const button=$("#logoutButton");
