@@ -42,7 +42,7 @@ export async function isSiteAdmin(supabaseUrl: string, userId: string): Promise<
   if (!credentials || !supabaseUrl || !userId) return null;
   try {
     const response = await fetch(
-      supabaseUrl + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(userId) + "&limit=1",
+      supabaseUrl + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(userId) + "&role=eq.admin&limit=1",
       { headers: credentials.headers, signal: AbortSignal.timeout(8000) },
     );
     if (!response.ok) return null;
