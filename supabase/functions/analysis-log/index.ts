@@ -109,6 +109,12 @@ Deno.serve(async (req) => {
     }
     const rows = await response.json().catch(() => []);
     if (logId !== null && logId !== undefined && String(logId) !== "" && (!Array.isArray(rows) || rows.length === 0)) {
+      // A stale/finished analysis may already have left the processing state.
+      // Declining it is a best-effort cleanup action, so make it idempotent
+      // without changing an existing success/failed record or exposing ownership.
+      if (body.status === "declined") {
+        return json({ success: true, id: null, ignored: true });
+      }
       return json({ error: "Güncellenecek analiz kaydı bulunamadı." }, 404);
     }
     const savedId = Array.isArray(rows) && rows.length ? rows[0]?.id : logId || null;
