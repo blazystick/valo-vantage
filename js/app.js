@@ -468,6 +468,7 @@ async function extractFrameIntelligence(file){
    if(!result?.analysis)throw new Error("Gemini analiz sonucu döndürmedi.");
    const povMode=result.analysis.spectator?.mode||"unknown";
    debugLog("info","Analiz sonucu alındı",{elapsedMs:Date.now()-analysisStarted,spectatorMode:povMode,mistakeCount:result.analysis.mistakes?.length||0,combatCount:result.analysis.combatEncounters?.length||0,roundCount:result.analysis.rounds?.length||0,coachMessageLength:String(result.analysis.coachMessage||"").length,limitations:result.analysis.limitations||null});
+   try{localStorage.setItem("vantage_completed_analysis_"+currentAuthUser.id,activeAnalysisIdempotencyKey);}catch{}
    await deletePendingAnalysis();latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
    currentVideoChatId=createChatSession((lang==="tr"?"Maç analizi · ":"Match review · ")+file.name.slice(0,42));
@@ -568,6 +569,8 @@ async function extractFrameIntelligence(file){
   pendingResumePromptActive=true;
   const pending=await getPendingAnalysis(user.id);
   if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
+  let completedKey=null;try{completedKey=localStorage.getItem("vantage_completed_analysis_"+user.id);}catch{}
+  if(completedKey===pending.idempotencyKey){await deletePendingAnalysis(user.id);pendingResumePromptActive=false;return;}
   const resumeModal=$("#resumeAnalysisModal");
   const yesButton=$("#resumeAnalysisYes"),noButton=$("#resumeAnalysisNo");
   if(!resumeModal||!yesButton||!noButton){pendingResumePromptActive=false;debugLog("error","Devam analizi penceresi bulunamadı.");return;}
