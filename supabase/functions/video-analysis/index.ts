@@ -1,7 +1,8 @@
 import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://blazystick.github.io",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-vantage-action, x-vantage-upload-url, x-vantage-upload-offset, x-vantage-upload-total, x-vantage-upload-command",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Expose-Headers": "X-Vantage-Upload-Size-Received, X-Vantage-Upload-Status",
@@ -38,6 +39,10 @@ async function removeStorageObject(path: string, supabaseUrl: string, supabaseKe
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const requestOrigin = req.headers.get("Origin");
+  if (requestOrigin && requestOrigin !== "https://blazystick.github.io") {
+    return new Response("Origin not allowed.", { status: 403 });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   const authorization = req.headers.get("Authorization") || "";
