@@ -59,7 +59,7 @@ function debugLog(level,event,details){
   $("#analysisModeCancel").textContent=lang==="tr"?"Vazgeç":"Cancel";
   $("#analysisModeConfirm").textContent=lang==="tr"?"Analizi başlat":"Start analysis";
   $("#analysisModeModal").hidden=false;
-  $("#analysisModeSwitch [data-analysis-mode]").item(0).focus();
+  $("#analysisModeSwitch [data-analysis-mode]").focus();
  }
  document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(button=>button.addEventListener("click",()=>{
   pendingAnalysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";
