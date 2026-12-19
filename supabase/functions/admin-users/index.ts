@@ -121,7 +121,11 @@ Deno.serve(async (req) => {
         .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED_KEY]")
         .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, "[REDACTED_TOKEN]")
         .replace(/\bsb_secret_[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_SECRET]")
-        .replace(/\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]");
+        .replace(/\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]")
+        .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
+        .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED_AWS_KEY]")
+        .replace(/\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_API_TOKEN]")
+        .replace(/\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g, "[REDACTED_TOKEN]");
 
       const reviewed: Array<{ sha: string; title: string; message: string; files: Array<{ path: string; status: string; additions: number; deletions: number; patch: string }> }> = [];
       for (let offset = 0; offset < commits.length; offset += 4) {
