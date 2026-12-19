@@ -169,6 +169,18 @@
   <footer><span>VANTAGE<span class="red">.</span></span><span data-i18n="disclaimer">Riot Games ile bağlantısı olmayan topluluk projesi.</span></footer>
 </main>
 
+<div class="admin-modal-bg resume-analysis-backdrop" id="resumeAnalysisModal" hidden>
+  <section class="resume-analysis-modal" role="dialog" aria-modal="true" aria-labelledby="resumeAnalysisTitle" aria-describedby="resumeAnalysisDescription">
+    <div class="auth-brand">VANTAGE<span class="red">.</span></div>
+    <h2 id="resumeAnalysisTitle" data-i18n="resumeAnalysisTitle">Önceki analizine devam edilsin mi?</h2>
+    <p id="resumeAnalysisDescription" data-i18n="resumeAnalysisDescription">Yarım kalan videon cihazında kayıtlı. Aynı analiz isteği kaldığı yerden sürdürülsün mü?</p>
+    <div class="resume-analysis-actions">
+      <button type="button" class="resume-analysis-no" id="resumeAnalysisNo" data-i18n="resumeAnalysisNo">Hayır</button>
+      <button type="button" class="resume-analysis-yes" id="resumeAnalysisYes" data-i18n="resumeAnalysisYes">Evet, devam et</button>
+    </div>
+  </section>
+</div>
+
 <div class="modal-backdrop" id="authModal" hidden>
   <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <button class="modal-close icon-close" id="closeAuth" type="button" aria-label="Close"></button>
