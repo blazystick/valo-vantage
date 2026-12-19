@@ -203,7 +203,7 @@ Deno.serve(async (req) => {
           const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
           return new TextDecoder().decode(bytes);
         };
-        const positiveSecurity = /\b(auth\.getUser|verifyjwt|row level security|enable row level security|with check|using\s*\(|\.eq\(\s*["']user_id|role\s*===?\s*["']admin|isadmin|rate.?limit|ownership|owner.?id|authorization|origin not allowed|csrf|input validation|validate.*(user|token|role)|token.*(verify|validate)|permission denied)\b/i;
+        const positiveSecurity = /\bauthClient\.auth\.getUser\s*\(|\bsupabase\.auth\.getUser\s*\(|\.eq\(\s*["']user_id|if\s*\(\s*!adminRecord|enable\s+row\s+level\s+security|create\s+policy|with\s+check|using\s*\(|rate.?limit|authorization\.startsWith|origin not allowed|csrf|input validation/i;
         const weakeningSecurity = /\b(disable row level security|drop policy|grant all|service_role.*client|authorization:\s*["']bearer\s*\+\s*body|verifyjwt:\s*false|allow.?all|origin:\s*["']\*|role\s*=\s*["']admin|skip.*auth|bypass.*auth)\b/i;
         const reviewedFiles: Array<{ path: string; category: string; added: string; removed: string }> = [];
         for (const filePath of reviewPaths) {
