@@ -891,9 +891,10 @@ async function extractFrameIntelligence(file){
   if(!session){const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");session=chatSessions.find(item=>item.id===id);}
   if(!session){notify(t("chatError"));return;}
   currentVideoChatId=session.id;
-  const chatMessages=session.messages.filter((item,index)=>!(index===0&&item.role==="model"&&!!session.videoName));
+  const hasAnalysisTitle=/^(Maç analizi · |Match review · )/.test(session.title||"");
+  const chatMessages=session.messages.filter((item,index)=>!(index===0&&item.role==="model"&&(!!session.videoName||hasAnalysisTitle)));
   const history=chatMessages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
-  const isFirstMessage=history.length===0&&(["Yeni sohbet","New chat","Sohbet"].includes(session.title||"")||/^(Maç analizi · |Match review · )/.test(session.title||""));
+  const isFirstMessage=history.length===0&&(["Yeni sohbet","New chat","Sohbet"].includes(session.title||"")||hasAnalysisTitle);
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
   chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
