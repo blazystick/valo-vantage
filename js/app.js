@@ -892,7 +892,7 @@ async function extractFrameIntelligence(file){
   if(!session){notify(t("chatError"));return;}
   currentVideoChatId=session.id;
   const history=session.messages.slice(-12).map(m=>({role:m.role==="model"?"model":"user",text:m.text}));
-  const isFirstMessage=history.length===0&&!session.videoName&&["Yeni sohbet","New chat","Sohbet"].includes(session.title||"");
+  const isFirstMessage=history.length===0&&(["Yeni sohbet","New chat","Sohbet"].includes(session.title||"")||/^(Maç analizi · |Match review · )/.test(session.title||""));
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
   chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
