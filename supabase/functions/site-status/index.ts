@@ -59,6 +59,11 @@ Deno.serve(async (req) => {
     }
   }
 
-  if (accountBan === "unavailable") return json({ error: "Account access could not be verified." }, 503);
+  // A temporary ban-lookup failure must not lock every legitimate visitor out of the site.
+  // Protected Edge Functions still perform their own server-side access checks.
+  if (accountBan === "unavailable") {
+    console.warn("Account ban status could not be checked; keeping site entry available.");
+    accountBan = null;
+  }
   return json({ maintenanceEnabled, isAdmin, accountBan: accountBan || null });
 });
