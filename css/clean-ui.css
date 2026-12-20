@@ -389,3 +389,26 @@ footer{letter-spacing:0}
 
 /* Keep the plus glyph visible on the simplified New Chat button. */
 .chat-sidebar .new-chat-button>span.icon-plus,.chat-top-actions .new-chat-button>span.icon-plus{width:16px!important;height:16px!important;display:inline-block!important;flex:0 0 16px!important;background-color:currentColor!important;}
+
+
+/* Reliable plus sign: render as text instead of the masked icon glyph. */
+.chat-sidebar .new-chat-button>span.icon-plus,
+.chat-top-actions .new-chat-button>span.icon-plus{
+  -webkit-mask:none!important;
+  mask:none!important;
+  background:none!important;
+  color:#e2a0a5!important;
+  font-size:0!important;
+  line-height:1!important;
+  position:relative!important;
+}
+.chat-sidebar .new-chat-button>span.icon-plus::before,
+.chat-top-actions .new-chat-button>span.icon-plus::before{
+  content:"+"!important;
+  display:block!important;
+  color:currentColor!important;
+  font-family:Arial,sans-serif!important;
+  font-size:21px!important;
+  font-weight:400!important;
+  line-height:16px!important;
+}
