@@ -285,7 +285,7 @@ Deno.serve(async (req) => {
               const title = typeof parsed.title === "string" ? parsed.title.trim().slice(0, 60) : "";
               return json({ text: parsed.reply.trim(), title });
             }
-          } catch { /* Try another JSON representation. */ }
+          } catch {  }
         }
         console.warn("[VANTAGE][AI] Chat response JSON could not be parsed; preserving the text response.");
         return json({ text, title: "" });
@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
       ].filter(Boolean);
       let parseSucceeded = false;
       for (const candidate of jsonCandidates) {
-        try { parsed = JSON.parse(candidate); parseSucceeded = true; break; } catch { /* Try the next candidate. */ }
+        try { parsed = JSON.parse(candidate); parseSucceeded = true; break; } catch {  }
       }
       if (!parseSucceeded) {
         console.warn("[VANTAGE][AI] Gemini JSON could not be parsed; using a safe text fallback.", { action, responseLength: text.length });
