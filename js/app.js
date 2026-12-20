@@ -1032,6 +1032,7 @@ async function extractFrameIntelligence(file){
    maintenanceStatusKnown=true;
    const wasChecking=document.body.classList.contains("maintenance-checking"),wasBlocked=siteAccessBlocked;
    const banned=!!data.accountBan,maintenance=data.maintenanceEnabled&&!data.isAdmin&&!banned,blocked=banned||maintenance;
+   if(banned&&activeAnalysisController&&!activeAnalysisController.signal.aborted)activeAnalysisController.abort();
    siteAccessBlocked=blocked;document.body.classList.remove("maintenance-checking");document.body.classList.toggle("maintenance-active",blocked);document.body.classList.toggle("account-banned-active",banned);
    if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
    $("#maintenanceScreen").hidden=!blocked;
