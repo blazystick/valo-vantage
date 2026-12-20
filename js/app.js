@@ -848,20 +848,31 @@ async function extractFrameIntelligence(file){
   nodes.forEach(item=>item.node.nodeValue="");
   const total=nodes.reduce((sum,item)=>sum+item.text.length,0);
   let shown=0;
-  for(let offset=0;offset<total;offset+=2){
-   let remaining=Math.min(2,total-offset),cursor=shown;
+  while(shown<total){
+   const cursor=shown;
+   let remaining=Math.min(1+Math.floor(Math.random()*3),total-shown);
+   let nextText="";
    for(const item of nodes){
     const length=item.text.length;
-    if(cursor>=length){cursor-=length;continue;}
-    const take=Math.min(remaining,length-cursor);
-    item.node.nodeValue+=item.text.slice(cursor,cursor+take);
-    remaining-=take;cursor=0;
+    if(shown>=length){shown-=length;continue;}
+    const take=Math.min(remaining,length-shown);
+    const part=item.text.slice(shown,shown+take);
+    item.node.nodeValue+=part;
+    nextText+=part;
+    remaining-=take;
+    shown=0;
     if(remaining<=0)break;
    }
-   shown=Math.min(total,shown+2);
+   shown=cursor+nextText.length;
    element.querySelectorAll("li").forEach(item=>item.classList.toggle("has-typed-content",!!item.textContent.trim()));
    chatBox.scrollTop=chatBox.scrollHeight;
-   await new Promise(resolve=>setTimeout(resolve,12));
+   const last=nextText.slice(-1);
+   let delay=18+Math.random()*34;
+   if(/[.!?…]/.test(last))delay+=110+Math.random()*150;
+   else if(/[,;:]/.test(last))delay+=55+Math.random()*85;
+   else if(/\n/.test(last))delay+=70+Math.random()*100;
+   else if(/\s/.test(last))delay+=Math.random()*22;
+   await new Promise(resolve=>setTimeout(resolve,delay));
   }
   element.querySelectorAll("li").forEach(item=>item.classList.add("has-typed-content"));
   element.classList.remove("is-typing");
