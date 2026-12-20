@@ -195,3 +195,176 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .resume-analysis-actions button:hover{filter:brightness(1.1)}
 body.resume-analysis-open{overflow:hidden}
 @media(max-width:520px){.resume-analysis-modal{padding:21px}.resume-analysis-actions{display:grid;grid-template-columns:1fr 1fr}.resume-analysis-actions button{padding:0 8px}}
+
+
+/* Site-wide visual cleanup. Chat and admin styling are intentionally excluded. */
+.topbar{
+  min-height:60px;
+  background:#151819;
+  box-shadow:none;
+}
+.brand{font-weight:650;letter-spacing:.7px}
+.brand-mark{transform:none}
+.top-actions{gap:7px}
+.header-button,#languageSelect{
+  border-radius:4px;
+  box-shadow:none;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+.header-button:focus-visible,#languageSelect:focus-visible,
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid rgba(220,225,226,.72);
+  outline-offset:2px;
+}
+.register-trigger{box-shadow:none}
+.page-wrap{max-width:980px}
+.intro{margin-bottom:20px}
+.intro h1{font-size:29px;font-weight:600;letter-spacing:-.55px}
+.intro>p{max-width:620px;line-height:1.55}
+.upload-card,.review-card{
+  border:1px solid #303638;
+  border-radius:5px;
+  background:#191c1e;
+  box-shadow:none;
+}
+.upload-card,.review-card{padding:20px}
+.upload-zone{
+  border:1px dashed #50585b;
+  border-radius:4px;
+  background:#16191a;
+  box-shadow:none;
+}
+.upload-zone:hover,.upload-zone.dragover{
+  border-color:#a94a53;
+  background:#191b1c;
+}
+.upload-icon{
+  width:36px;height:36px;
+  border:0;border-radius:4px;
+  background:#282d2f;color:#d9dede;
+  box-shadow:none;
+}
+.file-badge{border-radius:3px}
+.analyze-button{
+  border-radius:4px;
+  box-shadow:none;
+  transition:background-color .14s ease;
+}
+.analyze-button:hover:not(:disabled){transform:none;filter:none}
+.setup-note{line-height:1.5}
+.section-heading{margin-bottom:12px}
+.section-heading h2{font-size:17px;font-weight:600}
+.coming-label{
+  border-radius:3px;
+  background:transparent;
+  box-shadow:none;
+}
+.analysis-results{
+  border-top:1px solid #303638;
+  box-shadow:none;
+}
+.analysis-results h3,.analysis-results h4{font-weight:600;letter-spacing:0}
+.analysis-summary{line-height:1.65}
+.ai-coach-card{
+  border:0;
+  border-top:1px solid #3a4143;
+  border-left:0;
+  border-radius:0;
+  padding:14px 0 0;
+  background:transparent;
+  box-shadow:none;
+}
+.ai-coach-card h3{color:#e0e4e4;font-size:13px}
+.ai-coach-card h3:before{content:none}
+.ai-coach-card p{color:#c3c9ca;line-height:1.65}
+.spectator-result,.round-item{
+  border:1px solid #343b3d;
+  border-radius:4px;
+  background:#171a1b;
+  box-shadow:none;
+}
+.spectator-result span,.round-item span{color:#d5a0a4}
+.mistake-card{
+  border:0;
+  border-bottom:1px solid #303638;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.mistake-time{
+  border-radius:3px;
+  background:#252022;
+  box-shadow:none;
+}
+.video-player-shell,#videoPreview{border-radius:4px}
+.timeline-pin{box-shadow:none}
+.timeline-pin-label{border-radius:2px;box-shadow:none}
+.analysis-mode-modal{
+  background:rgba(0,0,0,.66);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.analysis-mode-dialog{
+  border:1px solid #3b4245;
+  border-radius:5px;
+  background:#1a1e1f;
+  box-shadow:0 12px 34px rgba(0,0,0,.3);
+}
+.analysis-mode-actions button{border-radius:4px;box-shadow:none}
+.analysis-mode-confirm{background:#d94350;border-color:#d94350}
+.timeline-legend-backdrop,.modal-backdrop,.announcement-modal-backdrop{
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.timeline-legend-modal,.resume-analysis-modal,.auth-modal,.announcement-modal{
+  border:1px solid #3b4245;
+  border-radius:5px;
+  background:#1a1e1f;
+  box-shadow:0 14px 38px rgba(0,0,0,.32);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.timeline-legend-kicker{letter-spacing:.08em}
+.timeline-legend-swatch{border-radius:2px}
+.timeline-legend-item{border-color:#303638}
+.resume-analysis-modal{animation:none}
+.resume-analysis-actions button,.auth-submit,.auth-tab{border-radius:4px;box-shadow:none}
+.auth-modal h2{font-weight:600}
+.auth-modal form input,.settings-modal form input{border-radius:4px;box-shadow:none}
+.auth-submit{background:#d94350}
+.auth-submit:hover{background:#c83b47;transform:none}
+.account-dropdown{
+  border-radius:4px;
+  box-shadow:0 8px 22px rgba(0,0,0,.25);
+}
+.account-edit-form input{border-radius:4px;box-shadow:none}
+.site-announcement-bar{
+  box-shadow:none;
+  background:#191c1e;
+}
+.site-announcement-open{border-radius:0;box-shadow:none}
+.announcement-modal{animation:none}
+.announcement-modal-close{border-radius:3px}
+.toast{
+  border-radius:4px;
+  box-shadow:0 6px 20px rgba(0,0,0,.22);
+}
+.maintenance-card{
+  border:1px solid #303638;
+  border-radius:5px;
+  background:#171a1c;
+  box-shadow:none;
+}
+.maintenance-mark{margin:22px 0 16px}
+.maintenance-mark span{border-radius:0}
+#maintenanceTitle{font-weight:600}
+.maintenance-status{letter-spacing:.5px}
+.maintenance-actions button{border-radius:4px;box-shadow:none}
+footer{letter-spacing:0}
+@media(max-width:700px){
+  .upload-card,.review-card{padding:15px}
+  .intro h1{font-size:25px}
+}
+@media(prefers-reduced-motion:reduce){
+  .header-button,.analyze-button{transition:none}
+}
