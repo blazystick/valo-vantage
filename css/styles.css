@@ -829,7 +829,7 @@ body .account-dropdown:not([hidden]) {
 }
 
 
-/* Responsive layout refinements */
+
 img,video,canvas,svg{max-width:100%}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid #ff6673;outline-offset:3px}
@@ -901,7 +901,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .admin-usage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}.admin-usage-model{min-width:0;padding:15px;border:1px solid #303a3e;border-radius:7px;background:#111719}.admin-usage-model h3{margin:0 0 12px;color:#f0f3f4;font-size:12px;font-weight:600;overflow-wrap:anywhere}.admin-usage-period{padding:11px 0;border-top:1px solid #2b3539}.admin-usage-period h4{margin:0 0 8px;color:#d99da2;font-size:10px;font-weight:600}.admin-usage-period>div:not(.admin-usage-split){display:flex;justify-content:space-between;gap:10px;margin:5px 0;color:#8e9a9f;font-size:10px}.admin-usage-period b{color:#e8eeee;font-size:11px;font-weight:600}.admin-usage-split{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;color:#77858a;font-size:9px}.admin-usage-footnote{margin:0;padding:0 16px 16px;color:#78858a;font-size:10px;line-height:1.5}.admin-usage-error{padding:16px;color:#ff9da2;font-size:12px}#adminUsageView .admin-table-head{align-items:flex-start}#adminUsageView .admin-table-head small{display:block;margin-top:5px;color:#829095;font-size:10px;line-height:1.5}
 @media(max-width:720px){.admin-usage-grid{grid-template-columns:1fr}.admin-view-tabs{overflow-x:auto;flex-wrap:nowrap}.admin-view-tabs button{white-space:nowrap}}
 
-/* Gemini quota dashboard — clear, compact AI Studio-inspired layout */
+
 #adminUsageView{overflow:hidden}
 #adminUsageView .admin-table-head{padding:20px 22px;align-items:center;background:#171d20;border-bottom:1px solid #303a3e}
 #adminUsageView .admin-table-head h2{font-size:17px;color:#edf2f3;letter-spacing:-.2px}
@@ -940,7 +940,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 @media(max-width:760px){#adminUsageView .quota-periods{grid-template-columns:1fr}#adminUsageView .quota-period+.quota-period{border-left:0;border-top:1px solid #2b3539}#adminUsageView .admin-table-head{align-items:flex-start;flex-direction:column;gap:12px}#adminUsageView .admin-table-head button{align-self:flex-end}}
 @media(prefers-reduced-motion:reduce){#adminUsageView .quota-track span{transition:none}}
 
-/* Clear, easy-to-hit timeline event ranges */
+
 .timeline-range{position:absolute;z-index:3;height:7px;min-width:8px;padding:0;border:0;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24);cursor:pointer;pointer-events:auto;transition:filter .12s,opacity .12s}
 .timeline-range.importance-4{background:#f04452;box-shadow:inset 0 0 0 1px rgba(255,190,195,.7)}
 .timeline-range.importance-3{background:#f28a38;box-shadow:inset 0 0 0 1px rgba(255,210,160,.65)}
@@ -951,7 +951,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .timeline-range:hover .timeline-range-label,.timeline-range:focus-visible .timeline-range-label{display:block}
 .setup-note[hidden]{display:none!important}
 
-/* Keep the public site restrained and product-like; admin panel styles remain untouched. */
+
 .page-wrap>.intro,.page-wrap>.upload-card,.page-wrap>.review-card,.page-wrap>.chat-card{box-shadow:none!important}
 .page-wrap>.upload-card,.page-wrap>.review-card,.page-wrap>.chat-card{border-radius:7px!important}
 .page-wrap>.upload-card{background:var(--panel)!important;border:1px solid var(--line)!important}
@@ -962,7 +962,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .personality-setup-panel{border-radius:6px!important;box-shadow:none!important;background:#1b1f21!important}
 .personality-setup-choices button{border-radius:5px!important;box-shadow:none!important}
 
-/* Public announcement bar and bilingual release details */
+
 .site-announcement-bar{position:sticky;top:0;z-index:900;background:#171a1c;border-bottom:1px solid #41474a;box-shadow:0 3px 12px rgba(0,0,0,.2)}
 .site-announcement-open{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:14px;padding:9px 18px;border:0;background:transparent;color:#f3f4f4;text-align:left;cursor:pointer}
 .site-announcement-open strong{font-size:13px;font-weight:650}
@@ -1013,7 +1013,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .site-announcement-history{margin-top:22px;padding-top:14px;border-top:1px solid #3a4144;display:grid;gap:7px}.site-announcement-history h3{font-size:13px;margin:0 0 4px}.site-announcement-history button{padding:9px 10px;border:1px solid #384144;border-radius:4px;background:#202629;color:#dce0e1;text-align:left;font-size:12px;cursor:pointer}.site-announcement-history button:hover{border-color:#8d555b}
 
 
-/* Chat typewriter: message width grows with the text; list markers wait for their text. */
+
 #chatMessages>.coach-message .message-body{
   width:fit-content!important;
   max-width:min(760px,100%)!important;
@@ -1047,7 +1047,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 #chatMessages .rich-message li.has-typed-content::before{opacity:1;}
 
 
-/* Cross-platform icon set: SVG masks render consistently on Android, iOS, Linux and desktop browsers. */
+
 .icon-play,.icon-pause,.icon-rewind,.icon-forward,.icon-pin,.icon-plus,.icon-send,.icon-close,.icon-trash,.icon-chevron,.icon-spark{
  display:inline-block;flex:0 0 auto;background-color:currentColor;vertical-align:middle;
  -webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
@@ -1083,7 +1083,7 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .profile-chevron.icon-chevron{width:15px;height:15px;font-size:0!important}
 .announcement-modal h3.icon-spark{width:15px;height:15px;font-size:0!important}
 
-/* Icon buttons use the SVG on their pseudo-element so button backgrounds remain intact. */
+
 .video-transport button.icon-play,.video-transport button.icon-pause,.video-transport button.icon-rewind,.video-transport button.icon-forward,
 .modal-close.icon-close,.announcement-modal-close.icon-close,.history-delete.icon-trash{
  -webkit-mask:none!important;mask:none!important;background-color:transparent;
@@ -1102,14 +1102,14 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .history-delete.icon-trash::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .video-transport .video-skip-button{background-color:transparent!important}
 
-/* Preserve the feedback overlay and pin tile backgrounds while drawing only their SVG glyphs. */
+
 .video-player-feedback.icon-play,.video-player-feedback.icon-pause{-webkit-mask:none!important;mask:none!important;background-color:transparent!important}
 .pin-icon.icon-pin{-webkit-mask:none!important;mask:none!important;background:#292023!important}
 .pin-icon.icon-pin::before{background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 10a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 10a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z'/%3E%3C/svg%3E") center/contain no-repeat}
 .new-chat-button>span.icon-plus{background-color:currentColor!important}
 
 
-/* Responsive layout pass: compact phones, tablets and desktop widths. */
+
 img,video,canvas,svg{max-width:100%}
 .page-wrap,.admin-panel,.admin-table-card,.admin-usage-grid,.announcement-editor{min-width:0}
 .topbar{width:100%;min-width:0}
@@ -1202,7 +1202,7 @@ img,video,canvas,svg{max-width:100%}
  .video-controls{opacity:1;transform:none;pointer-events:auto}
 }
 
-/* Announcement type priority palette: warning 4, release 3, announcement 2, info 1. */
+
 .site-announcement-bar.kind-info{border-bottom-color:#82939b;background:#171d20}.site-announcement-bar.kind-info #siteAnnouncementKind,.announcement-kind-label.kind-info,.announcement-kind-pill.kind-info{color:#b5c4cb}
 .site-announcement-bar.kind-announcement{border-bottom-color:#6d91c7;background:#171c25}.site-announcement-bar.kind-announcement #siteAnnouncementKind,.announcement-kind-label.kind-announcement,.announcement-kind-pill.kind-announcement{color:#9bbce9}
 .site-announcement-bar.kind-release{border-bottom-color:#5b9a75;background:#17211c}.site-announcement-bar.kind-release #siteAnnouncementKind,.announcement-kind-label.kind-release,.announcement-kind-pill.kind-release{color:#86c6a1}
@@ -1210,19 +1210,19 @@ img,video,canvas,svg{max-width:100%}
 #announcementNewButton:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.5)}
 
 
-/* Admin analysis log readability */
+
 .admin-log-filename{display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .admin-pill.processing{color:#d9a441;background:rgba(217,164,65,.12);border-color:rgba(217,164,65,.28);}
 
 .admin-pill.processing{border-color:#315b82;background:#172d43;color:#8fcaff}.admin-pill.success{border-color:#286b48;background:#173b29;color:#8de0aa}.admin-pill.declined{border-color:#80613a;background:#3a2c1d;color:#f0bd75}
 
-/* Analysis log status colors: final override after all admin theme rules. */
+
 #adminPanel .admin-pill.processing{background:#172d43!important;border-color:#315b82!important;color:#8fcaff!important;}
 #adminPanel .admin-pill.success{background:#173b29!important;border-color:#286b48!important;color:#8de0aa!important;}
 #adminPanel .admin-pill.failed{background:#351f22!important;border-color:#69383d!important;color:#ff9298!important;}
 #adminPanel .admin-pill.declined{background:#3a2c1d!important;border-color:#80613a!important;color:#f0bd75!important;}
 
-/* Site maintenance gate */
+
 body.maintenance-checking > :not(#maintenanceScreen),
 body.maintenance-active > :not(#maintenanceScreen):not(#authModal){
   visibility:hidden!important;
@@ -1273,7 +1273,7 @@ body.maintenance-active > #authModal:not([hidden]){
 }
 
 
-/* Timeline importance guide */
+
 .timeline-legend-trigger{flex:none;width:19px;height:19px;padding:0;border:1px solid rgba(255,255,255,.62);border-radius:50%;background:rgba(20,22,23,.72);color:#fff;font-size:12px;font-weight:650;line-height:17px;text-align:center;cursor:pointer}
 .timeline-legend-trigger:hover,.timeline-legend-trigger:focus-visible{background:#ff4655;border-color:#ff4655;outline:none}
 .timeline-legend-backdrop[hidden]{display:none!important}
@@ -1296,7 +1296,7 @@ body.maintenance-active > #authModal:not([hidden]){
 @media(max-width:480px){.timeline-legend-modal{padding:24px 20px 19px}.timeline-legend-modal h2{font-size:18px}}
 
 
-/* Let the video seek track remain visible beneath event ranges. */
+
 .timeline-range.importance-4{background:rgba(240,68,82,.72);box-shadow:inset 0 0 0 1px rgba(255,190,195,.48)}
 .timeline-range.importance-3{background:rgba(242,138,56,.72);box-shadow:inset 0 0 0 1px rgba(255,210,160,.42)}
 .timeline-range.importance-2{background:rgba(214,185,76,.72);box-shadow:inset 0 0 0 1px rgba(255,237,170,.4)}
@@ -1304,7 +1304,7 @@ body.maintenance-active > #authModal:not([hidden]){
 .timeline-legend-intro{color:#c2c9cb}
 .timeline-legend-item p{color:#c2c9cb}
 
-/* Account ban access gate */
+
 body.account-banned{overflow:hidden}
 body.account-banned > :not(#accountBanScreen){
   display:none!important;
