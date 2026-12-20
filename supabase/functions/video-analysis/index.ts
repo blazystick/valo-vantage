@@ -227,7 +227,6 @@ Deno.serve(async (req) => {
       if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return json({ error: "MP4, MOV veya WEBM video yüklemelisin." }, 400);
       if (!Number.isSafeInteger(size) || size <= 0 || size > 2 * 1024 * 1024 * 1024) return json({ error: "Video en fazla 2 GB olabilir." }, 400);
 
-      // Reserve the user's upload slot BEFORE opening a paid-provider session.
       const reservationHash = await hashUploadUrl(crypto.randomUUID() + crypto.randomUUID());
       const registrationResponse = await fetch(supabaseUrl + "/rest/v1/rpc/register_video_upload_session", {
         method: "POST",
