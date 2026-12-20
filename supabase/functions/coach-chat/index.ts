@@ -1,5 +1,5 @@
 import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
-import { checkMaintenanceAccess, readAccountBan } from "../_shared/maintenance.ts";
+import { checkMaintenanceAccess } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -40,9 +40,6 @@ Deno.serve(async (req) => {
     });
     if (!userResponse.ok) return json({ error: "Oturumun geçerli değil. Yeniden giriş yap." }, 401);
     const user = await userResponse.json();
-    const accountBan = await readAccountBan(supabaseUrl, String(user?.id || ""));
-    if (accountBan === "unavailable") return json({ code: "ACCESS_CHECK_UNAVAILABLE", error: "Hesap erişim durumu doğrulanamadı." }, 503);
-    if (accountBan) return json({ code: "ACCOUNT_BANNED", error: "Bu hesap banlı.", banned_until: accountBan.banned_until }, 403);
     const maintenanceAccess = await checkMaintenanceAccess(supabaseUrl, String(user?.id || ""));
     if (maintenanceAccess === "maintenance") return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda. Biraz sonra tekrar dene." }, 503);
     if (maintenanceAccess === "unavailable") return json({ code: "MAINTENANCE_CHECK_UNAVAILABLE", error: "VANTAGE şu anda erişim durumunu doğrulayamıyor." }, 503);
