@@ -894,6 +894,7 @@ async function extractFrameIntelligence(file){
   element.classList.remove("is-typing");
  }
  function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
+  $("#chatMessages").querySelectorAll(".chat-empty").forEach(node=>node.remove());
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
   if(showVideoSource&&role==="model"){const session=activeChat();if(session?.videoName){const source=document.createElement("a");source.className="chat-video-source-link";source.href="#reviewCard";source.textContent=(lang==="tr"?"VİDEO: ":"VIDEO: ")+session.videoName;source.title=lang==="tr"?"Bu sohbetin bağlı olduğu videoya git":"Jump to the video linked to this chat";source.addEventListener("click",event=>{event.preventDefault();openArchivedVideo(session.id);});row.append(source);}}
   const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"C";
@@ -908,7 +909,7 @@ async function extractFrameIntelligence(file){
  function renderActiveChat(){
   const box=$("#chatMessages");box.replaceChildren();const session=activeChat();renderPersonalityMode();
   if(!session){const empty=document.createElement("div");empty.className="chat-empty";empty.textContent=lang==="tr"?"Bir şey sormak için mesaj yaz.":"Write a message to get started.";box.append(empty);return;}
-  if(!session.messages.length){const empty=document.createElement("div");empty.className="chat-empty";const p=document.createElement("p");p.textContent=lang==="tr"?"Bir şey sormak için mesaj yaz.":"Write a message to get started.";empty.append(p);box.append(empty);return;}
+  if(!session.messages.length){if(session.analysis)return;const empty=document.createElement("div");empty.className="chat-empty";const p=document.createElement("p");p.textContent=lang==="tr"?"Bir şey sormak için mesaj yaz.":"Write a message to get started.";empty.append(p);box.append(empty);return;}
   session.messages.forEach((m,index)=>addChatMessage(m.role,m.text,false,index===0&&m.role==="model"&&!!session.videoName));
  }
  function renderChatHistory(){
