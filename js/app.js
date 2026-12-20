@@ -1343,24 +1343,25 @@ async function extractFrameIntelligence(file){
     return;
    }
    if(data?.session){
+    // Keep the page covered until this new session's ban and maintenance status are verified.
+    document.body.classList.add("maintenance-checking");
+    $("#maintenanceScreen").hidden=false;
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
     if(sessionError)throw sessionError;
     const signedInUser=sessionData.user||data.user;
-    if(action==="login"){
-     accountBanLoginBlocked=false;
-     updateAuthUI(signedInUser);
-     await refreshSiteStatus();
-     if(accountBanActive){closeAuth();return;}
-     if(document.body.classList.contains("maintenance-checking")){
-      showAuthMessage(lang==="tr"?"Hesap erişimi doğrulanamadı. Güvenlik için site kilitli tutuluyor. Tekrar dene.":"Account access could not be verified. The site remains locked for security. Please retry.",true);
-      return;
-     }
-     if(document.body.classList.contains("maintenance-active")){
-      showAuthMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);
-      return;
-     }
+    accountBanLoginBlocked=false;
+    updateAuthUI(signedInUser);
+    await refreshSiteStatus();
+    if(accountBanActive){closeAuth();return;}
+    if(document.body.classList.contains("maintenance-checking")){
+     showAuthMessage(lang==="tr"?"Hesap erişimi doğrulanamadı. Güvenlik için site kilitli tutuluyor. Tekrar dene.":"Account access could not be verified. The site remains locked for security. Please retry.",true);
+     return;
     }
-    updateAuthUI(signedInUser);closeAuth();notify(action==="register"?t("signupSuccess"):t("loginSuccess"));
+    if(document.body.classList.contains("maintenance-active")){
+     showAuthMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);
+     return;
+    }
+    closeAuth();notify(action==="register"?t("signupSuccess"):t("loginSuccess"));
    }else if(action==="register"){
     showAuthMessage(lang==="tr"?"Kayıt alındı ancak oturum açılamadı. Supabase'de e-posta doğrulamasının kapalı olduğunu kontrol et.":"Account created, but no session was returned. Check that email confirmation is disabled in Supabase.",true);
    }else{
