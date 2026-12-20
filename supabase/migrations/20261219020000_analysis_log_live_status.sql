@@ -1,5 +1,3 @@
--- Allow authenticated users to update only their own analysis log status.
--- This lets the frontend create a processing row and finalize that same row.
 grant update (status, duration_seconds, error_message)
   on table public.analysis_logs to authenticated;
 
