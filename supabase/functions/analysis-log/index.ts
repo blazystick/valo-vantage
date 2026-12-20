@@ -40,7 +40,6 @@ Deno.serve(async (req) => {
       return json({ error: "Analiz kayıt sistemi şu anda yapılandırılmamış." }, 503);
     }
 
-    // Derive the owner from the verified access token; never trust a client-supplied user_id.
     const userResponse = await fetch(supabaseUrl + "/auth/v1/user", {
       headers: { apikey: anonKey, Authorization: authorization },
     });
@@ -112,9 +111,6 @@ Deno.serve(async (req) => {
     }
     const rows = await response.json().catch(() => []);
     if (logId !== null && logId !== undefined && String(logId) !== "" && (!Array.isArray(rows) || rows.length === 0)) {
-      // A stale/finished analysis may already have left the processing state.
-      // Declining it is a best-effort cleanup action, so make it idempotent
-      // without changing an existing success/failed record or exposing ownership.
       if (body.status === "declined") {
         return json({ success: true, id: null, ignored: true });
       }
