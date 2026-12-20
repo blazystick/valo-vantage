@@ -1,4 +1,3 @@
--- VANTAGE Smart Security: idempotency for paid AI video analysis requests.
 create table if not exists public.ai_request_idempotency (
   user_id uuid not null references auth.users(id) on delete cascade,
   idempotency_key text not null,
