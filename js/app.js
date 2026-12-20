@@ -502,6 +502,38 @@ async function extractRelevantVideoRanges(file){
   return ranges;
  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute("src");video.load();}
 }
+async function extractQuick72Frames(file){
+ const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
+ const objectUrl=URL.createObjectURL(file);video.src=objectUrl;
+ const waitFor=(event)=>new Promise((resolve,reject)=>{const done=()=>{cleanup();resolve();},fail=()=>{cleanup();reject(new Error("Video kareleri okunamadı."));},cleanup=()=>{video.removeEventListener(event,done);video.removeEventListener("error",fail);};video.addEventListener(event,done,{once:true});video.addEventListener("error",fail,{once:true});});
+ try{
+  if(video.readyState<1)await waitFor("loadedmetadata");
+  const duration=Number(video.duration)||selectedVideoDuration||0;
+  if(!duration)throw new Error("Video süresi okunamadı.");
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const frames=[];
+  for(let i=0;i<72;i++){
+   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+   const sec=Number((i===71?Math.max(0,duration-0.02):(duration*i/72)).toFixed(2));
+   if(Math.abs(video.currentTime-sec)>0.01){const seeked=waitFor("seeked");video.currentTime=sec;await seeked;}
+   const scale=Math.min(1,640/Math.max(1,video.videoWidth));
+   canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+   ctx.drawImage(video,0,0,canvas.width,canvas.height);
+   let image=canvas.toDataURL("image/jpeg",0.48);
+   if(image.length>70000){
+    const compact=document.createElement("canvas");compact.width=480;compact.height=Math.max(1,Math.round(480*canvas.height/canvas.width));
+    compact.getContext("2d").drawImage(canvas,0,0,compact.width,compact.height);image=compact.toDataURL("image/jpeg",0.34);
+    if(image.length>70000){compact.width=360;compact.height=Math.max(1,Math.round(360*canvas.height/canvas.width));compact.getContext("2d").drawImage(canvas,0,0,compact.width,compact.height);image=compact.toDataURL("image/jpeg",0.24);}
+   }
+   frames.push({timestampSeconds:sec,image});
+   updateUploadTimeline(i+1,72);
+   const pct=Math.max(1,Math.round((i+1)/72*45));$("#analyzeButton").textContent=pct+"%";
+   if(i%8===0||i===71)debugLog("info","frames:quick-extract",{frame:i+1,totalFrames:72,timestampSeconds:sec});
+  }
+  debugLog("info","frames:quick-extracted",{durationSeconds:Number(duration.toFixed(2)),totalFrames:frames.length,filter:"none"});
+  return frames;
+ }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
+}
 async function extractFrameIntelligence(file){
   const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
   const objectUrl=URL.createObjectURL(file);video.src=objectUrl;
@@ -614,21 +646,16 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   async function uploadAndAnalyzeVideoSegments(file,pendingRecord=null){
    const started=Date.now();
    if(analysisMode==="quick"){
-    const cachedFrames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frameEngineVersion===3?pendingRecord.frames:null;
-    const frames=cachedFrames?.length?cachedFrames:await extractFrameIntelligence(file);
+    const cachedFrames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frameEngineVersion===4&&pendingRecord.frames.length===72?pendingRecord.frames:null;
+    const frames=cachedFrames?.length?cachedFrames:await extractQuick72Frames(file);
     if(!frames.length)throw new Error("Videodan analiz edilebilecek kare çıkarılamadı.");
     await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames,pendingRecord?.analysisLogId||null);
     analysisInferenceStarted=true;
     $("#momentsStatus").textContent=lang==="tr"?"72 kare analiz ediliyor...":"Analyzing 72 frames...";
     $("#momentsStatus").hidden=false;
     if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-    let selectedFrames=selectFramesForGemini(frames,72);
-    if(selectedFrames.length<Math.min(72,frames.length)){
-     const selectedKeys=new Set(selectedFrames.map(frame=>Number(frame.timestampSeconds).toFixed(2)));
-     const fillFrames=frames.filter(frame=>!selectedKeys.has(Number(frame.timestampSeconds).toFixed(2))).sort((a,b)=>(b.selectionScore||0)-(a.selectionScore||0));
-     selectedFrames=[...selectedFrames,...fillFrames.slice(0,Math.min(72,frames.length)-selectedFrames.length)].sort((a,b)=>a.timestampSeconds-b.timestampSeconds);
-    }
-    if(!selectedFrames.length)throw new Error("Analiz için uygun kare bulunamadı.");
+    const selectedFrames=frames.slice(0,72);
+    if(selectedFrames.length!==72)throw new Error("Hızlı mod için 72 kare çıkarılamadı.");
     const toPayload=items=>items.map(({timestampSeconds,image})=>({timestampSeconds,image}));
     window.__vantageAdminFrameAudit={
      videoName:String(file?.name||"Video"),
@@ -816,7 +843,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  async function savePendingAnalysis(file,key,mode,frames=null,analysisLogId=null){
   if(!currentAuthUser||file.size>450*1024*1024)return false;
-  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),get=store.get(id);get.onsuccess=()=>{const previous=get.result||{};store.put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,frameEngineVersion:3,analysisLogId:analysisLogId||previous.analysisLogId||null,updatedAt:Date.now()});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","resume:save-error",{message:error?.message||String(error)});return false;}
+  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),get=store.get(id);get.onsuccess=()=>{const previous=get.result||{};store.put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,frameEngineVersion:4,analysisLogId:analysisLogId||previous.analysisLogId||null,updatedAt:Date.now()});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","resume:save-error",{message:error?.message||String(error)});return false;}
  }
  async function getPendingAnalysis(userId){
   try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId?record:null;}catch(error){debugLog("warn","resume:read-error",{message:error?.message||String(error)});return null;}
