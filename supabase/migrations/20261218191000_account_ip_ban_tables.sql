@@ -1,4 +1,3 @@
--- Persist hashed account IPs and active network bans.
 create table if not exists public.account_ip_history (
   user_id uuid not null references auth.users(id) on delete cascade,
   ip_hash text not null,
