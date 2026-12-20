@@ -47,7 +47,7 @@ function debugLog(level,event,details){
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
   if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
-  if(!window.__vantageAccessVerified||window.__vantageBanLocked)return;
+  if(window.__vantageBanLocked)return;
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
   const maintenanceTab=document.querySelector('[data-admin-view="maintenance"]');
   if(maintenanceTab)maintenanceTab.textContent=lang==="tr"?"Bakım":"Maintenance";
@@ -1054,50 +1054,17 @@ async function extractFrameIntelligence(file){
   $("#accountBanUntilLabel").textContent=lang==="tr"?"Bitiş":"Ends";
   $("#accountBanUntil").textContent=ban.bannedUntil?new Date(ban.bannedUntil).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
  }
- async function refreshSiteStatus(){
-  if(!supabaseClient){document.body.classList.add("maintenance-checking");$("#maintenanceScreen").hidden=false;return;}
-  if(maintenanceStatusBusy){maintenanceStatusPending=true;return;}
-  maintenanceStatusBusy=true;
-  try{
-   const {data,error}=await supabaseClient.functions.invoke("site-status",{body:{}});
-   if(error)throw error;
-   if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site access response was invalid.");
-   maintenanceStatusKnown=true;
-   const detectedBan=data.accountBan?{...data.accountBan,type:"account"}:data.ipBan?{...data.ipBan,type:"ip"}:null;
-   if(detectedBan){accountBanLoginBlocked=false;accessUiInitialized=false;renderAccountBanScreen(detectedBan);return;}
-   if(accountBanLoginBlocked){
-    const blockedUntil=Date.parse(activeAccountBanData?.bannedUntil||"");
-    if(Number.isFinite(blockedUntil)&&blockedUntil<=Date.now()){accountBanLoginBlocked=false;renderAccountBanScreen(null);}
-    else{renderAccountBanScreen(activeAccountBanData||{reason:"",bannedUntil:""});return;}
-   }
-   renderAccountBanScreen(null);
-   window.__vantageAccessVerified=true;
-   document.body.classList.remove("maintenance-checking");
-   const blocked=data.maintenanceEnabled&&!data.isAdmin;
-   document.body.classList.toggle("maintenance-active",blocked);
-   $("#maintenanceScreen").hidden=!blocked;
-   $("#maintenanceTitle").textContent=blocked?(lang==="tr"?"Sunucu bakımda":"Server maintenance"):(lang==="tr"?"Bağlantı kontrol ediliyor":"Checking connection");
-   $("#maintenanceMessage").textContent=blocked?(lang==="tr"?"Şu anda siteye erişilemiyor. Bakım tamamlandığında tekrar açılacak. Hesabından çıkış yapılmadı.":"The site is temporarily unavailable. It will return when maintenance is complete. You have not been signed out."):(lang==="tr"?"Sunucuya erişim açık.":"The site is available.");
-   $("#maintenanceStatus").textContent=blocked?(lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS"):"";
-   $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
-   const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
-   if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
-   const nextAuthUserId=pendingAuthUser?.id||null;
-   if(!accessUiInitialized||renderedAuthUserId!==nextAuthUserId){
-    accessUiInitialized=true;renderedAuthUserId=nextAuthUserId;updateAuthUI(pendingAuthUser);
-   }
-  }catch(error){
-   debugLog("warn","maintenance:status-unavailable",{message:error?.message||String(error)});
-   window.__vantageAccessVerified=false;
-   if(!accountBanActive){
-    document.body.classList.add("maintenance-checking");$("#maintenanceScreen").hidden=false;
-    $("#maintenanceTitle").textContent=lang==="tr"?"Bağlantı kurulamadı":"Could not verify connection";
-    $("#maintenanceMessage").textContent=lang==="tr"?"Hesap ve site erişimi doğrulanamadı. Güvenlik için içerik kapalı tutuluyor. Tekrar deneyebilirsin.":"Account and site access could not be verified. The page stays unavailable until the check succeeds.";
-    $("#maintenanceStatus").textContent=lang==="tr"?"ERİŞİM DOĞRULANAMIYOR":"ACCESS CHECK UNAVAILABLE";
-    $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
-   }
-  }finally{maintenanceStatusBusy=false;if(maintenanceStatusPending){maintenanceStatusPending=false;setTimeout(refreshSiteStatus,0);}}
+ async function applyMaintenanceStatus(enabled){
+  maintenanceStatusKnown=true;window.__vantageAccessVerified=true;
+  const blocked=enabled===true&&!adminVerified;
+  document.body.classList.remove("maintenance-checking");document.body.classList.toggle("maintenance-active",blocked);$("#maintenanceScreen").hidden=!blocked;
+  if(blocked){$("#maintenanceTitle").textContent=lang==="tr"?"Sunucu bakımda":"Server maintenance";$("#maintenanceMessage").textContent=lang==="tr"?"Şu anda siteye erişilemiyor. Bakım tamamlandığında tekrar açılacak. Hesabından çıkış yapılmadı.":"The site is temporarily unavailable. It will return when maintenance is complete. You have not been signed out.";$("#maintenanceStatus").textContent=lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS";}
+  else{$("#maintenanceStatus").textContent="";if(!publicAnnouncementsLoaded)loadPublicAnnouncements();}
+  const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
+  const nextAuthUserId=pendingAuthUser?.id||null;if(!accessUiInitialized||renderedAuthUserId!==nextAuthUserId){accessUiInitialized=true;renderedAuthUserId=nextAuthUserId;updateAuthUI(pendingAuthUser);}
  }
+ async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);}catch{}}
+ function startMaintenanceRealtime(){if(!supabaseClient||window.__vantageMaintenanceChannel)return;window.__vantageMaintenanceChannel=supabaseClient.channel("vantage-global-maintenance").on("postgres_changes",{event:"UPDATE",schema:"public",table:"site_settings",filter:"id=eq.global"},payload=>{const enabled=payload.new?.maintenance_enabled;if(typeof enabled==="boolean")applyMaintenanceStatus(enabled);}).subscribe();}
  async function refreshAdminMaintenance(){
   if(!adminVerified||adminMaintenanceBusy)return;
   adminMaintenanceBusy=true;
@@ -1136,7 +1103,7 @@ async function extractFrameIntelligence(file){
   }catch(error){notify(error.message);}
   finally{button.disabled=false;}
  }
- async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user)return;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;}catch(error){debugLog("warn","admin:permission-error",{message:error?.message||String(error)});}}
+ async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user){applyMaintenanceStatus(adminMaintenanceEnabled);return;}try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;applyMaintenanceStatus(adminMaintenanceEnabled);}catch(error){debugLog("warn","admin:permission-error",{message:error?.message||String(error)});}}
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
   $("#adminTotalCount").textContent=adminUsers.length;$("#adminBannedCount").textContent=adminUsers.filter(u=>u.banned_until&&new Date(u.banned_until)>new Date()).length;$("#adminCount").textContent=adminUsers.filter(u=>u.is_admin).length;
@@ -1391,8 +1358,6 @@ async function extractFrameIntelligence(file){
     return;
    }
    if(data?.session){
-    document.body.classList.add("maintenance-checking");
-    $("#maintenanceScreen").hidden=false;
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
     if(sessionError)throw sessionError;
     const signedInUser=sessionData.user||data.user;
@@ -1400,10 +1365,7 @@ async function extractFrameIntelligence(file){
     await refreshSiteStatus();
     if(accountBanActive){closeAuth();return;}
     updateAuthUI(signedInUser);
-    if(document.body.classList.contains("maintenance-checking")){
-     showAuthMessage(lang==="tr"?"Hesap erişimi doğrulanamadı. Güvenlik için site kilitli tutuluyor. Tekrar dene.":"Account access could not be verified. The site remains locked for security. Please retry.",true);
-     return;
-    }
+
     if(document.body.classList.contains("maintenance-active")){
      showAuthMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);
      return;
@@ -1443,7 +1405,7 @@ async function extractFrameIntelligence(file){
  if(supabaseClient){
   supabaseClient.auth.getSession().then(({data})=>{pendingAuthUser=data.session?.user||null;refreshSiteStatus();});
   supabaseClient.auth.onAuthStateChange((_event,session)=>{pendingAuthUser=session?.user||null;refreshSiteStatus();});
-  maintenanceStatusPollTimer=setInterval(refreshSiteStatus,5000);
+  startMaintenanceRealtime();
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
 
