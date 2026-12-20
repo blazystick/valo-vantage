@@ -1303,10 +1303,3 @@ body.maintenance-active > #authModal:not([hidden]){
 .timeline-range.importance-1{background:rgba(137,148,155,.68);box-shadow:inset 0 0 0 1px rgba(220,230,235,.35)}
 .timeline-legend-intro{color:#c2c9cb}
 .timeline-legend-item p{color:#c2c9cb}
-
-/* A banned account must not interact with any site content, including auth dialogs. */
-body.account-banned-active > :not(#maintenanceScreen){
-  visibility:hidden!important;
-  pointer-events:none!important;
-}
-body.account-banned-active{overflow:hidden!important}
