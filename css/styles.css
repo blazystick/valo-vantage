@@ -1271,3 +1271,26 @@ body.maintenance-active > #authModal:not([hidden]){
  #maintenanceTitle{font-size:21px}
  .admin-maintenance-actions button{flex:1}
 }
+
+
+/* Timeline importance guide */
+.timeline-legend-trigger{flex:none;width:19px;height:19px;padding:0;border:1px solid rgba(255,255,255,.62);border-radius:50%;background:rgba(20,22,23,.72);color:#fff;font-size:12px;font-weight:650;line-height:17px;text-align:center;cursor:pointer}
+.timeline-legend-trigger:hover,.timeline-legend-trigger:focus-visible{background:#ff4655;border-color:#ff4655;outline:none}
+.timeline-legend-backdrop[hidden]{display:none!important}
+.timeline-legend-backdrop{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.72)}
+.timeline-legend-modal{position:relative;width:min(440px,100%);padding:27px 26px 24px;border:1px solid #3c4549;border-radius:9px;background:#1b2022;color:#f1f3f3;box-shadow:0 18px 55px rgba(0,0,0,.48)}
+.timeline-legend-close{position:absolute;top:10px;right:12px;width:32px;height:32px;padding:0;border:0;background:transparent;color:#cbd0d2;font-size:27px;line-height:30px;cursor:pointer}
+.timeline-legend-close:hover{color:#fff}
+.timeline-legend-kicker{display:block;margin-bottom:8px;color:#929da1;font-size:9px;font-weight:700;letter-spacing:.12em}
+.timeline-legend-modal h2{margin:0 35px 8px 0;font-size:20px;font-weight:650;line-height:1.3}
+.timeline-legend-intro{margin:0 0 19px;color:#aeb7ba;font-size:12px;line-height:1.55}
+.timeline-legend-list{display:grid;gap:0}
+.timeline-legend-item{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid #30383b}
+.timeline-legend-swatch{flex:none;width:11px;height:11px;margin-top:3px;border-radius:3px}
+.timeline-legend-swatch.importance-4{background:#f04452}
+.timeline-legend-swatch.importance-3{background:#f28a38}
+.timeline-legend-swatch.importance-2{background:#d6b94c}
+.timeline-legend-swatch.importance-1{background:#89949b}
+.timeline-legend-item strong{display:block;margin-bottom:3px;font-size:12px;font-weight:650}
+.timeline-legend-item p{margin:0;color:#aeb7ba;font-size:11px;line-height:1.5}
+@media(max-width:480px){.timeline-legend-modal{padding:24px 20px 19px}.timeline-legend-modal h2{font-size:18px}}
