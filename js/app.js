@@ -1227,7 +1227,7 @@ async function extractFrameIntelligence(file){
  $("#adminActionForm").addEventListener("submit",async e=>{e.preventDefault();if(!adminTarget||!adminAction||adminBusy)return;const action=adminAction,user=adminTarget;adminBusy=true;$("#adminConfirmButton").disabled=true;try{const body={action,userId:user.id};if(action==="ban"){const editing=!!(user.banned_until&&new Date(user.banned_until)>new Date());const changeDuration=!editing||$("#adminChangeDuration").checked,changeReason=!editing||$("#adminChangeReason").checked;if(changeReason)body.reason=$("#adminReasonInput").value.trim();if(changeDuration){const selected=document.querySelector(".admin-duration-choice.is-selected");body.durationMinutes=selected?Number(selected.dataset.hours)*60:parseAdminDuration($("#adminDurationInput").value);if(!Number.isFinite(body.durationMinutes)||body.durationMinutes<1||body.durationMinutes>52560000)throw new Error(t("adminDurationInvalid"));}if(editing&&!changeDuration&&!changeReason)throw new Error(lang==="tr"?"En az bir değişiklik seç.":"Select at least one change.");}if(action==="delete")body.confirm=true;await adminCall(body);closeAdminModal();notify(t("adminDone"));}catch(err){notify(err.message);}finally{adminBusy=false;$("#adminConfirmButton").disabled=false;await refreshAdmin();}});
 
  function updateAuthUI(user){
-  if(!window.__vantageAccessVerified||window.__vantageBanLocked)return;
+  if(window.__vantageBanLocked)return;
   currentAuthUser=user||null;
   personalitySelectionConfirmed=!!(user?.user_metadata?.vantage_personality_setup_done===true||user?.user_metadata?.vantage_personality_mode==="friendly"||user?.user_metadata?.vantage_personality_mode==="professional");
   const loggedIn=!!user;
