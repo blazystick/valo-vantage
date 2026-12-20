@@ -503,22 +503,28 @@ async function extractFrameIntelligence(file){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
   const track=$("#timelineTrack");track.classList.remove("is-uploading");track.replaceChildren();
   const events=[];
-  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Çatışma "+(index+1)),kind:"combat"}));
-  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Hata "+(index+1)),kind:"mistake"}));
-  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,startSec:Number(round.startSeconds),endSec:Number(round.endSeconds),title:"Round "+round.number,kind:"round"}));
+  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Çatışma "+(index+1)),importance:event.importance,kind:"combat"}));
+  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Hata "+(index+1)),importance:event.importance,kind:"mistake"}));
+  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,startSec:Number(round.startSeconds),endSec:Number(round.endSeconds),title:"Round "+round.number,importance:"low",kind:"round"}));
   const duration=Math.max(1,$("#videoPreview").duration||1);
-  events.sort((a,b)=>a.sec-b.sec).forEach((event,index)=>{
+  const placed=[];
+  events.sort((a,b)=>a.sec-b.sec).forEach((event)=>{
    if(!Number.isFinite(event.sec)||event.sec<0)return;
-   const range=document.createElement("button");range.type="button";range.className="timeline-range "+(event.kind==="combat"?"combat-range":event.kind==="round"?"round-range":"mistake-range");
    const fallbackSpan=Math.max(3,Math.min(7,duration*0.018));
    const rawStart=Number.isFinite(event.startSec)?event.startSec:event.sec-fallbackSpan/2,rawEnd=Number.isFinite(event.endSec)?event.endSec:event.sec+fallbackSpan/2;
    const start=Math.max(0,Math.min(duration,Math.min(rawStart,rawEnd))),end=Math.max(start+0.5,Math.min(duration,Math.max(rawStart,rawEnd)));
+   let lane=0;while(placed.some(item=>item.lane===lane&&start<item.end+0.12&&end>item.start-0.12))lane++;
+   placed.push({start,end,lane});
+   const importance=String(event.importance||"").toLowerCase();
+   const level=({critical:4,urgent:4,high:3,major:3,medium:2,moderate:2,low:1,minor:1})[importance]|| (event.kind==="mistake"?3:event.kind==="combat"?2:1);
+   const range=document.createElement("button");range.type="button";range.className="timeline-range importance-"+level;
    const left=Math.max(0,Math.min(100,start/duration*100)),width=Math.max(1.8,Math.min(100-left,(end-start)/duration*100));
-   range.style.left=left+"%";range.style.width=width+"%";range.style.top="50%";
+   range.style.left=left+"%";range.style.width=width+"%";range.style.top=(2+lane*9)+"px";range.style.transform="none";
    const timeRange=formatClock(start)+" – "+formatClock(end);range.title=timeRange+" — "+event.title;range.setAttribute("aria-label",timeRange+" — "+event.title);
    const rangeLabel=document.createElement("span");rangeLabel.className="timeline-range-label";rangeLabel.textContent=event.title;range.append(rangeLabel);
    range.addEventListener("click",()=>{seekVideoTo(start);$("#videoPreview").play().catch(()=>{});});track.append(range);
   });
+  track.style.height=Math.max(14,placed.reduce((max,item)=>Math.max(max,item.lane+1),1)*9+3)+"px";
   if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
  }
  function buildCoachOpening(result){
