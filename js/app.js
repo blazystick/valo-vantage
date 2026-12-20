@@ -440,6 +440,26 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   return merged;
  }
 
+function classifyExcludedValorantFrame(pixels){
+ const width=192,height=108,total=width*height,lum=new Float32Array(total);
+ let sum=0,sq=0,bright=0,black=0,white=0,saturation=0;
+ for(let i=0;i<total;i++){const p=i*4,r=pixels[p],g=pixels[p+1],b=pixels[p+2],y=.2126*r+.7152*g+.0722*b;lum[i]=y;sum+=y;sq+=y*y;if(y>205)bright++;if(y<18)black++;if(r>220&&g>220&&b>220)white++;saturation+=Math.max(r,g,b)-Math.min(r,g,b);}
+ const mean=sum/total,contrast=Math.sqrt(Math.max(0,sq/total-mean*mean)),brightRatio=bright/total,blackRatio=black/total,whiteRatio=white/total,meanSat=saturation/total;
+ if(brightRatio>.91&&contrast<24&&whiteRatio>.55)return {exclude:true,reason:"full-screen-flash"};
+ if(blackRatio>.94&&mean<19)return {exclude:true,reason:"death-fade"};
+ let center=0,outer=0,cn=0,on=0,vertical=0,horizontal=0;
+ for(let y=15;y<96;y++)for(let x=35;x<158;x++){center+=lum[y*width+x];cn++;}
+ for(let y=8;y<101;y++)for(let x=0;x<width;x++)if(x<25||x>166){outer+=lum[y*width+x];on++;}
+ center/=cn;outer/=on;
+ for(let x=42;x<153;x++){let edges=0;for(let y=22;y<91;y++)if(Math.abs(lum[y*width+x]-lum[y*width+x-1])>22)edges++;if(edges>13)vertical++;}
+ for(let y=22;y<92;y++){let edges=0;for(let x=38;x<156;x++)if(Math.abs(lum[y*width+x]-lum[(y-1)*width+x])>22)edges++;if(edges>18)horizontal++;}
+ if((outer-center>8||outer<75)&&vertical>=5&&horizontal>=5&&meanSat<105)return {exclude:true,reason:"shop-overlay"};
+ let bannerBright=0,bannerEdges=0,sideBright=0;
+ for(let y=32;y<72;y++)for(let x=28;x<164;x++){const i=y*width+x;if(lum[i]>185)bannerBright++;if(x>0&&Math.abs(lum[i]-lum[i-1])>55)bannerEdges++;}
+ for(let y=25;y<83;y++)for(let x=0;x<22;x++)if(lum[y*width+x]>120)sideBright++;
+ if(bannerBright/(40*136)>.13&&bannerEdges>310&&sideBright<65&&mean<125)return {exclude:true,reason:"match-result-overlay"};
+ return {exclude:false,reason:""};
+}
 async function extractFrameIntelligence(file){
   const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
   const objectUrl=URL.createObjectURL(file);video.src=objectUrl;
@@ -463,6 +483,8 @@ async function extractFrameIntelligence(file){
     updateUploadTimeline(second+1,totalSeconds);
     scanContext.drawImage(video,0,0,192,108);
     const pixels=scanContext.getImageData(0,0,192,108).data;
+    const excluded=classifyExcludedValorantFrame(pixels);
+    if(excluded.exclude){debugLog("info","frames:state-skip",{timestampSeconds:sec,reason:excluded.reason});previousPixels=new Uint8ClampedArray(pixels);continue;}
     let totalDiff=0,centerDiff=0,redPixels=0,centerSamples=0,lumaSum=0,lumaSquareSum=0,edgeSum=0,edgeSamples=0;
     for(let y=0;y<108;y++)for(let x=0;x<192;x++){
      const p=(y*192+x)*4;
