@@ -1,4 +1,3 @@
--- Server-side ownership, sequencing and rate limits for Gemini resumable uploads.
 create table if not exists public.video_upload_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
