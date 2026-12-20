@@ -1294,3 +1294,12 @@ body.maintenance-active > #authModal:not([hidden]){
 .timeline-legend-item strong{display:block;margin-bottom:3px;font-size:12px;font-weight:650}
 .timeline-legend-item p{margin:0;color:#aeb7ba;font-size:11px;line-height:1.5}
 @media(max-width:480px){.timeline-legend-modal{padding:24px 20px 19px}.timeline-legend-modal h2{font-size:18px}}
+
+
+/* Let the video seek track remain visible beneath event ranges. */
+.timeline-range.importance-4{background:rgba(240,68,82,.72);box-shadow:inset 0 0 0 1px rgba(255,190,195,.48)}
+.timeline-range.importance-3{background:rgba(242,138,56,.72);box-shadow:inset 0 0 0 1px rgba(255,210,160,.42)}
+.timeline-range.importance-2{background:rgba(214,185,76,.72);box-shadow:inset 0 0 0 1px rgba(255,237,170,.4)}
+.timeline-range.importance-1{background:rgba(137,148,155,.68);box-shadow:inset 0 0 0 1px rgba(220,230,235,.35)}
+.timeline-legend-intro{color:#c2c9cb}
+.timeline-legend-item p{color:#c2c9cb}
