@@ -26,8 +26,6 @@ function requestIp(req: Request): string {
 }
 
 function trustedRateLimitIp(req: Request): string {
-  // Supabase's hosted Edge Functions are behind Cloudflare. Do not trust a
-  // client-supplied X-Forwarded-For value for the new abuse limiter.
   return (req.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
 }
 
@@ -73,8 +71,6 @@ Deno.serve(async (req) => {
     const ipHash = ip ? await hashIp(ip, hashSecret) : "";
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-    // Throttle by a keyed username hash and, when Supabase supplies it, the
-    // trusted client IP. No plaintext username/IP is stored in the database.
     const usernameRateKey = await hashIp("username:" + username.toLowerCase(), hashSecret);
     const trustedIp = trustedRateLimitIp(req);
     const trustedIpRateKey = trustedIp ? await hashIp("ip:" + trustedIp, hashSecret) : "";
