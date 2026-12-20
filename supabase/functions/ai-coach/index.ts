@@ -261,21 +261,19 @@ Deno.serve(async (req) => {
           if (segments.some((item: any, index: number) => item.start !== sorted[index].start || item.end !== sorted[index].end)) {
             return json({ error: "Filtered video segments must be chronological." }, 400);
           }
-          const fpsValue = Number(body.videoFps);
-          const fps = Number.isFinite(fpsValue) ? Math.min(4, Math.max(1, fpsValue)) : 2;
-          for (let index = 0; index < segments.length; index++) {
-            const segment = segments[index];
-            parts.push({ text: "ORIGINAL_VIDEO_SEGMENT " + (index + 1) + "/" + segments.length + " | SOURCE_START_SECONDS=" + segment.start + " | SOURCE_END_SECONDS=" + segment.end + ". Use original source timestamps for all findings." });
-            parts.push({
-              file_data: { mime_type: mimeType, file_uri: fileUri },
-              video_metadata: {
-                start_offset: { seconds: Math.floor(segment.start), nanos: Math.round((segment.start % 1) * 1e9) },
-                end_offset: { seconds: Math.floor(segment.end), nanos: Math.round((segment.end % 1) * 1e9) },
-                fps,
-              },
-              media_processing: "AGENTIC",
-            });
-          }
+          const prioritizedRanges = segments.map((segment, index) =>
+            "SEGMENT " + (index + 1) + ": " + segment.start.toFixed(2) + "s–" + segment.end.toFixed(2) + "s"
+          ).join("; ");
+          parts.push({
+            text: "PRIORITIZED GAMEPLAY RANGES (original source timestamps): " + prioritizedRanges +
+              ". Use these ranges as high-priority navigation hints. Inspect the full original video with Agentic Video navigation, and expand beyond these ranges whenever needed to understand context or find additional important gameplay. All findings must use original source timestamps."
+          });
+          // AGENTIC processing cannot be combined with video_metadata start/end/fps.
+          // Send the original video once and let the model navigate it dynamically.
+          parts.push({
+            file_data: { mime_type: mimeType, file_uri: fileUri },
+            media_processing: "AGENTIC",
+          });
         } else {
           parts.push({ file_data: { mime_type: mimeType, file_uri: fileUri } });
         }
