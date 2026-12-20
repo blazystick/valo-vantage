@@ -1,5 +1,3 @@
--- Extend idempotent AI request handling to local-frame visual analysis.
--- Existing video-analysis requests remain compatible.
 create or replace function public.claim_ai_request(p_key text, p_action text)
 returns jsonb
 language plpgsql
