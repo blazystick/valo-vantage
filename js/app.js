@@ -39,6 +39,7 @@ function debugLog(level,event,details){
   document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
   $("#languageSelect").value=lang;
   const maintenanceLanguageSelect=$("#maintenanceLanguageSelect");if(maintenanceLanguageSelect)maintenanceLanguageSelect.value=lang;
+  const accountBanLanguageSelect=$("#accountBanLanguageSelect");if(accountBanLanguageSelect)accountBanLanguageSelect.value=lang;
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
@@ -58,6 +59,7 @@ function debugLog(level,event,details){
  }
  $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
  $("#maintenanceLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
+ $("#accountBanLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
  let pendingAnalysisMode=null;
  function closeAnalysisModeModal(){ $("#analysisModeModal").hidden=true;pendingAnalysisMode=null;$("#analysisModeConfirm").disabled=true;document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{item.classList.remove("active");item.setAttribute("aria-pressed","false");});}
  function openAnalysisModeModal(){
