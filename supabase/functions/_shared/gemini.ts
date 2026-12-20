@@ -39,6 +39,7 @@ export async function generateContentWithFreeFallback(
   payload: string | Record<string, unknown>,
   timeoutMs: number,
   label: string,
+  modelOrder: readonly string[] = FREE_GEMINI_MODEL_ORDER,
 ): Promise<GeminiFallbackResult> {
   const requestBody = typeof payload === "string" ? payload : JSON.stringify(payload);
   let lastResponse: Response | null = null;
@@ -54,7 +55,7 @@ export async function generateContentWithFreeFallback(
   let lastQuotaError = "";
   const deadline = Date.now() + timeoutMs;
 
-  for (const model of FREE_GEMINI_MODEL_ORDER) {
+  for (const model of modelOrder) {
     lastModel = model;
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
