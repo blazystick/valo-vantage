@@ -514,3 +514,36 @@ body{min-width:0;overflow-x:hidden}
   .chat-topline{flex-direction:column;align-items:flex-start}
   .video-seek-row{gap:3px}
 }
+
+
+/* Large displays: scale the layout up smoothly through 6161px-wide viewports. */
+@media (min-width: 1440px){
+  .topbar{
+    padding-inline:clamp(64px,4vw,240px);
+    min-height:clamp(72px,5vw,112px);
+  }
+  .page-wrap{
+    width:min(92vw,2400px);
+    max-width:2400px;
+    padding-top:clamp(58px,4vw,100px);
+  }
+  .intro h1{font-size:clamp(36px,2.2vw,58px)}
+  .intro>p{font-size:clamp(13px,.9vw,18px);max-width:1000px}
+  .upload-card,.review-card,.chat-card{
+    padding:clamp(24px,2vw,48px);
+    margin-bottom:clamp(18px,1.5vw,32px);
+  }
+  .upload-zone{min-height:clamp(210px,18vw,420px)}
+  .admin-panel{
+    width:min(92vw,2500px);
+    max-width:2500px;
+  }
+  .admin-table-scroll table{min-width:0;width:100%}
+}
+@media (min-width: 3000px){
+  .page-wrap{width:88vw;max-width:3000px}
+  .topbar{padding-inline:6vw}
+  .admin-panel{width:88vw;max-width:3000px}
+  .upload-card,.review-card,.chat-card{padding:52px}
+  .intro h1{font-size:64px}
+}
