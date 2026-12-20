@@ -1,6 +1,3 @@
--- Remove the per-account rolling 24-hour cap.
--- Keep one active analysis and one accepted analysis per account per minute,
--- plus the site-wide minute/day safety limits.
 
 create or replace function public.claim_ai_request(p_key text, p_action text)
 returns jsonb
@@ -27,8 +24,6 @@ begin
     return jsonb_build_object('status', 'invalid');
   end if;
 
-  -- Serialize claims globally and per user so simultaneous requests cannot
-  -- race past the quota checks.
   perform pg_advisory_xact_lock(hashtextextended('vantage:analysis:global', 0));
   perform pg_advisory_xact_lock(hashtextextended('vantage:analysis:user:' || v_user_id::text, 0));
 
@@ -52,8 +47,6 @@ begin
     end if;
   end if;
 
-  -- A new key cannot bypass an existing in-flight analysis after refresh,
-  -- opening another tab, or manually calling the Edge Function.
   select *
     into v_active
     from public.ai_request_idempotency
@@ -70,7 +63,6 @@ begin
     );
   end if;
 
-  -- The one-per-minute limit is per account, not shared between users.
   select count(*)::integer into v_user_minute_count
     from public.ai_request_idempotency
    where user_id = v_user_id
@@ -79,7 +71,6 @@ begin
     return jsonb_build_object('status', 'user_minute_limit', 'retry_after_seconds', 60);
   end if;
 
-  -- Site-wide limits remain as a final protection against aggregate abuse.
   select count(*)::integer into v_site_minute_count
     from public.ai_request_idempotency
    where created_at > v_now - interval '1 minute';
