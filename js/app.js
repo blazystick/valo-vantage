@@ -514,7 +514,7 @@ async function extractFrameIntelligence(file){
    const rawStart=Number.isFinite(event.startSec)?event.startSec:event.sec-fallbackSpan/2,rawEnd=Number.isFinite(event.endSec)?event.endSec:event.sec+fallbackSpan/2;
    const start=Math.max(0,Math.min(duration,Math.min(rawStart,rawEnd))),end=Math.max(start+0.5,Math.min(duration,Math.max(rawStart,rawEnd)));
    const left=Math.max(0,Math.min(100,start/duration*100)),width=Math.max(1.8,Math.min(100-left,(end-start)/duration*100));
-   range.style.left=left+"%";range.style.width=width+"%";range.style.top=(index%2===0?"50%":"32%");
+   range.style.left=left+"%";range.style.width=width+"%";range.style.top="50%";
    const timeRange=formatClock(start)+" – "+formatClock(end);range.title=timeRange+" — "+event.title;range.setAttribute("aria-label",timeRange+" — "+event.title);
    const rangeLabel=document.createElement("span");rangeLabel.className="timeline-range-label";rangeLabel.textContent=event.title;range.append(rangeLabel);
    range.addEventListener("click",()=>{seekVideoTo(start);$("#videoPreview").play().catch(()=>{});});track.append(range);
