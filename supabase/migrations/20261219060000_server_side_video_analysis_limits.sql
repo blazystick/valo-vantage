@@ -1,7 +1,3 @@
--- Server-enforced VANTAGE video-analysis concurrency and usage limits.
--- Limits count accepted analysis attempts, not browser state:
--- 1 active request per account, 1 request/minute and 5/day per account,
--- plus 10 requests/minute and 100/day across the whole site.
 
 create index if not exists ai_request_idempotency_user_created_at_idx
   on public.ai_request_idempotency (user_id, created_at desc);
@@ -32,8 +28,6 @@ begin
     return jsonb_build_object('status', 'invalid');
   end if;
 
-  -- Serialize claims globally and per user so simultaneous requests cannot
-  -- race past the quota checks.
   perform pg_advisory_xact_lock(hashtextextended('vantage:analysis:global', 0));
   perform pg_advisory_xact_lock(hashtextextended('vantage:analysis:user:' || v_user_id::text, 0));
 
@@ -57,8 +51,6 @@ begin
     end if;
   end if;
 
-  -- A new key cannot bypass an existing in-flight analysis after refresh,
-  -- opening another tab, or manually calling the Edge Function.
   select *
     into v_active
     from public.ai_request_idempotency
@@ -128,7 +120,6 @@ $$;
 revoke all on function public.claim_ai_request(text, text) from public, anon;
 grant execute on function public.claim_ai_request(text, text) to authenticated;
 
--- Keep the active lease alive long enough for full-frame preparation and Gemini work.
 create or replace function public.complete_ai_request(p_key text, p_action text, p_response jsonb)
 returns boolean
 language plpgsql
