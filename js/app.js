@@ -488,35 +488,14 @@ async function extractFrameIntelligence(file){
    const started=Date.now();
   const frames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frames.length?pendingRecord.frames:await extractFrameIntelligence(file);
   await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames,pendingRecord?.analysisLogId||null);
+  analysisInferenceStarted=true;$("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı tek seferde değerlendiriliyor...":"Reviewing the entire match in one pass...";$("#momentsStatus").hidden=false;
   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-  $("#momentsStatus").textContent=lang==="tr"?"Video genel maç akışı için Gemini'ye yükleniyor...":"Uploading video for full-match context...";
-  $("#momentsStatus").hidden=false;
   const payloadFrames=frames.map(({timestampSeconds,image})=>({timestampSeconds,image}));
-  let activeFile=null;
-  try{
-   const uploadedFile=await uploadVideoToGemini(file);
-   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   activeFile=await waitForGeminiVideo(uploadedFile);
-   if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   geminiVideoFile=activeFile;
-  }catch(videoError){
-   if(activeAnalysisController?.signal.aborted||videoError?.name==="AbortError")throw new DOMException("Cancelled","AbortError");
-   geminiVideoFile=null;
-   debugLog("warn","analysis:hybrid-video-fallback",{message:videoError?.message||String(videoError),fallback:"selected-keyframes"});
-   $("#momentsStatus").textContent=lang==="tr"?"Video yüklenemedi; seçilen karelerle analiz sürüyor...":"Video upload unavailable; continuing with selected keyframes...";
-   analysisInferenceStarted=true;
-   const fallback=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:activeAnalysisIdempotencyKey,videoDurationSeconds:selectedVideoDuration},148000);
-   if(!fallback?.analysis)throw new Error("Video yüklemesi başarısız oldu ve kare analizi sonuç döndürmedi.");
-   fallback.analysis.frameIntelligence={sampledFrames:frames.length,method:"selected-keyframes-fallback",videoUploadedToGemini:false,videoFps:null};
-   return {analysis:fallback.analysis};
-  }
-  analysisInferenceStarted=true;
-  $("#momentsStatus").textContent=lang==="tr"?"Maçın tamamı ve seçilen önemli kareler birlikte inceleniyor...":"Reviewing the full match and selected keyframes together...";
-  const result=await callAiCoach({action:"analyze-video",language:lang,analysisMode,fileUri:activeFile.uri,mimeType:activeFile.mimeType||file.type||"video/mp4",videoFps:1,frameImages:payloadFrames,idempotencyKey:activeAnalysisIdempotencyKey,videoDurationSeconds:selectedVideoDuration},148000);
-  if(!result?.analysis)throw new Error("Hibrit maç analizi sonuç döndürmedi.");
+  const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:payloadFrames,idempotencyKey:activeAnalysisIdempotencyKey,videoDurationSeconds:selectedVideoDuration},148000);
+  if(!result?.analysis)throw new Error("Bütün maç analizi sonuç döndürmedi.");
   const merged=result.analysis;
-  merged.frameIntelligence={sampledFrames:frames.length,method:"hybrid-video-1fps-plus-keyframes",videoUploadedToGemini:true,videoFps:1};
-  debugLog("info","analysis:hybrid-complete",{elapsedMs:Date.now()-started,videoFps:1,sampledKeyframes:frames.length,videoFileName:activeFile.name||null});
+  merged.frameIntelligence={sampledFrames:frames.length,method:"single-pass-whole-match",videoUploadedToGemini:false,audioAnalyzed:false};
+  geminiVideoFile=null;
   return {analysis:merged};
  }
  async function waitForGeminiVideo(file){
