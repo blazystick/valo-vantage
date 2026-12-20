@@ -1034,7 +1034,11 @@ async function extractFrameIntelligence(file){
    maintenanceStatusKnown=true;
    const detectedBan=data.accountBan?{...data.accountBan,type:"account"}:data.ipBan?{...data.ipBan,type:"ip"}:null;
    if(detectedBan){accountBanLoginBlocked=false;accessUiInitialized=false;renderAccountBanScreen(detectedBan);return;}
-   if(accountBanLoginBlocked){renderAccountBanScreen(activeAccountBanData||{reason:"",bannedUntil:""});return;}
+   if(accountBanLoginBlocked){
+    const blockedUntil=Date.parse(activeAccountBanData?.bannedUntil||"");
+    if(Number.isFinite(blockedUntil)&&blockedUntil<=Date.now()){accountBanLoginBlocked=false;renderAccountBanScreen(null);}
+    else{renderAccountBanScreen(activeAccountBanData||{reason:"",bannedUntil:""});return;}
+   }
    renderAccountBanScreen(null);
    window.__vantageAccessVerified=true;
    document.body.classList.remove("maintenance-checking");
