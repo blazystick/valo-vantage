@@ -1025,7 +1025,7 @@ async function extractFrameIntelligence(file){
   try{
    const {data,error}=await supabaseClient.functions.invoke("site-status",{body:{}});
    if(error)throw error;
-   if(typeof data?.maintenanceEnabled!=="boolean"||!("accountBan" in data))throw new Error("Site access response was invalid.");
+   if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site access response was invalid.");
    maintenanceStatusKnown=true;
    if(data.accountBan)accountBanLoginBlocked=false;
    if(data.accountBan||!accountBanLoginBlocked)renderAccountBanScreen(data.accountBan||null);
