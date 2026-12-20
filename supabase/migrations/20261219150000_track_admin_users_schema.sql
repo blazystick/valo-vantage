@@ -1,5 +1,3 @@
--- Keep the manually created admin table represented in the repository.
--- Existing live table/rows are preserved; this fills in missing schema pieces.
 create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   role text not null default 'admin',
