@@ -1,4 +1,4 @@
-import { isSiteAdmin, readMaintenanceEnabled, readAccountBan } from "../_shared/maintenance.ts";
+import { isSiteAdmin, readMaintenanceEnabled } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -38,7 +38,6 @@ Deno.serve(async (req) => {
   if (maintenanceEnabled === null) return json({ error: "Service status could not be verified." }, 503);
 
   let isAdmin = false;
-  let accountBan: Awaited<ReturnType<typeof readAccountBan>> = null;
   const authorization = req.headers.get("Authorization") || "";
   if (authorization.startsWith("Bearer ")) {
     try {
@@ -48,22 +47,12 @@ Deno.serve(async (req) => {
       });
       if (userResponse.ok) {
         const user = await userResponse.json();
-        if (user?.id) {
-          const userId = String(user.id);
-          isAdmin = (await isSiteAdmin(supabaseUrl, userId)) === true;
-          if (!isAdmin) accountBan = await readAccountBan(supabaseUrl, userId);
-        }
+        if (user?.id) isAdmin = (await isSiteAdmin(supabaseUrl, String(user.id))) === true;
       }
     } catch {
       isAdmin = false;
     }
   }
 
-  // A temporary ban-lookup failure must not lock every legitimate visitor out of the site.
-  // Protected Edge Functions still perform their own server-side access checks.
-  if (accountBan === "unavailable") {
-    console.warn("Account ban status could not be checked; keeping site entry available.");
-    accountBan = null;
-  }
-  return json({ maintenanceEnabled, isAdmin, accountBan: accountBan || null });
+  return json({ maintenanceEnabled, isAdmin });
 });
