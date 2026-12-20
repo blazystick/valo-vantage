@@ -1314,7 +1314,7 @@ async function extractFrameIntelligence(file){
   const username=$("#authUsername").value.trim();
   const password=$("#authPassword").value;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){showAuthMessage(t("usernameInvalid"),true);return}
-  if(username.toLowerCase()===password.toLowerCase()){showAuthMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return}
+  if(authMode==="register"&&username.toLowerCase()===password.toLowerCase()){showAuthMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return}
   setAuthBusy(true);
   try{
    const action=authMode==="register"?"register":"login";
