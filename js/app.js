@@ -540,7 +540,19 @@ async function extractFrameIntelligence(file){
   (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,startSec:Number(round.startSeconds),endSec:Number(round.endSeconds),title:"Round "+round.number,importance:"low",kind:"round"}));
   const duration=Math.max(1,$("#videoPreview").duration||1);
   const placed=[];
-  events.sort((a,b)=>a.sec-b.sec).forEach((event)=>{
+  const priority=event=>event.kind==="mistake"?4:event.kind==="combat"?3:1;
+  const clustered=[];
+  events.filter(event=>Number.isFinite(event.sec)&&event.sec>=0).sort((a,b)=>a.sec-b.sec).forEach(event=>{
+   const near=clustered.find(item=>Math.abs(item.sec-event.sec)<12);
+   if(!near){clustered.push({...event,clusterCount:1});return;}
+   if(priority(event)>priority(near)){
+    near.sec=event.sec;near.startSec=event.startSec;near.endSec=event.endSec;near.title=event.title;near.importance=event.importance;near.kind=event.kind;
+   }
+   near.clusterCount++;
+   near.startSec=Math.min(Number.isFinite(near.startSec)?near.startSec:near.sec,Number.isFinite(event.startSec)?event.startSec:event.sec);
+   near.endSec=Math.max(Number.isFinite(near.endSec)?near.endSec:near.sec,Number.isFinite(event.endSec)?event.endSec:event.sec);
+  });
+  clustered.sort((a,b)=>a.sec-b.sec).forEach((event)=>{
    if(!Number.isFinite(event.sec)||event.sec<0)return;
    const fallbackSpan=Math.max(3,Math.min(7,duration*0.018));
    const rawStart=Number.isFinite(event.startSec)?event.startSec:event.sec-fallbackSpan/2,rawEnd=Number.isFinite(event.endSec)?event.endSec:event.sec+fallbackSpan/2;
@@ -552,7 +564,7 @@ async function extractFrameIntelligence(file){
    const range=document.createElement("button");range.type="button";range.className="timeline-range importance-"+level;
    const left=Math.max(0,Math.min(100,start/duration*100)),width=Math.max(1.8,Math.min(100-left,(end-start)/duration*100));
    range.style.left=left+"%";range.style.width=width+"%";range.style.top=(2+lane*9)+"px";range.style.transform="none";
-   const timeRange=formatClock(start)+" – "+formatClock(end);range.title=timeRange+" — "+event.title;range.setAttribute("aria-label",timeRange+" — "+event.title);
+   const timeRange=formatClock(start)+" – "+formatClock(end),eventLabel=event.title+(event.clusterCount>1?" · +"+(event.clusterCount-1):"");range.title=timeRange+" — "+eventLabel;range.setAttribute("aria-label",timeRange+" — "+eventLabel);
    const rangeLabel=document.createElement("span");rangeLabel.className="timeline-range-label";rangeLabel.textContent=event.title;range.append(rangeLabel);
    range.addEventListener("click",()=>{activeTimelineEnd=end;seekVideoTo(start);$("#videoPreview").play().catch(()=>{});});track.append(range);
   });
@@ -870,7 +882,6 @@ async function extractFrameIntelligence(file){
    }
    shown=cursor+nextText.length;
    element.querySelectorAll("li").forEach(item=>item.classList.toggle("has-typed-content",!!item.textContent.trim()));
-   chatBox.scrollTop=chatBox.scrollHeight;
    const last=nextText.slice(-1);
    let delay=18+Math.random()*34;
    if(/[.!?…]/.test(last))delay+=110+Math.random()*150;
@@ -881,7 +892,6 @@ async function extractFrameIntelligence(file){
   }
   element.querySelectorAll("li").forEach(item=>item.classList.add("has-typed-content"));
   element.classList.remove("is-typing");
-  chatBox.scrollTop=chatBox.scrollHeight;
  }
  function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
