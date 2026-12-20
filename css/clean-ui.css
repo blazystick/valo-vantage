@@ -371,3 +371,17 @@ footer{letter-spacing:0}
 @media(prefers-reduced-motion:reduce){
   .header-button,.analyze-button{transition:none}
 }
+
+
+/* Chat: restrained layout, without assistant-style decoration. */
+.chat-title-wrap h2{margin:0!important;font-size:17px!important;font-weight:600!important;letter-spacing:0!important}
+.chat-topline{padding-bottom:12px!important;border-bottom:1px solid #303638!important}
+.personality-setup-overlay{background:rgba(8,10,11,.76)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.personality-setup-panel{width:min(100%,390px)!important;padding:22px!important;border:1px solid #3b4245!important;border-radius:6px!important;background:#191d1f!important;box-shadow:0 12px 32px rgba(0,0,0,.24)!important}
+.personality-setup-panel h3{font-size:17px!important;font-weight:600!important;letter-spacing:0!important}
+.personality-setup-panel>p{margin:7px 0 16px!important;font-size:12px!important;line-height:1.5!important}
+.personality-setup-choices{gap:8px!important}
+.personality-setup-choices button{min-height:76px!important;padding:12px!important;border-radius:5px!important;background:#222729!important;box-shadow:none!important}
+.personality-setup-choices button strong{font-size:13px!important;font-weight:600!important}
+.personality-setup-choices button span{font-size:11px!important;line-height:1.4!important}
+@media(max-width:520px){.personality-setup-panel{padding:18px!important}.personality-setup-choices{grid-template-columns:1fr!important}.personality-setup-choices button{min-height:64px!important}}
