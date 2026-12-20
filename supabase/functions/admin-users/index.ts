@@ -550,21 +550,26 @@ Deno.serve(async (req) => {
     if (targetAdmin) return json({ error: "Admin accounts cannot be banned or deleted from this panel." }, 403);
 
     if (action === "ban") {
-      const hasDuration = body.durationHours !== undefined && body.durationHours !== null;
+      const hasDuration = (body.durationMinutes !== undefined && body.durationMinutes !== null)
+        || (body.durationHours !== undefined && body.durationHours !== null);
       const hasReason = body.reason !== undefined;
       if (!hasDuration && !hasReason) return json({ error: "Choose whether to change the ban duration or reason." }, 400);
       const reason = hasReason ? String(body.reason || "").trim().slice(0, 500) : null;
       let bannedUntil: string | null = null;
+      let durationMinutes = 0;
       if (hasDuration) {
-        const hours = Number(body.durationHours);
-        if (!Number.isFinite(hours) || hours < 1 || hours > 876000) {
-          return json({ error: "Ban duration must be between 1 hour and 100 years." }, 400);
+        durationMinutes = body.durationMinutes !== undefined && body.durationMinutes !== null
+          ? Number(body.durationMinutes)
+          : Number(body.durationHours) * 60;
+        if (!Number.isFinite(durationMinutes) || durationMinutes < 1 || durationMinutes > 52560000) {
+          return json({ error: "Ban duration must be between 1 minute and 100 years." }, 400);
         }
+        durationMinutes = Math.floor(durationMinutes);
         const { data: updated, error } = await adminClient.auth.admin.updateUserById(targetUserId, {
-          ban_duration: `${Math.floor(hours)}h`,
+          ban_duration: `${durationMinutes}m`,
         });
         if (error) return json({ error: error.message }, 400);
-        bannedUntil = updated.user?.banned_until || new Date(Date.now() + Math.floor(hours) * 3600000).toISOString();
+        bannedUntil = updated.user?.banned_until || new Date(Date.now() + durationMinutes * 60000).toISOString();
       } else {
         const { data: current, error } = await adminClient.auth.admin.getUserById(targetUserId);
         if (error) return json({ error: error.message }, 400);
@@ -583,7 +588,7 @@ Deno.serve(async (req) => {
         reason: finalReason,
         details: {
           ...(latestAction?.action === "ban" && latestAction.details && typeof latestAction.details === "object" ? latestAction.details : {}),
-          ...(hasDuration ? { duration_hours: Math.floor(Number(body.durationHours)) } : {}),
+          ...(hasDuration ? { duration_minutes: durationMinutes, duration_hours: durationMinutes / 60 } : {}),
           banned_until: bannedUntil,
         },
       };
