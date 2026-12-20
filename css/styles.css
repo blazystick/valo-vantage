@@ -941,10 +941,12 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){#adminUsageView .quota-track span{transition:none}}
 
 /* Clear, easy-to-hit timeline event ranges */
-.timeline-range{position:absolute;z-index:3;height:12px;min-width:12px;transform:translateY(-50%);padding:0;border:0;border-radius:4px;background:rgba(255,70,85,.58);box-shadow:inset 0 0 0 1px rgba(255,150,158,.5);cursor:pointer;pointer-events:auto;transition:height .12s,background .12s,filter .12s}
-.timeline-range.combat-range{background:rgba(255,70,85,.62)}
-.timeline-range.round-range{background:rgba(210,216,220,.48);box-shadow:inset 0 0 0 1px rgba(240,244,246,.4)}
-.timeline-range:hover,.timeline-range:focus-visible{height:18px;filter:brightness(1.25);z-index:5;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.timeline-range{position:absolute;z-index:3;height:7px;min-width:8px;padding:0;border:0;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24);cursor:pointer;pointer-events:auto;transition:filter .12s,opacity .12s}
+.timeline-range.importance-4{background:#f04452;box-shadow:inset 0 0 0 1px rgba(255,190,195,.7)}
+.timeline-range.importance-3{background:#f28a38;box-shadow:inset 0 0 0 1px rgba(255,210,160,.65)}
+.timeline-range.importance-2{background:#d6b94c;box-shadow:inset 0 0 0 1px rgba(255,237,170,.6)}
+.timeline-range.importance-1{background:#89949b;box-shadow:inset 0 0 0 1px rgba(220,230,235,.45)}
+.timeline-range:hover,.timeline-range:focus-visible{height:10px;filter:brightness(1.25);z-index:5;outline:1px solid rgba(255,255,255,.85);outline-offset:1px}
 .timeline-range-label{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);display:none;max-width:150px;padding:4px 6px;border-radius:4px;background:#171a1b;color:#fff;font-size:10px;white-space:nowrap;pointer-events:none}
 .timeline-range:hover .timeline-range-label,.timeline-range:focus-visible .timeline-range-label{display:block}
 .setup-note[hidden]{display:none!important}
