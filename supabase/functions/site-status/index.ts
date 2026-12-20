@@ -48,12 +48,17 @@ Deno.serve(async (req) => {
       });
       if (userResponse.ok) {
         const user = await userResponse.json();
-        if (user?.id) {\n          const userId = String(user.id);\n          isAdmin = (await isSiteAdmin(supabaseUrl, userId)) === true;\n          if (!isAdmin) accountBan = await readAccountBan(supabaseUrl, userId);\n        }
+        if (user?.id) {
+          const userId = String(user.id);
+          isAdmin = (await isSiteAdmin(supabaseUrl, userId)) === true;
+          if (!isAdmin) accountBan = await readAccountBan(supabaseUrl, userId);
+        }
       }
     } catch {
       isAdmin = false;
     }
   }
 
-  if (accountBan === "unavailable") return json({ error: "Account access could not be verified." }, 503);\n  return json({ maintenanceEnabled, isAdmin, accountBan: accountBan || null });
+  if (accountBan === "unavailable") return json({ error: "Account access could not be verified." }, 503);
+  return json({ maintenanceEnabled, isAdmin, accountBan: accountBan || null });
 });
