@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
     }
-    if (username.toLowerCase() === password.toLowerCase()) {
+    if (action === "register" && username.toLowerCase() === password.toLowerCase()) {
       return json({ code: "USERNAME_PASSWORD_MATCH", error: "Kullanıcı adı ve şifre aynı olamaz." }, 400);
     }
     if (action === "register") {
