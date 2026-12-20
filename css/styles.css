@@ -1307,8 +1307,7 @@ body.maintenance-active > #authModal:not([hidden]){
 /* Account ban access gate */
 body.account-banned{overflow:hidden}
 body.account-banned > :not(#accountBanScreen){
-  visibility:hidden!important;
-  pointer-events:none!important;
+  display:none!important;
 }
 #accountBanScreen{
   position:fixed;inset:0;z-index:100020;display:grid;place-items:center;
@@ -1335,6 +1334,4 @@ body.account-banned > :not(#accountBanScreen){
 .account-ban-details>div+div{border-top:1px solid #293033}
 .account-ban-details span{color:#899599}
 .account-ban-details strong{color:#e4e8e8;text-align:right;font-weight:600;overflow-wrap:anywhere}
-.account-ban-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:20px}
-.account-ban-actions button{min-height:39px;padding:0 18px;border-radius:5px;font-size:11px;font-weight:600}
 @media(max-width:520px){.account-ban-card{padding:30px 22px}#accountBanTitle{font-size:21px}.account-ban-details>div{align-items:flex-start;flex-direction:column;gap:4px}.account-ban-details strong{text-align:left}}
