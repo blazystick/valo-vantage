@@ -1251,7 +1251,7 @@ async function extractFrameIntelligence(file){
   $("#usernameEditForm").hidden=true;$("#passwordEditForm").hidden=true;
   $("#accountMessage").textContent="";
   $("#editUsernameInput").value=currentAuthUser?.user_metadata?.username||"";
-  $("#oldPasswordInput").value="";$("#newPasswordInput").value="";$("#repeatPasswordInput").value="";
+  $("#oldPasswordInput").value="";$("#newPasswordInput").value="";$("#repeatPasswordInput").value="";$("#usernameChangePassword").value="";
  }
  $("#signedInLabel").addEventListener("click",openAccountDropdown);
  $("#editUsernameButton").addEventListener("click",()=>{
@@ -1269,8 +1269,13 @@ async function extractFrameIntelligence(file){
   const newUsername=$("#editUsernameInput").value.trim();
   if(!/^[A-Za-z0-9_]{3,20}$/.test(newUsername)){showAccountMessage(t("usernameInvalid"),true);return;}
   if(newUsername.toLowerCase()===oldUsername.toLowerCase()){resetAccountEditor();return;}
+  const currentPassword=$("#usernameChangePassword").value;
+  if(!currentPassword){showAccountMessage(lang==="tr"?"Devam etmek için mevcut şifreni gir.":"Enter your current password to continue.",true);return;}
+  if(newUsername.toLowerCase()===currentPassword.toLowerCase()){showAccountMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return;}
   setAccountBusy(true);
   try{
+   const {error:verifyError}=await supabaseClient.auth.signInWithPassword({email:currentAuthUser.email,password:currentPassword});
+   if(verifyError){showAccountMessage(lang==="tr"?"Mevcut şifre hatalı.":"Current password is incorrect.",true);return;}
    const {data:profileData,error:profileError}=await supabaseClient.from("profiles").update({username:newUsername}).eq("id",currentAuthUser.id).select("id");
    if(profileError)throw profileError;
    if(!profileData?.length)throw new Error("Profile update was not permitted.");
