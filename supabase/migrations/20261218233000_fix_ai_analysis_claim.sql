@@ -1,7 +1,3 @@
--- Fix first-claim handling for idempotent video analysis requests.
--- The previous function inserted a new row with status=processing, then immediately
--- interpreted that same new row as an already-running request. That prevented
--- every fresh analysis from ever reaching Gemini.
 
 create or replace function public.claim_ai_request(p_key text, p_action text)
 returns jsonb
@@ -31,7 +27,6 @@ begin
 
   get diagnostics v_inserted = row_count;
 
-  -- A row inserted by this call is now owned by this request.
   if v_inserted = 1 then
     return jsonb_build_object('status', 'claimed');
   end if;
