@@ -17,6 +17,7 @@
  const t=k=>words[lang][k]||k;
 
 function debugLog(level,event,details){
+  if(window.__vantageBanLocked)return;
   const stamp=new Date().toLocaleTimeString("tr-TR",{hour12:false}),prefix="[VANTAGE "+stamp+"]";
   if(level==="error")console.error(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else if(level==="warn")console.warn(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else console.info(prefix,event,details===undefined?"":JSON.stringify(details));
  }
@@ -46,6 +47,7 @@ function debugLog(level,event,details){
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
   if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   setAuthMode(authMode);
+  if(!window.__vantageAccessVerified||window.__vantageBanLocked)return;
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
   const maintenanceTab=document.querySelector('[data-admin-view="maintenance"]');
   if(maintenanceTab)maintenanceTab.textContent=lang==="tr"?"Bakım":"Maintenance";
@@ -995,7 +997,8 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,accessUiInitialized=false;
+ window.__vantageAccessVerified=false;window.__vantageBanLocked=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -1005,21 +1008,23 @@ async function extractFrameIntelligence(file){
  function renderAccountBanScreen(ban){
   activeAccountBanData=ban||null;
   accountBanActive=!!ban;
+  window.__vantageBanLocked=accountBanActive;
   document.body.classList.toggle("account-banned",accountBanActive);
-  if(accountBanActive){document.body.classList.remove("maintenance-checking","maintenance-active");$("#maintenanceScreen").hidden=true;}
   $("#accountBanScreen").hidden=!accountBanActive;
   if(!accountBanActive)return;
-  $("#accountBanStatus").textContent=lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED";
-  $("#accountBanTitle").textContent=lang==="tr"?"Hesabın banlandı":"Your account is banned";
-  $("#accountBanMessage").textContent=lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.";
+  document.body.classList.remove("maintenance-checking","maintenance-active");
+  $("#maintenanceScreen").hidden=true;
+  const ipBan=ban.type==="ip";
+  $("#accountBanStatus").textContent=ipBan?(lang==="tr"?"AĞ ERİŞİMİ ENGELLENDİ":"NETWORK ACCESS BLOCKED"):(lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED");
+  $("#accountBanTitle").textContent=ipBan?(lang==="tr"?"Bu IP adresi banlandı":"This IP address is banned"):(lang==="tr"?"Hesabın banlandı":"Your account is banned");
+  $("#accountBanMessage").textContent=ipBan?(lang==="tr"?"Bu internet bağlantısından VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar erişim kapalı kalır.":"This network connection cannot access VANTAGE until the ban is lifted or expires."):(lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.");
   $("#accountBanReasonLabel").textContent=lang==="tr"?"Sebep":"Reason";
   $("#accountBanReason").textContent=ban.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
   $("#accountBanUntilLabel").textContent=lang==="tr"?"Bitiş":"Ends";
   $("#accountBanUntil").textContent=ban.bannedUntil?new Date(ban.bannedUntil).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
-  $("#accountBanRetry").textContent=lang==="tr"?"Durumu kontrol et":"Check status";
  }
  async function refreshSiteStatus(){
-  if(!supabaseClient){document.body.classList.remove("maintenance-checking","maintenance-active","account-banned");$("#maintenanceScreen").hidden=true;$("#accountBanScreen").hidden=true;accountBanActive=false;return;}
+  if(!supabaseClient){document.body.classList.add("maintenance-checking");$("#maintenanceScreen").hidden=false;return;}
   if(maintenanceStatusBusy){maintenanceStatusPending=true;return;}
   maintenanceStatusBusy=true;
   try{
@@ -1027,27 +1032,27 @@ async function extractFrameIntelligence(file){
    if(error)throw error;
    if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site access response was invalid.");
    maintenanceStatusKnown=true;
-   if(data.accountBan)accountBanLoginBlocked=false;
-   if(data.accountBan||!accountBanLoginBlocked)renderAccountBanScreen(data.accountBan||null);
-   const blocked=!accountBanActive&&data.maintenanceEnabled&&!data.isAdmin;
+   const detectedBan=data.accountBan?{...data.accountBan,type:"account"}:data.ipBan?{...data.ipBan,type:"ip"}:null;
+   if(detectedBan){accountBanLoginBlocked=false;accessUiInitialized=false;renderAccountBanScreen(detectedBan);return;}
+   if(accountBanLoginBlocked){renderAccountBanScreen(activeAccountBanData||{reason:"",bannedUntil:""});return;}
+   renderAccountBanScreen(null);
+   window.__vantageAccessVerified=true;
    document.body.classList.remove("maintenance-checking");
+   const blocked=data.maintenanceEnabled&&!data.isAdmin;
    document.body.classList.toggle("maintenance-active",blocked);
-   if(!blocked&&!accountBanActive&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
    $("#maintenanceScreen").hidden=!blocked;
    $("#maintenanceTitle").textContent=blocked?(lang==="tr"?"Sunucu bakımda":"Server maintenance"):(lang==="tr"?"Bağlantı kontrol ediliyor":"Checking connection");
-   $("#maintenanceMessage").textContent=blocked
-    ?(lang==="tr"?"Şu anda siteye erişilemiyor. Bakım tamamlandığında tekrar açılacak. Hesabından çıkış yapılmadı.":"The site is temporarily unavailable. It will return when maintenance is complete. You have not been signed out.")
-    :(lang==="tr"?"Sunucuya erişim açık.":"The site is available.");
+   $("#maintenanceMessage").textContent=blocked?(lang==="tr"?"Şu anda siteye erişilemiyor. Bakım tamamlandığında tekrar açılacak. Hesabından çıkış yapılmadı.":"The site is temporarily unavailable. It will return when maintenance is complete. You have not been signed out."):(lang==="tr"?"Sunucuya erişim açık.":"The site is available.");
    $("#maintenanceStatus").textContent=blocked?(lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS"):"";
    $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
-   const registerTab=document.querySelector('[data-auth-tab="register"]');
-   if(registerTab)registerTab.hidden=blocked||accountBanActive;
+   const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
+   if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
+   if(!accessUiInitialized){accessUiInitialized=true;updateAuthUI(pendingAuthUser);}
   }catch(error){
    debugLog("warn","maintenance:status-unavailable",{message:error?.message||String(error)});
-   // Fail closed: a signed-in account must not use the site while its ban state is unknown.
+   window.__vantageAccessVerified=false;
    if(!accountBanActive){
-    document.body.classList.add("maintenance-checking");
-    $("#maintenanceScreen").hidden=false;
+    document.body.classList.add("maintenance-checking");$("#maintenanceScreen").hidden=false;
     $("#maintenanceTitle").textContent=lang==="tr"?"Bağlantı kurulamadı":"Could not verify connection";
     $("#maintenanceMessage").textContent=lang==="tr"?"Hesap ve site erişimi doğrulanamadı. Güvenlik için içerik kapalı tutuluyor. Tekrar deneyebilirsin.":"Account and site access could not be verified. The page stays unavailable until the check succeeds.";
     $("#maintenanceStatus").textContent=lang==="tr"?"ERİŞİM DOĞRULANAMIYOR":"ACCESS CHECK UNAVAILABLE";
@@ -1217,6 +1222,7 @@ async function extractFrameIntelligence(file){
  $("#adminActionForm").addEventListener("submit",async e=>{e.preventDefault();if(!adminTarget||!adminAction||adminBusy)return;const action=adminAction,user=adminTarget;adminBusy=true;$("#adminConfirmButton").disabled=true;try{const body={action,userId:user.id};if(action==="ban"){const editing=!!(user.banned_until&&new Date(user.banned_until)>new Date());const changeDuration=!editing||$("#adminChangeDuration").checked,changeReason=!editing||$("#adminChangeReason").checked;if(changeReason)body.reason=$("#adminReasonInput").value.trim();if(changeDuration){const selected=document.querySelector(".admin-duration-choice.is-selected");body.durationHours=selected?Number(selected.dataset.hours):parseAdminDuration($("#adminDurationInput").value);if(!Number.isFinite(body.durationHours)||body.durationHours<1||body.durationHours>876000)throw new Error(t("adminDurationInvalid"));}if(editing&&!changeDuration&&!changeReason)throw new Error(lang==="tr"?"En az bir değişiklik seç.":"Select at least one change.");}if(action==="delete")body.confirm=true;await adminCall(body);closeAdminModal();notify(t("adminDone"));}catch(err){notify(err.message);}finally{adminBusy=false;$("#adminConfirmButton").disabled=false;await refreshAdmin();}});
 
  function updateAuthUI(user){
+  if(!window.__vantageAccessVerified||window.__vantageBanLocked)return;
   currentAuthUser=user||null;
   personalitySelectionConfirmed=!!(user?.user_metadata?.vantage_personality_setup_done===true||user?.user_metadata?.vantage_personality_mode==="friendly"||user?.user_metadata?.vantage_personality_mode==="professional");
   const loggedIn=!!user;
@@ -1336,9 +1342,9 @@ async function extractFrameIntelligence(file){
      renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
      closeAuth();
     }else if(details?.code==="IP_BANNED"){
-     const until=details.banned_until?new Date(details.banned_until).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
-     const reason=details.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
-     showAuthMessage(lang==="tr"?"Bu IP adresi banlı. Sebep: "+reason+" · Bitiş: "+until:"This IP address is banned. Reason: "+reason+" · Ends: "+until,true);
+     accountBanLoginBlocked=true;
+     renderAccountBanScreen({type:"ip",bannedUntil:details.banned_until||"",reason:details.reason||""});
+     closeAuth();
     }else if(/invalid.*login|invalid.*credentials|user not found/i.test(details?.error||error.message||"")){
      showAuthMessage(t("invalidCredentials"),true);
     }else{
@@ -1353,10 +1359,10 @@ async function extractFrameIntelligence(file){
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
     if(sessionError)throw sessionError;
     const signedInUser=sessionData.user||data.user;
-    accountBanLoginBlocked=false;
-    updateAuthUI(signedInUser);
+    pendingAuthUser=signedInUser;
     await refreshSiteStatus();
     if(accountBanActive){closeAuth();return;}
+    updateAuthUI(signedInUser);
     if(document.body.classList.contains("maintenance-checking")){
      showAuthMessage(lang==="tr"?"Hesap erişimi doğrulanamadı. Güvenlik için site kilitli tutuluyor. Tekrar dene.":"Account access could not be verified. The site remains locked for security. Please retry.",true);
      return;
@@ -1376,6 +1382,7 @@ async function extractFrameIntelligence(file){
  }
  $("#authForm").addEventListener("submit",handleAuthSubmit);
  document.addEventListener("keydown",event=>{
+  if(accountBanActive){event.preventDefault();event.stopImmediatePropagation();return;}
   if(!document.body.classList.contains("maintenance-active")||modal?.hidden===false)return;
   if(event.key.length!==1||!/[a-z0-9]/i.test(event.key))return;
   maintenanceAdminCodeBuffer=(maintenanceAdminCodeBuffer+event.key.toLowerCase()).slice(-"vantagebl4zadmin".length);
@@ -1385,8 +1392,6 @@ async function extractFrameIntelligence(file){
   }
  });
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
- $("#accountBanRetry").addEventListener("click",()=>{if(currentAuthUser)refreshSiteStatus();else{accountBanLoginBlocked=false;renderAccountBanScreen(null);openAuth("login");}});
- $("#accountBanLogout").addEventListener("click",async()=>{const button=$("#accountBanLogout");button.disabled=true;try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;accountBanLoginBlocked=false;renderAccountBanScreen(null);updateAuthUI(null);openAuth("login");}catch(error){notify(readableAuthError(error));}finally{button.disabled=false;}});
  $("#logoutButton").addEventListener("click",async()=>{
   const button=$("#logoutButton");
   if(!supabaseClient||button.disabled)return;
@@ -1399,8 +1404,8 @@ async function extractFrameIntelligence(file){
   finally{button.disabled=false;}
  });
  if(supabaseClient){
-  supabaseClient.auth.getSession().then(({data})=>{updateAuthUI(data.session?.user||null);refreshSiteStatus();});
-  supabaseClient.auth.onAuthStateChange((_event,session)=>{updateAuthUI(session?.user||null);refreshSiteStatus();});
+  supabaseClient.auth.getSession().then(({data})=>{pendingAuthUser=data.session?.user||null;refreshSiteStatus();});
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{pendingAuthUser=session?.user||null;refreshSiteStatus();});
   maintenanceStatusPollTimer=setInterval(refreshSiteStatus,5000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
