@@ -1,5 +1,3 @@
--- VANTAGE Smart Security: atomic, idempotent video-analysis job claims.
--- Run this migration in the Supabase SQL Editor before deploying the matching Edge Function.
 
 alter table public.video_analysis_jobs
   add column if not exists status text not null default 'pending',
