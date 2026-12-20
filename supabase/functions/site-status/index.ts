@@ -5,6 +5,18 @@ async function hashIp(ip: string, secret: string): Promise<string> {
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
   return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+function tokenSubject(token: string): string {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return "";
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+    const subject = JSON.parse(decoded)?.sub;
+    return typeof subject === "string" && /^[0-9a-f-]{36}$/i.test(subject) ? subject : "";
+  } catch {
+    return "";
+  }
+}
 function requestIp(req: Request): string {
   const chain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
   return (chain?.at(-1) || req.headers.get("x-real-ip") || "").trim().toLowerCase();
@@ -61,7 +73,19 @@ Deno.serve(async (req) => {
     } catch {
       return json({ error: "Account session could not be verified." }, 503);
     }
-    if (!userResponse.ok) return json({ error: "Your session is invalid." }, 401);
+    if (!userResponse.ok) {
+      const token = authorization.slice(7).trim();
+      const subject = tokenSubject(token);
+      if (subject) {
+        const rejectedTokenBan = await readAccountBan(supabaseUrl, subject);
+        if (rejectedTokenBan.status === "banned") {
+          accountBan = { bannedUntil: rejectedTokenBan.bannedUntil, reason: rejectedTokenBan.reason };
+          return json({ maintenanceEnabled, isAdmin: false, accountBan, ipBan: null });
+        }
+        if (rejectedTokenBan.status === "unavailable") return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Account access could not be verified." }, 503);
+      }
+      return json({ error: "Your session is invalid." }, 401);
+    }
     const user = await userResponse.json();
     if (!user?.id) return json({ error: "Account could not be verified." }, 401);
 
