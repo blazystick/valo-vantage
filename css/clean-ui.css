@@ -385,3 +385,7 @@ footer{letter-spacing:0}
 .personality-setup-choices button strong{font-size:13px!important;font-weight:600!important}
 .personality-setup-choices button span{font-size:11px!important;line-height:1.4!important}
 @media(max-width:520px){.personality-setup-panel{padding:18px!important}.personality-setup-choices{grid-template-columns:1fr!important}.personality-setup-choices button{min-height:64px!important}}
+
+
+/* Keep the plus glyph visible on the simplified New Chat button. */
+.chat-sidebar .new-chat-button>span.icon-plus,.chat-top-actions .new-chat-button>span.icon-plus{width:16px!important;height:16px!important;display:inline-block!important;flex:0 0 16px!important;background-color:currentColor!important;}
