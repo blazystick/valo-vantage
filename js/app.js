@@ -1002,6 +1002,7 @@ async function extractFrameIntelligence(file){
  function renderAccountBanScreen(ban){
   accountBanActive=!!ban;
   document.body.classList.toggle("account-banned",accountBanActive);
+  if(accountBanActive){document.body.classList.remove("maintenance-checking","maintenance-active");$("#maintenanceScreen").hidden=true;}
   $("#accountBanScreen").hidden=!accountBanActive;
   if(!accountBanActive)return;
   $("#accountBanStatus").textContent=lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED";
