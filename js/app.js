@@ -395,8 +395,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    for(const item of Array.isArray(analysis.editSegments)?analysis.editSegments:[])merged.editSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
    for(const item of Array.isArray(analysis.playerPovSegments)?analysis.playerPovSegments:[])merged.playerPovSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
    for(const item of Array.isArray(analysis.rounds)?analysis.rounds:[])addUnique(merged.rounds,shift(item,offset,["startSeconds","endSeconds"]),"startSeconds","number");
-   for(const item of Array.isArray(analysis.combatEncounters)?analysis.combatEncounters:[])addUnique(merged.combatEncounters,shift(item,offset,["timestampSeconds"]),"timestampSeconds","title");
-   for(const item of Array.isArray(analysis.mistakes)?analysis.mistakes:[])addUnique(merged.mistakes,shift(item,offset,["timestampSeconds"]),"timestampSeconds","title");
+   for(const item of Array.isArray(analysis.combatEncounters)?analysis.combatEncounters:[])addUnique(merged.combatEncounters,shift(item,offset,["timestampSeconds","startSeconds","endSeconds"]),"timestampSeconds","title");
+   for(const item of Array.isArray(analysis.mistakes)?analysis.mistakes:[])addUnique(merged.mistakes,shift(item,offset,["timestampSeconds","startSeconds","endSeconds"]),"timestampSeconds","title");
    if(analysis.limitations)merged.limitations+=(merged.limitations?" ":"")+analysis.limitations;
    if(analysis.spectator?.mode==="mixed"||(analysis.spectator?.mode==="player"&&merged.spectator.mode==="spectator")||(analysis.spectator?.mode==="spectator"&&merged.spectator.mode==="player"))merged.spectator={...analysis.spectator,mode:"mixed"};else if(analysis.spectator?.mode==="player"||analysis.spectator?.mode==="spectator"||merged.spectator.mode==="unknown"&&analysis.spectator)merged.spectator={...analysis.spectator};
    if(analysis.videoType==="practice_range")merged.videoType="practice_range";else if(analysis.videoType==="montage_or_highlight")merged.videoType="montage_or_highlight";else if(analysis.videoType==="lightly_edited_gameplay"&&merged.videoType==="full_gameplay")merged.videoType="lightly_edited_gameplay";
@@ -503,19 +503,21 @@ async function extractFrameIntelligence(file){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
   const track=$("#timelineTrack");track.classList.remove("is-uploading");track.replaceChildren();
   const events=[];
-  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Çatışma "+(index+1)),kind:"combat"}));
-  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,title:event.title||("Hata "+(index+1)),kind:"mistake"}));
-  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,title:"Round "+round.number,kind:"round"}));
+  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Çatışma "+(index+1)),kind:"combat"}));
+  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Hata "+(index+1)),kind:"mistake"}));
+  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,startSec:Number(round.startSeconds),endSec:Number(round.endSeconds),title:"Round "+round.number,kind:"round"}));
   const duration=Math.max(1,$("#videoPreview").duration||1);
   events.sort((a,b)=>a.sec-b.sec).forEach((event,index)=>{
    if(!Number.isFinite(event.sec)||event.sec<0)return;
    const range=document.createElement("button");range.type="button";range.className="timeline-range "+(event.kind==="combat"?"combat-range":event.kind==="round"?"round-range":"mistake-range");
-   const spanSeconds=Math.max(3,Math.min(7,duration*0.018)),start=Math.max(0,event.sec-spanSeconds/2),end=Math.min(duration,event.sec+spanSeconds/2);
+   const fallbackSpan=Math.max(3,Math.min(7,duration*0.018));
+   const rawStart=Number.isFinite(event.startSec)?event.startSec:event.sec-fallbackSpan/2,rawEnd=Number.isFinite(event.endSec)?event.endSec:event.sec+fallbackSpan/2;
+   const start=Math.max(0,Math.min(duration,Math.min(rawStart,rawEnd))),end=Math.max(start+0.5,Math.min(duration,Math.max(rawStart,rawEnd)));
    const left=Math.max(0,Math.min(100,start/duration*100)),width=Math.max(1.8,Math.min(100-left,(end-start)/duration*100));
    range.style.left=left+"%";range.style.width=width+"%";range.style.top=(index%2===0?"50%":"32%");
-   range.title=formatClock(event.sec)+" — "+event.title;range.setAttribute("aria-label",formatClock(event.sec)+" — "+event.title);
+   const timeRange=formatClock(start)+" – "+formatClock(end);range.title=timeRange+" — "+event.title;range.setAttribute("aria-label",timeRange+" — "+event.title);
    const rangeLabel=document.createElement("span");rangeLabel.className="timeline-range-label";rangeLabel.textContent=event.title;range.append(rangeLabel);
-   range.addEventListener("click",()=>{seekVideoTo(event.sec);$("#videoPreview").play().catch(()=>{});});track.append(range);
+   range.addEventListener("click",()=>{seekVideoTo(start);$("#videoPreview").play().catch(()=>{});});track.append(range);
   });
   if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
  }
