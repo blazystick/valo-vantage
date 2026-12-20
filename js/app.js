@@ -992,7 +992,7 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -1022,7 +1022,8 @@ async function extractFrameIntelligence(file){
    if(error)throw error;
    if(typeof data?.maintenanceEnabled!=="boolean"||!("accountBan" in data))throw new Error("Site access response was invalid.");
    maintenanceStatusKnown=true;
-   renderAccountBanScreen(data.accountBan||null);
+   if(data.accountBan)accountBanLoginBlocked=false;
+   if(data.accountBan||!accountBanLoginBlocked)renderAccountBanScreen(data.accountBan||null);
    const blocked=!accountBanActive&&data.maintenanceEnabled&&!data.isAdmin;
    document.body.classList.remove("maintenance-checking");
    document.body.classList.toggle("maintenance-active",blocked);
@@ -1326,7 +1327,9 @@ async function extractFrameIntelligence(file){
     let details=null;
     try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
     if(details?.code==="ACCOUNT_BANNED"){
-     showAuthMessage(details?.error|| (lang==="tr"?"Bu hesap banlı.":"This account is banned."),true);
+     accountBanLoginBlocked=true;
+     renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
+     closeAuth();
     }else if(details?.code==="IP_BANNED"){
      const until=details.banned_until?new Date(details.banned_until).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
      const reason=details.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
@@ -1343,6 +1346,7 @@ async function extractFrameIntelligence(file){
     if(sessionError)throw sessionError;
     const signedInUser=sessionData.user||data.user;
     if(action==="login"){
+     accountBanLoginBlocked=false;
      updateAuthUI(signedInUser);
      await refreshSiteStatus();
      if(accountBanActive){closeAuth();return;}
@@ -1375,7 +1379,7 @@ async function extractFrameIntelligence(file){
   }
  });
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
- $("#accountBanRetry").addEventListener("click",refreshSiteStatus);
+ $("#accountBanRetry").addEventListener("click",()=>{if(currentAuthUser)refreshSiteStatus();else{accountBanLoginBlocked=false;renderAccountBanScreen(null);openAuth("login");}});
  $("#logoutButton").addEventListener("click",async()=>{
   const button=$("#logoutButton");
   if(!supabaseClient||button.disabled)return;
