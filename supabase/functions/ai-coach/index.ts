@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const action = String(body.action || "");
     const language = body.language === "en" ? "English" : "Turkish";
     const personalityMode = body.personalityMode === "professional" ? "professional" : "friendly";
-    if (!["chat", "analyze-frames"].includes(action)) return json({ error: "Unsupported AI action." }, 400);
+    if (!["chat", "analyze-frames", "file-status", "delete-file", "analyze-video", "classify-video", "synthesize-analysis"].includes(action)) return json({ error: "Unsupported AI action." }, 400);
     if (action === "chat") {
       const limitResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_ai_chat_rate_limit", {
         method: "POST",
