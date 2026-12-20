@@ -997,7 +997,7 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,accessUiInitialized=false;
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,accessUiInitialized=false,renderedAuthUserId=null;
  window.__vantageAccessVerified=false;window.__vantageBanLocked=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1047,7 +1047,10 @@ async function extractFrameIntelligence(file){
    $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
    const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
    if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
-   if(!accessUiInitialized){accessUiInitialized=true;updateAuthUI(pendingAuthUser);}
+   const nextAuthUserId=pendingAuthUser?.id||null;
+   if(!accessUiInitialized||renderedAuthUserId!==nextAuthUserId){
+    accessUiInitialized=true;renderedAuthUserId=nextAuthUserId;updateAuthUI(pendingAuthUser);
+   }
   }catch(error){
    debugLog("warn","maintenance:status-unavailable",{message:error?.message||String(error)});
    window.__vantageAccessVerified=false;
