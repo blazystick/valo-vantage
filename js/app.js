@@ -459,6 +459,8 @@ async function extractFrameIntelligence(file){
     if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
     const sec=Math.min(Math.max(0,duration-0.02),second);
     if(Math.abs(video.currentTime-sec)>0.01){const seeked=waitFor("seeked");video.currentTime=sec;await seeked;}
+    // Keep the visible preview and timeline aligned with the second currently being scanned.
+    updateUploadTimeline(second+1,totalSeconds);
     scanContext.drawImage(video,0,0,192,108);
     const pixels=scanContext.getImageData(0,0,192,108).data;
     let totalDiff=0,centerDiff=0,redPixels=0,centerSamples=0;
