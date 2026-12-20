@@ -1345,9 +1345,9 @@ async function extractFrameIntelligence(file){
      renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
      closeAuth();
     }else if(details?.code==="IP_BANNED"){
-     accountBanLoginBlocked=true;
      renderAccountBanScreen({type:"ip",bannedUntil:details.banned_until||"",reason:details.reason||""});
      closeAuth();
+     refreshSiteStatus();
     }else if(/invalid.*login|invalid.*credentials|user not found/i.test(details?.error||error.message||"")){
      showAuthMessage(t("invalidCredentials"),true);
     }else{
