@@ -92,7 +92,6 @@ export async function generateContentWithFreeFallback(
 
       if (response.ok) {
         console.info("[VANTAGE][Gemini] " + label + " başarılı. model=" + model);
-        // Best-effort server-side telemetry. A logging failure must never fail the AI request.
         const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
         const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
         if (supabaseUrl && serviceRoleKey) {
