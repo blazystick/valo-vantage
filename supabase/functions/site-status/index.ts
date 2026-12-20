@@ -1,5 +1,15 @@
 import { isSiteAdmin, readAccountBan, readMaintenanceEnabled } from "../_shared/maintenance.ts";
 
+async function hashIp(ip: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function requestIp(req: Request): string {
+  const chain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
+  return (chain?.at(-1) || req.headers.get("x-real-ip") || "").trim().toLowerCase();
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
   "Vary": "Origin",
@@ -39,6 +49,7 @@ Deno.serve(async (req) => {
 
   let isAdmin = false;
   let accountBan: { bannedUntil: string; reason: string } | null = null;
+  let ipBan: { bannedUntil: string | null; reason: string } | null = null;
   const authorization = req.headers.get("Authorization") || "";
   if (authorization.startsWith("Bearer ")) {
     let userResponse: Response;
@@ -61,8 +72,29 @@ Deno.serve(async (req) => {
     if (banCheck.status === "banned") {
       accountBan = { bannedUntil: banCheck.bannedUntil, reason: banCheck.reason };
     }
-    isAdmin = (await isSiteAdmin(supabaseUrl, String(user.id))) === true;
+    const adminStatus = await isSiteAdmin(supabaseUrl, String(user.id));
+    if (adminStatus === null) return json({ error: "Account role could not be verified." }, 503);
+    isAdmin = adminStatus;
   }
 
-  return json({ maintenanceEnabled, isAdmin, accountBan });
+  if (!isAdmin) {
+    const ip = requestIp(req);
+    const hashSecret = Deno.env.get("IP_HASH_SECRET") || "";
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!hashSecret || !serviceRoleKey) return json({ error: "Network access could not be verified." }, 503);
+    if (ip) {
+      const ipHash = await hashIp(ip, hashSecret);
+      const banResponse = await fetch(
+        supabaseUrl + "/rest/v1/ip_bans?select=banned_until,reason&ip_hash=eq." + encodeURIComponent(ipHash) +
+          "&or=(banned_until.is.null,banned_until.gt." + encodeURIComponent(new Date().toISOString()) + ")&order=created_at.desc&limit=1",
+        { headers: { apikey: serviceRoleKey, Authorization: "Bearer " + serviceRoleKey }, signal: AbortSignal.timeout(8000) },
+      );
+      if (!banResponse.ok) return json({ error: "Network ban status could not be verified." }, 503);
+      const rows = await banResponse.json();
+      if (!Array.isArray(rows)) return json({ error: "Network ban status was invalid." }, 503);
+      if (rows.length) ipBan = { bannedUntil: rows[0].banned_until || null, reason: String(rows[0].reason || "").slice(0, 500) };
+    }
+  }
+
+  return json({ maintenanceEnabled, isAdmin, accountBan, ipBan });
 });
