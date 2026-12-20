@@ -1,4 +1,4 @@
-import { isSiteAdmin, readMaintenanceEnabled } from "../_shared/maintenance.ts";
+import { isSiteAdmin, readAccountBan, readMaintenanceEnabled } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -38,21 +38,31 @@ Deno.serve(async (req) => {
   if (maintenanceEnabled === null) return json({ error: "Service status could not be verified." }, 503);
 
   let isAdmin = false;
+  let accountBan: { bannedUntil: string; reason: string } | null = null;
   const authorization = req.headers.get("Authorization") || "";
   if (authorization.startsWith("Bearer ")) {
+    let userResponse: Response;
     try {
-      const userResponse = await fetch(supabaseUrl + "/auth/v1/user", {
+      userResponse = await fetch(supabaseUrl + "/auth/v1/user", {
         headers: { apikey: anonKey, Authorization: authorization },
         signal: AbortSignal.timeout(8000),
       });
-      if (userResponse.ok) {
-        const user = await userResponse.json();
-        if (user?.id) isAdmin = (await isSiteAdmin(supabaseUrl, String(user.id))) === true;
-      }
     } catch {
-      isAdmin = false;
+      return json({ error: "Account session could not be verified." }, 503);
     }
+    if (!userResponse.ok) return json({ error: "Your session is invalid." }, 401);
+    const user = await userResponse.json();
+    if (!user?.id) return json({ error: "Account could not be verified." }, 401);
+
+    const banCheck = await readAccountBan(supabaseUrl, String(user.id));
+    if (banCheck.status === "unavailable") {
+      return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Account access could not be verified." }, 503);
+    }
+    if (banCheck.status === "banned") {
+      accountBan = { bannedUntil: banCheck.bannedUntil, reason: banCheck.reason };
+    }
+    isAdmin = (await isSiteAdmin(supabaseUrl, String(user.id))) === true;
   }
 
-  return json({ maintenanceEnabled, isAdmin });
+  return json({ maintenanceEnabled, isAdmin, accountBan });
 });
