@@ -40,6 +40,7 @@ function debugLog(level,event,details){
   $("#languageSelect").value=lang;
   const maintenanceLanguageSelect=$("#maintenanceLanguageSelect");if(maintenanceLanguageSelect)maintenanceLanguageSelect.value=lang;
   const accountBanLanguageSelect=$("#accountBanLanguageSelect");if(accountBanLanguageSelect)accountBanLanguageSelect.value=lang;
+  if(accountBanActive)renderAccountBanScreen(activeAccountBanData);
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
@@ -994,7 +995,7 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -1002,6 +1003,7 @@ async function extractFrameIntelligence(file){
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
  async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data||{};}
  function renderAccountBanScreen(ban){
+  activeAccountBanData=ban||null;
   accountBanActive=!!ban;
   document.body.classList.toggle("account-banned",accountBanActive);
   if(accountBanActive){document.body.classList.remove("maintenance-checking","maintenance-active");$("#maintenanceScreen").hidden=true;}
@@ -1384,6 +1386,7 @@ async function extractFrameIntelligence(file){
  });
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
  $("#accountBanRetry").addEventListener("click",()=>{if(currentAuthUser)refreshSiteStatus();else{accountBanLoginBlocked=false;renderAccountBanScreen(null);openAuth("login");}});
+ $("#accountBanLogout").addEventListener("click",async()=>{const button=$("#accountBanLogout");button.disabled=true;try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;accountBanLoginBlocked=false;renderAccountBanScreen(null);updateAuthUI(null);openAuth("login");}catch(error){notify(readableAuthError(error));}finally{button.disabled=false;}});
  $("#logoutButton").addEventListener("click",async()=>{
   const button=$("#logoutButton");
   if(!supabaseClient||button.disabled)return;
