@@ -535,6 +535,12 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    const initialFrames=selectFramesForGemini(frames,120);
    const toPayload=items=>items.map(({timestampSeconds,image})=>({timestampSeconds,image}));
+   window.__vantageAdminFrameAudit={
+    videoName:String(file?.name||"Video"),
+    capturedAt:new Date().toISOString(),
+    stage:"initial",
+    frames:initialFrames.map(frame=>({timestampSeconds:frame.timestampSeconds,image:frame.image,stage:"initial"}))
+   };
    debugLog("info","frames:gemini-initial",{rawFrames:frames.length,selectedFrames:initialFrames.length,protectedCombatFrames:initialFrames.filter(frame=>frame.combatProtected).length});
    const first=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:toPayload(initialFrames),idempotencyKey:activeAnalysisIdempotencyKey,videoDurationSeconds:selectedVideoDuration,frameReviewStage:"initial"},148000);
    if(!first?.analysis)throw new Error("İlk kare analizi sonuç döndürmedi.");
@@ -545,6 +551,12 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     if(extraFrames.length){
      $("#momentsStatus").textContent=lang==="tr"?"Eksik görülen anlar yeniden inceleniyor...":"Checking additional moments...";
      debugLog("info","frames:followup-request",{requestedRanges:requests.length,extraFrames:extraFrames.length,extraTimestamps:extraFrames.map(frame=>frame.timestampSeconds)});
+     window.__vantageAdminFrameAudit={
+      videoName:String(file?.name||"Video"),
+      capturedAt:new Date().toISOString(),
+      stage:"followup",
+      frames:[...initialFrames.map(frame=>({timestampSeconds:frame.timestampSeconds,image:frame.image,stage:"initial"})),...extraFrames.map(frame=>({timestampSeconds:frame.timestampSeconds,image:frame.image,stage:"additional"}))]
+     };
      const followup=await callAiCoach({action:"analyze-frames",language:lang,analysisMode,frameImages:toPayload([...initialFrames,...extraFrames]),idempotencyKey:activeAnalysisIdempotencyKey,videoDurationSeconds:selectedVideoDuration,frameReviewStage:"followup",previousAnalysis:merged},148000);
      if(!followup?.analysis)throw new Error("Ek kare incelemesi sonuç döndürmedi.");
      merged=followup.analysis;
@@ -1162,6 +1174,47 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   finally{button.disabled=false;}
  }
  async function checkAdmin(user){adminVerified=false;adminButton.hidden=true;if(!user){applyMaintenanceStatus(adminMaintenanceEnabled);return;}try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||!check?.isAdmin)return;adminVerified=true;adminButton.hidden=false;applyMaintenanceStatus(adminMaintenanceEnabled);}catch(error){debugLog("warn","admin:permission-error",{message:error?.message||String(error)});}}
+ let adminFrameAuditBuffer="";
+ let adminFrameAuditModal=null;
+ function closeAdminFrameAudit(){
+  if(adminFrameAuditModal){adminFrameAuditModal.remove();adminFrameAuditModal=null;}
+ }
+ function showAdminFrameAudit(){
+  if(!adminVerified)return;
+  const audit=window.__vantageAdminFrameAudit;
+  if(!audit?.frames?.length){notify(lang==="tr"?"Henüz yapay zekâya gönderilmiş kare yok. Analiz başladıktan sonra tekrar dene.":"No frames have been sent to AI yet. Try again after analysis starts.");return;}
+  closeAdminFrameAudit();
+  const overlay=document.createElement("div");
+  overlay.id="vantageAdminFrameAuditModal";
+  Object.assign(overlay.style,{position:"fixed",inset:"0",zIndex:"2147483000",background:"rgba(0,0,0,.88)",display:"flex",alignItems:"center",justifyContent:"center",padding:"18px",overflowY:"auto"});
+  const panel=document.createElement("section");
+  Object.assign(panel.style,{width:"min(1180px,100%)",maxHeight:"92vh",overflowY:"auto",background:"#151515",border:"1px solid #383838",borderRadius:"14px",padding:"18px",color:"#fff",boxShadow:"0 20px 80px rgba(0,0,0,.55)"});
+  const top=document.createElement("div");
+  Object.assign(top.style,{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"12px",position:"sticky",top:"-18px",background:"#151515",padding:"4px 0 14px",zIndex:"2"});
+  const heading=document.createElement("div");
+  const title=document.createElement("h2");title.textContent=lang==="tr"?"Yapay zekâya gönderilen kareler":"Frames sent to AI";title.style.margin="0 0 5px";
+  const sub=document.createElement("div");sub.textContent=audit.videoName+" · "+audit.frames.length+" "+(lang==="tr"?"kare":"frames")+" · "+(audit.stage==="followup"?(lang==="tr"?"Ek karelerle birlikte":"Including additional frames"):(lang==="tr"?"İlk gönderim":"Initial submission"));sub.style.cssText="font-size:13px;color:#aaa;overflow-wrap:anywhere";
+  heading.append(title,sub);
+  const close=document.createElement("button");close.type="button";close.textContent=lang==="tr"?"Kapat":"Close";close.style.cssText="border:1px solid #555;border-radius:8px;background:#242424;color:#fff;padding:8px 14px;cursor:pointer";
+  close.addEventListener("click",closeAdminFrameAudit);top.append(heading,close);
+  const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px";
+  audit.frames.forEach((frame,index)=>{
+   const card=document.createElement("figure");card.style.cssText="margin:0;background:#202020;border:1px solid #333;border-radius:9px;overflow:hidden";
+   const img=document.createElement("img");img.src=frame.image;img.alt="AI frame "+(index+1);img.loading="lazy";img.style.cssText="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#080808";
+   const caption=document.createElement("figcaption");caption.style.cssText="padding:8px 10px;font-size:12px;color:#ddd;display:flex;justify-content:space-between;gap:8px";
+   const time=document.createElement("span");time.textContent=formatVideoTime(frame.timestampSeconds);
+   const stage=document.createElement("span");stage.textContent=frame.stage==="additional"?(lang==="tr"?"Ek kare":"Additional"):(lang==="tr"?"İlk gönderim":"Initial");
+   caption.append(time,stage);card.append(img,caption);grid.append(card);
+  });
+  panel.append(top,grid);overlay.append(panel);
+  overlay.addEventListener("click",event=>{if(event.target===overlay)closeAdminFrameAudit();});
+  document.body.append(overlay);adminFrameAuditModal=overlay;
+ }
+ document.addEventListener("keydown",event=>{
+  if(!adminVerified||event.ctrlKey||event.metaKey||event.altKey||event.key.length!==1)return;
+  adminFrameAuditBuffer=(adminFrameAuditBuffer+event.key.toLowerCase()).slice(-"checkaistat".length);
+  if(adminFrameAuditBuffer==="checkaistat"){adminFrameAuditBuffer="";showAdminFrameAudit();}
+ });
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
   $("#adminTotalCount").textContent=adminUsers.length;$("#adminBannedCount").textContent=adminUsers.filter(u=>u.banned_until&&new Date(u.banned_until)>new Date()).length;$("#adminCount").textContent=adminUsers.filter(u=>u.is_admin).length;
