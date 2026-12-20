@@ -445,7 +445,7 @@ async function extractFrameIntelligence(file){
    if(video.readyState<1)await waitFor("loadedmetadata");
    const duration=Number(video.duration)||selectedVideoDuration||0;
    if(!duration)throw new Error("Video süresi okunamadı.");
-   const maxFrames=analysisMode==="quick"?48:72;
+   const maxFrames=analysisMode==="quick"?48:84;
    const scanInterval=Math.max(analysisMode==="quick"?3:1.5,duration/600);
    const scanCount=Math.max(1,Math.ceil(duration/scanInterval));
    const binCount=Math.min(maxFrames,Math.max(1,Math.ceil(duration/Math.max(scanInterval,duration/maxFrames))));
@@ -563,7 +563,7 @@ async function extractFrameIntelligence(file){
   const priority=event=>event.kind==="mistake"?4:event.kind==="combat"?3:1;
   const clustered=[];
   events.filter(event=>Number.isFinite(event.sec)&&event.sec>=0).sort((a,b)=>a.sec-b.sec).forEach(event=>{
-   const near=clustered.find(item=>Math.abs(item.sec-event.sec)<12);
+   const near=clustered.find(item=>Math.abs(item.sec-event.sec)<3);
    if(!near){clustered.push({...event,clusterCount:1});return;}
    if(priority(event)>priority(near)){
     near.sec=event.sec;near.startSec=event.startSec;near.endSec=event.endSec;near.title=event.title;near.importance=event.importance;near.kind=event.kind;
