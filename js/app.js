@@ -1256,8 +1256,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  function showAdminFrameAudit(){
   if(!adminVerified)return;
-  const audit=window.__vantageAdminFrameAudit;
-  if(!audit?.frames?.length){notify(lang==="tr"?"Henüz yapay zekâya gönderilmiş kare yok. Analiz başladıktan sonra tekrar dene.":"No frames have been sent to AI yet. Try again after analysis starts.");return;}
+  const audit=window.__vantageAdminFrameAudit,videoAudit=window.__vantageAdminVideoAudit;
+  const hasFrames=!!audit?.frames?.length,hasSegments=!!videoAudit?.segments?.length;
+  if(!hasFrames&&!hasSegments){notify(lang==="tr"?"Henüz yapay zekâya gönderilmiş video bölümü veya kare yok. Analiz başladıktan sonra tekrar dene.":"No video segments or frames have been sent to AI yet. Try again after analysis starts.");return;}
   closeAdminFrameAudit();
   const overlay=document.createElement("div");
   overlay.id="vantageAdminFrameAuditModal";
@@ -1267,20 +1268,35 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const top=document.createElement("div");
   Object.assign(top.style,{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"12px",position:"sticky",top:"-18px",background:"#151515",padding:"4px 0 14px",zIndex:"2"});
   const heading=document.createElement("div");
-  const title=document.createElement("h2");title.textContent=lang==="tr"?"Yapay zekâya gönderilen kareler":"Frames sent to AI";title.style.margin="0 0 5px";
-  const sub=document.createElement("div");sub.textContent=audit.videoName+" · "+audit.frames.length+" "+(lang==="tr"?"kare":"frames")+" · "+(audit.stage==="followup"?(lang==="tr"?"Ek karelerle birlikte":"Including additional frames"):(lang==="tr"?"İlk gönderim":"Initial submission"));sub.style.cssText="font-size:13px;color:#aaa;overflow-wrap:anywhere";
+  const title=document.createElement("h2");title.textContent=hasSegments?(lang==="tr"?"Yapay zekâya gönderilen video bölümleri":"Video segments sent to AI"):(lang==="tr"?"Yapay zekâya gönderilen kareler":"Frames sent to AI");title.style.margin="0 0 5px";
+  const sub=document.createElement("div");
+  if(hasSegments){
+   const selected=Number(videoAudit.selectedDurationSeconds)||0,total=Number(videoAudit.sourceDurationSeconds)||0;
+   sub.textContent=videoAudit.videoName+" · "+videoAudit.segments.length+" "+(lang==="tr"?"bölüm":"segments")+" · "+formatVideoTime(selected)+" / "+formatVideoTime(total)+" "+(lang==="tr"?"seçildi":"selected");
+  }else sub.textContent=audit.videoName+" · "+audit.frames.length+" "+(lang==="tr"?"kare":"frames")+" · "+(audit.stage==="followup"?(lang==="tr"?"Ek karelerle birlikte":"Including additional frames"):(lang==="tr"?"İlk gönderim":"Initial submission"));
+  sub.style.cssText="font-size:13px;color:#aaa;overflow-wrap:anywhere";
   heading.append(title,sub);
   const close=document.createElement("button");close.type="button";close.textContent=lang==="tr"?"Kapat":"Close";close.style.cssText="border:1px solid #555;border-radius:8px;background:#242424;color:#fff;padding:8px 14px;cursor:pointer";
   close.addEventListener("click",closeAdminFrameAudit);top.append(heading,close);
-  const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px";
-  audit.frames.forEach((frame,index)=>{
-   const card=document.createElement("figure");card.style.cssText="margin:0;background:#202020;border:1px solid #333;border-radius:9px;overflow:hidden";
-   const img=document.createElement("img");img.src=frame.image;img.alt="AI frame "+(index+1);img.loading="lazy";img.style.cssText="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#080808";
-   const caption=document.createElement("figcaption");caption.style.cssText="padding:8px 10px;font-size:12px;color:#ddd;display:flex;justify-content:space-between;gap:8px";
-   const time=document.createElement("span");time.textContent=formatVideoTime(frame.timestampSeconds);
-   const stage=document.createElement("span");stage.textContent=frame.stage==="additional"?(lang==="tr"?"Ek kare":"Additional"):(lang==="tr"?"İlk gönderim":"Initial");
-   caption.append(time,stage);card.append(img,caption);grid.append(card);
-  });
+  const grid=document.createElement("div");grid.style.cssText=hasSegments?"display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px":"display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px";
+  if(hasSegments){
+   videoAudit.segments.forEach((segment,index)=>{
+    const card=document.createElement("div");card.style.cssText="background:#202020;border:1px solid #333;border-radius:9px;padding:14px";
+    const label=document.createElement("div");label.textContent=(lang==="tr"?"Bölüm ":"Segment ")+(index+1);label.style.cssText="font-weight:700;margin-bottom:8px";
+    const time=document.createElement("div");time.textContent=formatVideoTime(segment.startSeconds)+" – "+formatVideoTime(segment.endSeconds);time.style.cssText="font-size:14px;color:#eee;font-variant-numeric:tabular-nums";
+    const duration=document.createElement("div");duration.textContent=(Math.max(0,segment.endSeconds-segment.startSeconds)).toFixed(1)+" s";duration.style.cssText="font-size:12px;color:#999;margin-top:5px";
+    card.append(label,time,duration);grid.append(card);
+   });
+  }else{
+   audit.frames.forEach((frame,index)=>{
+    const card=document.createElement("figure");card.style.cssText="margin:0;background:#202020;border:1px solid #333;border-radius:9px;overflow:hidden";
+    const img=document.createElement("img");img.src=frame.image;img.alt="AI frame "+(index+1);img.loading="lazy";img.style.cssText="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#080808";
+    const caption=document.createElement("figcaption");caption.style.cssText="padding:8px 10px;font-size:12px;color:#ddd;display:flex;justify-content:space-between;gap:8px";
+    const time=document.createElement("span");time.textContent=formatVideoTime(frame.timestampSeconds);
+    const stage=document.createElement("span");stage.textContent=frame.stage==="additional"?(lang==="tr"?"Ek kare":"Additional"):(lang==="tr"?"İlk gönderim":"Initial");
+    caption.append(time,stage);card.append(img,caption);grid.append(card);
+   });
+  }
   panel.append(top,grid);overlay.append(panel);
   overlay.addEventListener("click",event=>{if(event.target===overlay)closeAdminFrameAudit();});
   document.body.append(overlay);adminFrameAuditModal=overlay;
