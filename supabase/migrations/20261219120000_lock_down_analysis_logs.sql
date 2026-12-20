@@ -1,4 +1,3 @@
--- Analysis logs are written only by the authenticated Edge Function and read by the admin Edge Function.
 alter table public.analysis_logs enable row level security;
 
 revoke all on table public.analysis_logs from public, anon, authenticated;
