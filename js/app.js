@@ -290,12 +290,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   const uploadAccessToken=uploadSession.access_token;
   if(!init?.uploadUrl)throw new Error(init?.error||"Gemini yükleme oturumu başlatılamadı.");
   const minimumChunkSize=8*1024*1024;
+  const maximumChunkSize=32*1024*1024;
   const serverGranularity=Number(init.chunkGranularity)||minimumChunkSize;
-  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-  const downlink=Number(connection?.downlink)||0,effectiveType=String(connection?.effectiveType||"").toLowerCase();
-  const initialTarget=effectiveType==="2g"||effectiveType==="slow-2g"||downlink>0&&downlink<3?minimumChunkSize:downlink>=15?32*1024*1024:16*1024*1024;
-  let chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,initialTarget));
-  debugLog("info","upload:chunk-size",{effectiveType:effectiveType||"unknown",downlinkMbps:downlink||null,chunkSizeMB:Number((chunkSize/1048576).toFixed(1)),serverGranularityMB:Number((serverGranularity/1048576).toFixed(1))});
+  let chunkSize=Math.max(serverGranularity,maximumChunkSize);
+  debugLog("info","upload:chunk-size",{strategy:"large-resumable-chunks",chunkSizeMB:Number((chunkSize/1048576).toFixed(1)),serverGranularityMB:Number((serverGranularity/1048576).toFixed(1))});
   if(chunkSize>32*1024*1024)throw new Error("Gemini sunucusunun istediği parça boyutu desteklenen aktarım sınırını aşıyor.");
   let uploaded=0,lastLoggedPercent=-1,lastUiPercent=-1,lastUiUpdate=0,chunkNumber=0;
   const signal=activeAnalysisController?.signal;
@@ -333,8 +331,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(recovered)continue;
    uploaded=nextOffset;
    const chunkSeconds=Math.max(0.1,(Date.now()-chunkStarted)/1000),throughputMBps=(chunk.size/1048576)/chunkSeconds;
-   const desiredChunk=throughputMBps>=8?32*1024*1024:throughputMBps>=2?16*1024*1024:8*1024*1024;
-   chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,Math.ceil(desiredChunk/serverGranularity)*serverGranularity));
+   const desiredChunk=throughputMBps>=1?maximumChunkSize:16*1024*1024;
+   chunkSize=Math.max(serverGranularity,Math.min(maximumChunkSize,Math.ceil(desiredChunk/serverGranularity)*serverGranularity));
    debugLog("info","upload:chunk-done",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted,throughputMBps:Number(throughputMBps.toFixed(2)),nextChunkSizeMB:Number((chunkSize/1048576).toFixed(1))});
    if(isFinal&&result?.file){
     debugLog("info","upload:done",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
