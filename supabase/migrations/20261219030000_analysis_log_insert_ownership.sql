@@ -1,5 +1,3 @@
--- Ensure signed-in users can create an analysis log for themselves.
--- The frontend records a processing row immediately, then updates that same row.
 grant insert (
   user_id,
   file_name,
