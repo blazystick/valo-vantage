@@ -1,4 +1,3 @@
--- Release a failed video-analysis idempotency lock so the user can retry immediately.
 create or replace function public.fail_ai_request(p_key text, p_action text, p_error jsonb default '{}'::jsonb)
 returns boolean
 language plpgsql
