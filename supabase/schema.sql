@@ -99,7 +99,6 @@ create table if not exists public.video_analysis_jobs (
 
 alter table public.video_analysis_jobs enable row level security;
 
--- Jobs are created only by the authenticated video-analysis Edge Function using service_role.
 revoke insert on table public.video_analysis_jobs from anon, authenticated;
 grant insert on table public.video_analysis_jobs to service_role;
 
