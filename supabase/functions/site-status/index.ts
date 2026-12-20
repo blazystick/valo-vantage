@@ -1,4 +1,4 @@
-import { isSiteAdmin, readMaintenanceEnabled } from "../_shared/maintenance.ts";
+import { isSiteAdmin, readMaintenanceEnabled, readAccountBan } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -38,6 +38,7 @@ Deno.serve(async (req) => {
   if (maintenanceEnabled === null) return json({ error: "Service status could not be verified." }, 503);
 
   let isAdmin = false;
+  let accountBan: Awaited<ReturnType<typeof readAccountBan>> = null;
   const authorization = req.headers.get("Authorization") || "";
   if (authorization.startsWith("Bearer ")) {
     try {
@@ -47,12 +48,12 @@ Deno.serve(async (req) => {
       });
       if (userResponse.ok) {
         const user = await userResponse.json();
-        if (user?.id) isAdmin = (await isSiteAdmin(supabaseUrl, String(user.id))) === true;
+        if (user?.id) {\n          const userId = String(user.id);\n          isAdmin = (await isSiteAdmin(supabaseUrl, userId)) === true;\n          if (!isAdmin) accountBan = await readAccountBan(supabaseUrl, userId);\n        }
       }
     } catch {
       isAdmin = false;
     }
   }
 
-  return json({ maintenanceEnabled, isAdmin });
+  if (accountBan === "unavailable") return json({ error: "Account access could not be verified." }, 503);\n  return json({ maintenanceEnabled, isAdmin, accountBan: accountBan || null });
 });
