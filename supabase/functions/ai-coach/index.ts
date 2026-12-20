@@ -280,7 +280,7 @@ Deno.serve(async (req) => {
         }
         return json({ code: diagnostic.code, model: diagnostic.model, httpStatus: diagnostic.httpStatus, elapsedMs: diagnostic.elapsedMs, error: "Gemini modellerinin hiçbiri şu anda yanıt vermedi. Son denenen model: " + selectedModel + ". HTTP " + (response?.status || "NETWORK") + ": " + (lastError || "Bilinmeyen hata") + ". Biraz sonra tekrar deneyin." }, 502);
       }
-      console.info("[VANTAGE][Timing] Gemini yanıtı alındı", { action, mode: body.analysisMode || "n/a", model: selectedModel, elapsedMs: Date.now() - requestStartedAt, promptChars: system.length + task.length, outputTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0) });
+      console.info("[VANTAGE][Timing] Gemini yanıtı alındı", { action, mode: body.analysisMode || "n/a", model: selectedModel, elapsedMs: Date.now() - requestStartedAt, promptChars: system.length + task.length, outputTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0), finishReason: data?.candidates?.[0]?.finishReason || "unknown" });
       const text = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
       if (!text) { await failAnalysisRequest({ code: "GEMINI_EMPTY_RESPONSE" }); return json({ error: "Gemini returned an empty response." }, 502); }
       if (action === "chat") {
