@@ -1,5 +1,3 @@
--- VANTAGE security hardening: trusted server-side video result writes and auth throttling.
--- Existing users, analysis jobs and quota records are preserved.
 
 create or replace function public.finish_video_analysis_job(
   p_job_id uuid,
@@ -13,8 +11,6 @@ security definer
 set search_path = ''
 as $$
 begin
-  -- Only the video-analysis Edge Function's service-role request may finish a job.
-  -- The Edge Function first validates the user JWT and claims a job owned by that user.
   if coalesce(auth.role(), '') <> 'service_role'
      or p_status not in ('pending', 'completed', 'failed') then
     return false;
@@ -35,7 +31,6 @@ $$;
 revoke all on function public.finish_video_analysis_job(uuid, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.finish_video_analysis_job(uuid, text, jsonb, text) to service_role;
 
--- Compact rolling counters keyed by HMAC hashes; no usernames or IP addresses are stored.
 create table if not exists public.auth_attempt_rate_limits (
   key_hash text primary key check (key_hash ~ '^[0-9a-f]{64}$'),
   window_started_at timestamptz not null,
@@ -105,7 +100,6 @@ begin
     );
   end if;
 
-  -- Opportunistic cleanup keeps this small table bounded without a scheduled job.
   if mod(extract(epoch from v_now)::bigint, 100) = 0 then
     delete from public.auth_attempt_rate_limits
      where window_started_at < v_now - interval '2 days';
