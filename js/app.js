@@ -1360,7 +1360,6 @@ async function extractFrameIntelligence(file){
     return;
    }
    if(data?.session){
-    // Keep the page covered until this new session's ban and maintenance status are verified.
     document.body.classList.add("maintenance-checking");
     $("#maintenanceScreen").hidden=false;
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
