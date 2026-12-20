@@ -992,46 +992,59 @@ async function extractFrameIntelligence(file){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="";
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
  const adminDateTime=v=>v?new Date(v).toLocaleString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
  async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);return data||{};}
+ function renderAccountBanScreen(ban){
+  accountBanActive=!!ban;
+  document.body.classList.toggle("account-banned",accountBanActive);
+  $("#accountBanScreen").hidden=!accountBanActive;
+  if(!accountBanActive)return;
+  $("#accountBanStatus").textContent=lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED";
+  $("#accountBanTitle").textContent=lang==="tr"?"Hesabın banlandı":"Your account is banned";
+  $("#accountBanMessage").textContent=lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.";
+  $("#accountBanReasonLabel").textContent=lang==="tr"?"Sebep":"Reason";
+  $("#accountBanReason").textContent=ban.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
+  $("#accountBanUntilLabel").textContent=lang==="tr"?"Bitiş":"Ends";
+  $("#accountBanUntil").textContent=ban.bannedUntil?new Date(ban.bannedUntil).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
+  $("#accountBanRetry").textContent=lang==="tr"?"Durumu kontrol et":"Check status";
+ }
  async function refreshSiteStatus(){
-  if(!supabaseClient){document.body.classList.remove("maintenance-checking");$("#maintenanceScreen").hidden=true;return;}
+  if(!supabaseClient){document.body.classList.remove("maintenance-checking","maintenance-active","account-banned");$("#maintenanceScreen").hidden=true;$("#accountBanScreen").hidden=true;accountBanActive=false;return;}
   if(maintenanceStatusBusy){maintenanceStatusPending=true;return;}
   maintenanceStatusBusy=true;
   try{
    const {data,error}=await supabaseClient.functions.invoke("site-status",{body:{}});
    if(error)throw error;
-   if(typeof data?.maintenanceEnabled!=="boolean")throw new Error("Site status response was invalid.");
+   if(typeof data?.maintenanceEnabled!=="boolean"||!("accountBan" in data))throw new Error("Site access response was invalid.");
    maintenanceStatusKnown=true;
-   const blocked=data.maintenanceEnabled&&!data.isAdmin;
+   renderAccountBanScreen(data.accountBan||null);
+   const blocked=!accountBanActive&&data.maintenanceEnabled&&!data.isAdmin;
    document.body.classList.remove("maintenance-checking");
    document.body.classList.toggle("maintenance-active",blocked);
-   if(!blocked&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
+   if(!blocked&&!accountBanActive&&!publicAnnouncementsLoaded)loadPublicAnnouncements();
    $("#maintenanceScreen").hidden=!blocked;
    $("#maintenanceTitle").textContent=blocked?(lang==="tr"?"Sunucu bakımda":"Server maintenance"):(lang==="tr"?"Bağlantı kontrol ediliyor":"Checking connection");
    $("#maintenanceMessage").textContent=blocked
     ?(lang==="tr"?"Şu anda siteye erişilemiyor. Bakım tamamlandığında tekrar açılacak. Hesabından çıkış yapılmadı.":"The site is temporarily unavailable. It will return when maintenance is complete. You have not been signed out.")
     :(lang==="tr"?"Sunucuya erişim açık.":"The site is available.");
-   $("#maintenanceStatus").textContent=blocked
-    ?(lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS")
-    :(lang==="tr"?"":"");
+   $("#maintenanceStatus").textContent=blocked?(lang==="tr"?"BAKIM ÇALIŞMASI SÜRÜYOR":"MAINTENANCE IN PROGRESS"):"";
    $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
    const registerTab=document.querySelector('[data-auth-tab="register"]');
-   if(registerTab)registerTab.hidden=blocked;
+   if(registerTab)registerTab.hidden=blocked||accountBanActive;
   }catch(error){
    debugLog("warn","maintenance:status-unavailable",{message:error?.message||String(error)});
-   if(!maintenanceStatusKnown){
-    // Keep the page covered until the server status can be verified.
+   // Fail closed: a signed-in account must not use the site while its ban state is unknown.
+   if(!accountBanActive){
     document.body.classList.add("maintenance-checking");
     $("#maintenanceScreen").hidden=false;
     $("#maintenanceTitle").textContent=lang==="tr"?"Bağlantı kurulamadı":"Could not verify connection";
-    $("#maintenanceMessage").textContent=lang==="tr"?"Site durumu doğrulanamadı. Güvenlik için içerik kapalı tutuluyor. Tekrar deneyebilirsin.":"The site status could not be verified. The page stays unavailable until the check succeeds. Please try again.";
-    $("#maintenanceStatus").textContent=lang==="tr"?"SUNUCUYA ERİŞİLEMİYOR":"STATUS UNAVAILABLE";
+    $("#maintenanceMessage").textContent=lang==="tr"?"Hesap ve site erişimi doğrulanamadı. Güvenlik için içerik kapalı tutuluyor. Tekrar deneyebilirsin.":"Account and site access could not be verified. The page stays unavailable until the check succeeds.";
+    $("#maintenanceStatus").textContent=lang==="tr"?"ERİŞİM DOĞRULANAMIYOR":"ACCESS CHECK UNAVAILABLE";
     $("#maintenanceRetry").textContent=lang==="tr"?"Tekrar dene":"Try again";
    }
   }finally{maintenanceStatusBusy=false;if(maintenanceStatusPending){maintenanceStatusPending=false;setTimeout(refreshSiteStatus,0);}}
@@ -1272,6 +1285,7 @@ async function extractFrameIntelligence(file){
   e.preventDefault();if(!currentAuthUser||authBusy)return;
   const oldPassword=$("#oldPasswordInput").value,newPassword=$("#newPasswordInput").value,repeat=$("#repeatPasswordInput").value;
   if(newPassword.length<6){showAccountMessage(lang==="tr"?"Yeni şifre en az 6 karakter olmalı.":"New password must be at least 6 characters.",true);return;}
+  if(newPassword.toLowerCase()===(currentAuthUser.user_metadata?.username||"").toLowerCase()){showAccountMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return;}
   if(newPassword!==repeat){showAccountMessage(lang==="tr"?"Yeni şifreler eşleşmiyor.":"The new passwords do not match.",true);return;}
   setAccountBusy(true);
   try{
@@ -1294,6 +1308,7 @@ async function extractFrameIntelligence(file){
   const username=$("#authUsername").value.trim();
   const password=$("#authPassword").value;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){showAuthMessage(t("usernameInvalid"),true);return}
+  if(username.toLowerCase()===password.toLowerCase()){showAuthMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return}
   setAuthBusy(true);
   try{
    const action=authMode==="register"?"register":"login";
@@ -1322,16 +1337,16 @@ async function extractFrameIntelligence(file){
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
     if(sessionError)throw sessionError;
     const signedInUser=sessionData.user||data.user;
-    if(action==="login"&&document.body.classList.contains("maintenance-active")){
-     const {data:siteStatus,error:statusError}=await supabaseClient.functions.invoke("site-status",{body:{}});
-     if(statusError||typeof siteStatus?.maintenanceEnabled!=="boolean"){
-      updateAuthUI(signedInUser);
-      showAuthMessage(lang==="tr"?"Bakım devam ediyor. Bu hesabın yönetici yetkisi doğrulanamadı. Yönetici hesabıyla tekrar dene.":"Maintenance is still active. This account's admin access could not be verified. Try an administrator account.",true);
+    if(action==="login"){
+     updateAuthUI(signedInUser);
+     await refreshSiteStatus();
+     if(accountBanActive){closeAuth();return;}
+     if(document.body.classList.contains("maintenance-checking")){
+      showAuthMessage(lang==="tr"?"Hesap erişimi doğrulanamadı. Güvenlik için site kilitli tutuluyor. Tekrar dene.":"Account access could not be verified. The site remains locked for security. Please retry.",true);
       return;
      }
-     if(siteStatus.maintenanceEnabled&&!siteStatus.isAdmin){
-      updateAuthUI(signedInUser);
-      showAuthMessage(lang==="tr"?"Bu hesap yönetici değil. Bakım sırasında yalnızca admin hesapları siteye erişebilir. Hesabından çıkış yapılmadı.":"This account is not an administrator. Only admin accounts can access the site during maintenance. You have not been signed out.",true);
+     if(document.body.classList.contains("maintenance-active")){
+      showAuthMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);
       return;
      }
     }
@@ -1355,6 +1370,7 @@ async function extractFrameIntelligence(file){
   }
  });
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
+ $("#accountBanRetry").addEventListener("click",refreshSiteStatus);
  $("#logoutButton").addEventListener("click",async()=>{
   const button=$("#logoutButton");
   if(!supabaseClient||button.disabled)return;
