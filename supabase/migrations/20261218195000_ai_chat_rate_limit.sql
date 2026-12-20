@@ -1,5 +1,3 @@
--- Shared per-user chat rate limit for coach-chat and ai-coach chat.
--- One row per user keeps this table bounded instead of storing every request.
 create table if not exists public.ai_chat_rate_limits (
   user_id uuid primary key references auth.users(id) on delete cascade,
   window_started_at timestamptz not null,
