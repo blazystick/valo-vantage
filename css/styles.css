@@ -1315,6 +1315,8 @@ body.account-banned > :not(#accountBanScreen){
   padding:24px;background:#101112;color:#f1f1ee;
 }
 #accountBanScreen[hidden]{display:none!important}
+.account-ban-language-wrap{position:fixed;top:20px;right:22px;z-index:100021}
+#accountBanLanguageSelect{min-height:34px;padding:0 10px;border:1px solid #343b3e;border-radius:5px;background:#171a1c;color:#d9dedd;font:500 12px "DM Sans",sans-serif;cursor:pointer}
 .account-ban-card{
   width:min(100%,470px);padding:38px 34px;text-align:center;
   border:1px solid #303638;border-radius:10px;background:#171a1c;
