@@ -469,27 +469,27 @@ async function extractRelevantVideoRanges(file){
   if(video.readyState<1)await waitFor("loadedmetadata");
   const duration=Number(video.duration)||selectedVideoDuration||0;
   if(!duration)throw new Error("Video süresi okunamadı.");
-  const totalSeconds=Math.max(1,Math.ceil(duration)),canvas=document.createElement("canvas");canvas.width=192;canvas.height=108;
+  const sampleRate=2,step=1/sampleRate,totalSamples=Math.max(1,Math.ceil(duration*sampleRate)),canvas=document.createElement("canvas");canvas.width=192;canvas.height=108;
   const context=canvas.getContext("2d",{willReadFrequently:true}),kept=[],excludedCounts={};
-  debugLog("info","video-filter:start",{durationSeconds:Number(duration.toFixed(1)),sampleRate:1,filterVersion:"local-state-filter-v1"});
-  for(let second=0;second<totalSeconds;second++){
+  debugLog("info","video-filter:start",{durationSeconds:Number(duration.toFixed(1)),sampleRate,filterVersion:"local-state-filter-v1"});
+  for(let sample=0;sample<totalSamples;sample++){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   const timestamp=Math.min(Math.max(0,duration-0.02),second);
+   const timestamp=Math.min(Math.max(0,duration-0.02),sample*step);
    if(Math.abs(video.currentTime-timestamp)>0.01){const seeked=waitFor("seeked");video.currentTime=timestamp;await seeked;}
    context.drawImage(video,0,0,192,108);
    const result=classifyExcludedValorantFrame(context.getImageData(0,0,192,108).data);
-   if(result.exclude){excludedCounts[result.reason]=(excludedCounts[result.reason]||0)+1;}
-   else kept.push(second);
-   updateUploadTimeline(second+1,totalSeconds);
+   if(result.exclude)excludedCounts[result.reason]=(excludedCounts[result.reason]||0)+1;
+   else kept.push(sample);
+   updateUploadTimeline(Math.min(duration,(sample+1)*step),duration);
   }
   if(!kept.length)throw new Error("Videoda güvenilir biçimde analiz edilebilecek bir oyun bölümü bulunamadı.");
   let ranges=[];
-  for(const second of kept){
+  for(const sample of kept){
    const last=ranges[ranges.length-1];
-   if(last&&second<=last.endSecond+1)last.endSecond=second;
-   else ranges.push({startSeconds:second,endSecond:second});
+   if(last&&sample<=last.endSample+1)last.endSample=sample;
+   else ranges.push({startSample:sample,endSample:sample});
   }
-  ranges=ranges.map(range=>({startSeconds:Math.max(0,range.startSeconds),endSeconds:Math.min(duration,range.endSecond+1)}));
+  ranges=ranges.map(range=>({startSeconds:range.startSample*step,endSeconds:Math.min(duration,(range.endSample+1)*step)}));
   let mergedForApi=0;
   while(ranges.length>10){
    let bestIndex=0,bestGap=Infinity;
@@ -498,12 +498,11 @@ async function extractRelevantVideoRanges(file){
    ranges.splice(bestIndex+1,1);mergedForApi++;
   }
   const selectedSeconds=ranges.reduce((sum,range)=>sum+Math.max(0,range.endSeconds-range.startSeconds),0);
-  const excludedSeconds=Object.values(excludedCounts).reduce((sum,count)=>sum+count,0);
-  debugLog("info","video-filter:done",{durationSeconds:Number(duration.toFixed(1)),selectedSeconds:Number(selectedSeconds.toFixed(1)),excludedSeconds,excludedCounts,segmentCount:ranges.length,segments:ranges.map(range=>({start:Number(range.startSeconds.toFixed(2)),end:Number(range.endSeconds.toFixed(2))})),mergedForApi});
+  const excludedSamples=Object.values(excludedCounts).reduce((sum,count)=>sum+count,0);
+  debugLog("info","video-filter:done",{durationSeconds:Number(duration.toFixed(1)),selectedSeconds:Number(selectedSeconds.toFixed(1)),excludedSamples,excludedCounts,segmentCount:ranges.length,segments:ranges.map(range=>({start:Number(range.startSeconds.toFixed(2)),end:Number(range.endSeconds.toFixed(2))})),mergedForApi});
   return ranges;
  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute("src");video.load();}
 }
-
 async function extractFrameIntelligence(file){
   const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
   const objectUrl=URL.createObjectURL(file);video.src=objectUrl;
