@@ -1303,3 +1303,35 @@ body.maintenance-active > #authModal:not([hidden]){
 .timeline-range.importance-1{background:rgba(137,148,155,.68);box-shadow:inset 0 0 0 1px rgba(220,230,235,.35)}
 .timeline-legend-intro{color:#c2c9cb}
 .timeline-legend-item p{color:#c2c9cb}
+
+/* Account ban access gate */
+body.account-banned{overflow:hidden}
+body.account-banned > :not(#accountBanScreen){
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+#accountBanScreen{
+  position:fixed;inset:0;z-index:100020;display:grid;place-items:center;
+  padding:24px;background:#101112;color:#f1f1ee;
+}
+#accountBanScreen[hidden]{display:none!important}
+.account-ban-card{
+  width:min(100%,470px);padding:38px 34px;text-align:center;
+  border:1px solid #303638;border-radius:10px;background:#171a1c;
+}
+.account-ban-mark{
+  width:48px;height:48px;margin:30px auto 20px;border:1px solid rgba(255,70,85,.5);
+  border-radius:50%;display:grid;place-items:center;background:rgba(255,70,85,.07);
+}
+.account-ban-mark span{width:17px;height:17px;border:2px solid #ff4655;border-radius:50%;position:relative}
+.account-ban-mark span:after{content:"";position:absolute;left:1px;right:1px;top:6px;height:2px;background:#ff4655;transform:rotate(-45deg)}
+.account-ban-eyebrow{margin:0 0 10px;color:#ff7a85;font-size:10px;font-weight:700;letter-spacing:1.5px}
+#accountBanTitle{margin:0 0 10px;font-size:24px;letter-spacing:-.5px}
+#accountBanMessage{margin:0 auto;color:#a3aaad;line-height:1.7;font-size:13px;max-width:350px}
+.account-ban-details{margin:24px 0 20px;padding:14px 16px;border:1px solid #303638;border-radius:6px;text-align:left;background:#131617}
+.account-ban-details>div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;font-size:12px}
+.account-ban-details>div+div{border-top:1px solid #293033}
+.account-ban-details span{color:#899599}
+.account-ban-details strong{color:#e4e8e8;text-align:right;font-weight:600;overflow-wrap:anywhere}
+#accountBanRetry{min-height:39px;padding:0 18px;border-radius:5px;font-size:11px;font-weight:600}
+@media(max-width:520px){.account-ban-card{padding:30px 22px}#accountBanTitle{font-size:21px}.account-ban-details>div{align-items:flex-start;flex-direction:column;gap:4px}.account-ban-details strong{text-align:left}}
