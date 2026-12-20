@@ -1,4 +1,4 @@
-/* VANTAGE — restrained interface refresh. Admin panel and chat message bubbles are intentionally untouched. */
+
 :root{
   --bg:#111314;
   --panel:#191c1e;
@@ -130,7 +130,7 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .personality-setup-choices button span{color:#a8b0b2}
 
 
-/* Video controls: thinner seek line and quieter, less rounded controls. */
+
 .video-seek-row input::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:rgba(255,255,255,.48)}
 .video-seek-row input::-moz-range-track{height:2px;border-radius:1px;background:rgba(255,255,255,.48)}
 .video-seek-row input::-webkit-slider-thumb{width:7px;height:7px;margin-top:-2.5px;border-radius:50%;background:#e5e7e7}
@@ -141,7 +141,7 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .video-transport .video-play-button:hover{background:rgba(255,255,255,.15)}
 .video-transport .video-skip-button:first-child,.video-transport .video-skip-button:last-child{font-size:21px}
 
-/* Keep the player restrained during uploads and analysis. */
+
 .video-seek-row input:disabled{cursor:not-allowed;opacity:.38}
 .video-transport button:disabled{cursor:not-allowed;opacity:.32;background:transparent!important}
 .timeline-track.is-uploading{height:2px!important;background:#3a4143!important;border-radius:0!important}
@@ -150,13 +150,13 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .upload-progress-label{color:#a0a7a9!important;font-size:10px!important}
 .video-controls{background:linear-gradient(180deg,transparent,rgba(0,0,0,.72))!important}
 
-/* Red playback progress follows the video seek thumb. */
+
 .video-seek-row input::-webkit-slider-runnable-track{height:3px!important;border-radius:3px!important;background:linear-gradient(to right,#ff4655 0 var(--seek-progress,0%),rgba(255,255,255,.48) var(--seek-progress,0%) 100%)!important}
 .video-seek-row input::-moz-range-track{height:3px!important;border-radius:3px!important;background:linear-gradient(to right,#ff4655 0 var(--seek-progress,0%),rgba(255,255,255,.48) var(--seek-progress,0%) 100%)!important}
 .video-seek-row input::-webkit-slider-thumb{background:#ff4655!important}
 .video-seek-row input::-moz-range-thumb{background:#ff4655!important}
 
-/* Simple analysis mode selector */
+
 .analysis-mode-wrap{margin:16px 0 12px;text-align:left}
 .analysis-mode-label{display:block;margin-bottom:7px;color:var(--muted,#9a9a9a);font-size:12px;font-weight:600}
 .analysis-mode-switch{display:flex;gap:22px;border-bottom:1px solid var(--border,#303236)}
@@ -168,7 +168,7 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .analysis-mode-switch button:focus-visible{outline:2px solid #ff4655;outline-offset:3px}
 
 
-/* Analysis mode selection dialog */
+
 .analysis-mode-modal{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
 .analysis-mode-modal[hidden]{display:none!important}
 .analysis-mode-dialog{width:min(100%,420px);padding:22px;border:1px solid var(--border,#303236);border-radius:12px;background:var(--panel,#17191c);box-shadow:0 18px 60px rgba(0,0,0,.45)}
@@ -182,7 +182,7 @@ footer{color:#858d90;font-size:10px;letter-spacing:.2px}
 .analysis-mode-confirm:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:480px){.analysis-mode-dialog{padding:18px}.analysis-mode-switch{gap:16px}}
 
-/* Resume analysis confirmation: a centered, explicit Yes/No dialog. */
+
 .resume-analysis-backdrop{z-index:1100}
 .resume-analysis-modal{width:min(430px,100%);padding:26px;border:1px solid #3b4245;border-radius:6px;background:#1a1e1f;box-shadow:0 18px 55px rgba(0,0,0,.4);animation:adminModalIn .2s ease both}
 .resume-analysis-modal .auth-brand{font-size:12px;font-weight:700;letter-spacing:1.4px;color:#dce0e0}
@@ -197,7 +197,7 @@ body.resume-analysis-open{overflow:hidden}
 @media(max-width:520px){.resume-analysis-modal{padding:21px}.resume-analysis-actions{display:grid;grid-template-columns:1fr 1fr}.resume-analysis-actions button{padding:0 8px}}
 
 
-/* Site-wide visual cleanup. Chat and admin styling are intentionally excluded. */
+
 .topbar{
   min-height:60px;
   background:#151819;
@@ -373,7 +373,7 @@ footer{letter-spacing:0}
 }
 
 
-/* Chat: restrained layout, without assistant-style decoration. */
+
 .chat-title-wrap h2{margin:0!important;font-size:17px!important;font-weight:600!important;letter-spacing:0!important}
 .chat-topline{padding-bottom:12px!important;border-bottom:1px solid #303638!important}
 .personality-setup-overlay{background:rgba(8,10,11,.76)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -387,11 +387,11 @@ footer{letter-spacing:0}
 @media(max-width:520px){.personality-setup-panel{padding:18px!important}.personality-setup-choices{grid-template-columns:1fr!important}.personality-setup-choices button{min-height:64px!important}}
 
 
-/* Keep the plus glyph visible on the simplified New Chat button. */
+
 .chat-sidebar .new-chat-button>span.icon-plus,.chat-top-actions .new-chat-button>span.icon-plus{width:16px!important;height:16px!important;display:inline-block!important;flex:0 0 16px!important;background-color:currentColor!important;}
 
 
-/* Reliable plus sign: render as text instead of the masked icon glyph. */
+
 .chat-sidebar .new-chat-button>span.icon-plus,
 .chat-top-actions .new-chat-button>span.icon-plus{
   -webkit-mask:none!important;
@@ -414,7 +414,7 @@ footer{letter-spacing:0}
 }
 
 
-/* Responsive layout: keep every section fluid instead of letting the page collapse. */
+
 html,body{
   width:100%;
   max-width:100%;
@@ -516,7 +516,7 @@ body{min-width:0;overflow-x:hidden}
 }
 
 
-/* Large displays: scale the layout up smoothly through 6161px-wide viewports. */
+
 @media (min-width: 1440px){
   .topbar{
     padding-inline:clamp(64px,4vw,240px);
