@@ -68,7 +68,6 @@ export type AccountBanCheck =
   | { status: "banned"; bannedUntil: string; reason: string }
   | { status: "unavailable" };
 
-// Uses the Auth Admin API so an existing access token cannot bypass a ban.
 export async function readAccountBan(supabaseUrl: string, userId: string): Promise<AccountBanCheck> {
   const credentials = serviceCredentials();
   if (!credentials || !supabaseUrl || !userId) return { status: "unavailable" };
