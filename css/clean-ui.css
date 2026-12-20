@@ -412,3 +412,105 @@ footer{letter-spacing:0}
   font-weight:400!important;
   line-height:16px!important;
 }
+
+
+/* Responsive layout: keep every section fluid instead of letting the page collapse. */
+html,body{
+  width:100%;
+  max-width:100%;
+}
+body{min-width:0;overflow-x:hidden}
+.topbar{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  padding-inline:clamp(14px,calc((100vw - 1120px)/2),64px);
+}
+.top-actions{
+  min-width:0;
+  max-width:100%;
+  flex-wrap:wrap;
+}
+.page-wrap{
+  box-sizing:border-box;
+  width:min(calc(100% - clamp(24px,5vw,64px)),1100px);
+  max-width:1100px;
+  min-width:0;
+  margin-inline:auto;
+}
+.page-wrap>*,
+.upload-card,.review-card,.chat-card,
+.video-player-shell,.analysis-results{
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+}
+.upload-zone,.file-row,.section-heading,
+.chat-workspace,.chat-sidebar,.chat-main,.chat-topline,
+.chat-messages,.chat-compose-area,.chat-form{
+  min-width:0;
+  max-width:100%;
+}
+.chat-workspace{width:100%}
+.chat-main{width:100%}
+.chat-topline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chat-title-wrap{min-width:0;max-width:100%}
+.chat-messages{overflow-wrap:anywhere}
+.chat-messages>*{min-width:0;max-width:100%}
+.chat-form{width:100%}
+.chat-form textarea{width:100%;min-width:0}
+.video-player-shell,#videoPreview{width:100%;height:auto}
+.admin-panel{box-sizing:border-box;width:min(calc(100% - 24px),1180px);margin-inline:auto}
+.admin-table-card,.admin-table-head,.admin-usage-grid,.announcement-editor{min-width:0;max-width:100%}
+@media(max-width:760px){
+  .topbar{align-items:center;flex-wrap:wrap;padding:12px 14px}
+  .top-actions{width:100%;justify-content:flex-start;gap:7px}
+  .page-wrap{width:calc(100% - 28px);padding:28px 0 22px}
+  .upload-card,.review-card,.chat-card{width:100%;padding:15px}
+  .chat-workspace{width:100%;min-width:0}
+  .chat-sidebar,.chat-main{min-width:0}
+  .chat-topline{align-items:flex-start}
+  .coach-personality-switch{max-width:100%;flex-wrap:wrap}
+  .chat-compose-area{min-width:0;width:100%}
+  .chat-form{min-width:0;width:100%}
+  .chat-form textarea{min-width:0;width:100%}
+  .video-seek-row{min-width:0}
+  .video-seek-wrap{min-width:0;flex:1 1 40px}
+  .admin-panel{width:calc(100% - 24px);margin:22px auto 40px}
+}
+@media(max-width:520px){
+  .topbar{gap:9px}
+  .brand{font-size:16px}
+  .top-actions{gap:6px}
+  .header-button{min-height:35px;padding-inline:10px;font-size:10px}
+  #languageSelect{max-width:92px}
+  .page-wrap{width:calc(100% - 22px);padding-top:24px}
+  .intro h1{font-size:clamp(21px,6vw,25px)}
+  .intro>p{font-size:12px}
+  .upload-card,.review-card,.chat-card{padding:12px}
+  .upload-zone{min-height:155px;padding:16px 10px}
+  .upload-zone>span:nth-of-type(2){max-width:100%;overflow-wrap:anywhere}
+  .section-heading{flex-wrap:wrap;gap:7px}
+  .chat-topline{gap:8px}
+  .chat-topline h2{font-size:15px}
+  .coach-personality-switch{gap:3px}
+  .personality-option{padding:6px 8px;font-size:10px}
+  .chat-messages{padding-inline:10px}
+  .chat-form{gap:6px;padding:8px}
+  .chat-form textarea{font-size:12px}
+  .video-seek-row{gap:5px}
+  .video-seek-row>span{font-size:8px}
+  .timeline-legend-trigger{flex:0 0 24px}
+  .admin-panel{width:calc(100% - 16px);padding:12px}
+}
+@media(max-width:360px){
+  .topbar{padding-inline:10px}
+  .top-actions{gap:5px}
+  .header-button{padding-inline:7px;font-size:9px}
+  #languageSelect{max-width:78px;padding-inline:5px}
+  .page-wrap{width:calc(100% - 16px)}
+  .upload-card,.review-card,.chat-card{padding:10px}
+  .chat-messages{padding-inline:6px}
+  .chat-topline{flex-direction:column;align-items:flex-start}
+  .video-seek-row{gap:3px}
+}
