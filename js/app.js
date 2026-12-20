@@ -613,6 +613,35 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
 }
   async function uploadAndAnalyzeVideoSegments(file,pendingRecord=null){
    const started=Date.now();
+   if(analysisMode==="quick"){
+    const cachedFrames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frameEngineVersion===3?pendingRecord.frames:null;
+    const frames=cachedFrames?.length?cachedFrames:await extractFrameIntelligence(file);
+    if(!frames.length)throw new Error("Videodan analiz edilebilecek kare çıkarılamadı.");
+    await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames,pendingRecord?.analysisLogId||null);
+    analysisInferenceStarted=true;
+    $("#momentsStatus").textContent=lang==="tr"?"72 kare analiz ediliyor...":"Analyzing 72 frames...";
+    $("#momentsStatus").hidden=false;
+    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const selectedFrames=selectFramesForGemini(frames,72);
+    if(!selectedFrames.length)throw new Error("Analiz için uygun kare bulunamadı.");
+    const toPayload=items=>items.map(({timestampSeconds,image})=>({timestampSeconds,image}));
+    window.__vantageAdminFrameAudit={
+     videoName:String(file?.name||"Video"),
+     capturedAt:new Date().toISOString(),
+     stage:"quick-72",
+     frames:selectedFrames.map(frame=>({timestampSeconds:frame.timestampSeconds,image:frame.image,stage:"initial"}))
+    };
+    window.__vantageAdminVideoAudit=null;
+    debugLog("info","frames:quick-selected",{rawFrames:frames.length,selectedFrames:selectedFrames.length,targetFrames:72,videoUploadedToGemini:false});
+    const result=await callAiCoach({action:"analyze-frames",language:lang,analysisMode:"quick",frameImages:toPayload(selectedFrames),idempotencyKey:activeAnalysisIdempotencyKey,videoDurationSeconds:selectedVideoDuration,frameReviewStage:"initial"},148000);
+    if(!result?.analysis)throw new Error("72 kare analizi sonuç döndürmedi.");
+    result.analysis.needsMoreFrames=false;
+    delete result.analysis.frameRequests;
+    result.analysis.frameIntelligence={sampledFrames:frames.length,initialSentFrames:selectedFrames.length,additionalSentFrames:0,totalSentFrames:selectedFrames.length,targetFrames:72,method:"quick-72-frame-image-analysis",videoUploadedToGemini:false,audioAnalyzed:false};
+    geminiVideoFile=null;
+    debugLog("info","frames:quick-finished",{elapsedMs:Date.now()-started,sampledFrames:frames.length,sentFrames:selectedFrames.length});
+    return result;
+   }
    const videoSegments=await extractRelevantVideoRanges(file);
    await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,null,pendingRecord?.analysisLogId||null);
    analysisInferenceStarted=true;
