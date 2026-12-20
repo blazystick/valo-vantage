@@ -446,6 +446,7 @@ function classifyExcludedValorantFrame(pixels){
  for(let i=0;i<total;i++){const p=i*4,r=pixels[p],g=pixels[p+1],b=pixels[p+2],y=.2126*r+.7152*g+.0722*b;lum[i]=y;sum+=y;sq+=y*y;if(y>205)bright++;if(y<18)black++;if(r>220&&g>220&&b>220)white++;saturation+=Math.max(r,g,b)-Math.min(r,g,b);}
  const mean=sum/total,contrast=Math.sqrt(Math.max(0,sq/total-mean*mean)),brightRatio=bright/total,blackRatio=black/total,whiteRatio=white/total,meanSat=saturation/total;
  if(brightRatio>.91&&contrast<24&&whiteRatio>.55)return {exclude:true,reason:"full-screen-flash"};
+ if(contrast<18&&meanSat>105&&mean>48)return {exclude:true,reason:"color-flash"};
  if(blackRatio>.94&&mean<19)return {exclude:true,reason:"death-fade"};
  let center=0,outer=0,cn=0,on=0,vertical=0,horizontal=0;
  for(let y=15;y<96;y++)for(let x=35;x<158;x++){center+=lum[y*width+x];cn++;}
