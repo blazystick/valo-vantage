@@ -144,6 +144,7 @@
             <div class="timeline-track" id="timelineTrack" aria-label="Video event markers"></div>
           </div>
           <span id="videoDuration">00:00</span>
+            <button type="button" id="timelineLegendButton" class="timeline-legend-trigger" aria-label="Önem seviyelerini açıkla" title="Önem seviyeleri">i</button>
         </div>
         <div class="video-transport">
           <button type="button" id="rewindVideo10" class="video-skip-button icon-rewind" aria-label="Rewind 10 seconds" title="10 seconds back"></button>
@@ -151,6 +152,20 @@
           <button type="button" id="forwardVideo10" class="video-skip-button icon-forward" aria-label="Forward 10 seconds" title="10 seconds forward"></button>
         </div>
       </div>
+    </div>
+    <div class="timeline-legend-backdrop" id="timelineLegendModal" hidden>
+      <section class="timeline-legend-modal" role="dialog" aria-modal="true" aria-labelledby="timelineLegendTitle">
+        <button type="button" class="timeline-legend-close" id="timelineLegendClose" aria-label="Kapat" title="Kapat">×</button>
+        <span class="timeline-legend-kicker" data-i18n="timelineLegendKicker">ZAMAN ÇİZELGESİ</span>
+        <h2 id="timelineLegendTitle" data-i18n="timelineLegendTitle">Önem Seviyeleri</h2>
+        <p class="timeline-legend-intro" data-i18n="timelineLegendIntro">Renkler, işaretlenen anların oyun üzerindeki etkisini gösterir.</p>
+        <div class="timeline-legend-list">
+          <div class="timeline-legend-item"><span class="timeline-legend-swatch importance-4"></span><div><strong data-i18n="timelineLegendCritical">Kritik</strong><p data-i18n="timelineLegendCriticalDesc">Roundun sonucunu ciddi şekilde etkileyen anlar.</p></div></div>
+          <div class="timeline-legend-item"><span class="timeline-legend-swatch importance-3"></span><div><strong data-i18n="timelineLegendHigh">Yüksek</strong><p data-i18n="timelineLegendHighDesc">Önemli avantaj veya dezavantaj yaratan anlar.</p></div></div>
+          <div class="timeline-legend-item"><span class="timeline-legend-swatch importance-2"></span><div><strong data-i18n="timelineLegendMedium">Orta</strong><p data-i18n="timelineLegendMediumDesc">Oyuna etkisi olan ancak belirleyici olmayan anlar.</p></div></div>
+          <div class="timeline-legend-item"><span class="timeline-legend-swatch importance-1"></span><div><strong data-i18n="timelineLegendLow">Düşük</strong><p data-i18n="timelineLegendLowDesc">Küçük hatalar veya daha az önemli anlar.</p></div></div>
+        </div>
+      </section>
     </div>
     <div class="analysis-results" id="analysisResults" hidden></div>
     <div class="notes-empty"><span class="pin-icon icon-pin" aria-hidden="true"></span><div><strong data-i18n="reviewNotes">Video notları</strong><p data-i18n="reviewDescription">Önemli anlar, analiz tamamlandığında zaman çizelgesinde işaretlenir.</p></div></div>
