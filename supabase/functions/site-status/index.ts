@@ -29,8 +29,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-// Small per-isolate cache reduces repeated status table reads during refresh bursts.
-// A maintenance toggle may take up to 5 seconds to reach this isolate.
 let maintenanceCache: { value: boolean; expiresAt: number } | null = null;
 async function cachedMaintenanceStatus(supabaseUrl: string): Promise<boolean | null> {
   const now = Date.now();
