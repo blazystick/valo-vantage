@@ -622,7 +622,12 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     $("#momentsStatus").textContent=lang==="tr"?"72 kare analiz ediliyor...":"Analyzing 72 frames...";
     $("#momentsStatus").hidden=false;
     if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-    const selectedFrames=selectFramesForGemini(frames,72);
+    let selectedFrames=selectFramesForGemini(frames,72);
+    if(selectedFrames.length<Math.min(72,frames.length)){
+     const selectedKeys=new Set(selectedFrames.map(frame=>Number(frame.timestampSeconds).toFixed(2)));
+     const fillFrames=frames.filter(frame=>!selectedKeys.has(Number(frame.timestampSeconds).toFixed(2))).sort((a,b)=>(b.selectionScore||0)-(a.selectionScore||0));
+     selectedFrames=[...selectedFrames,...fillFrames.slice(0,Math.min(72,frames.length)-selectedFrames.length)].sort((a,b)=>a.timestampSeconds-b.timestampSeconds);
+    }
     if(!selectedFrames.length)throw new Error("Analiz için uygun kare bulunamadı.");
     const toPayload=items=>items.map(({timestampSeconds,image})=>({timestampSeconds,image}));
     window.__vantageAdminFrameAudit={
