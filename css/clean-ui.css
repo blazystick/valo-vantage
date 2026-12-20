@@ -206,13 +206,16 @@ body.resume-analysis-open{overflow:hidden}
 .brand{font-weight:650;letter-spacing:.7px}
 .brand-mark{transform:none}
 .top-actions{gap:7px}
-.header-button,#languageSelect{
+.header-button:not(.admin-panel-trigger),#languageSelect{
   border-radius:4px;
   box-shadow:none;
   transition:background-color .14s ease,border-color .14s ease,color .14s ease;
 }
-.header-button:focus-visible,#languageSelect:focus-visible,
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+.header-button:not(.admin-panel-trigger):focus-visible,#languageSelect:focus-visible,
+.topbar button:not(.admin-panel-trigger):focus-visible,.topbar input:focus-visible,.topbar select:focus-visible,
+.page-wrap > .upload-card button:focus-visible,.page-wrap > .review-card button:focus-visible,
+.modal-backdrop button:focus-visible,.announcement-modal-backdrop button:focus-visible,
+.account-dropdown button:focus-visible,#maintenanceScreen button:focus-visible{
   outline:2px solid rgba(220,225,226,.72);
   outline-offset:2px;
 }
