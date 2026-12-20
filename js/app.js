@@ -445,7 +445,11 @@ async function extractFrameIntelligence(file){
    if(video.readyState<1)await waitFor("loadedmetadata");
    const duration=Number(video.duration)||selectedVideoDuration||0;
    if(!duration)throw new Error("Video süresi okunamadı.");
-   const maxFrames=analysisMode==="quick"?48:84;
+   const durationMinutes=duration/60;
+   const maxFrames=analysisMode==="quick"
+    ?Math.min(72,Math.max(12,Math.ceil(durationMinutes*6)))
+    :Math.min(120,Math.max(24,Math.ceil(durationMinutes*12)));
+   debugLog("info","frames:budget",{durationSeconds:Number(duration.toFixed(1)),mode:analysisMode,plannedFrames:maxFrames,framesPerMinute:analysisMode==="quick"?6:12});
    const scanInterval=Math.max(analysisMode==="quick"?3:1.5,duration/600);
    const scanCount=Math.max(1,Math.ceil(duration/scanInterval));
    const binCount=Math.min(maxFrames,Math.max(1,Math.ceil(duration/Math.max(scanInterval,duration/maxFrames))));
