@@ -445,6 +445,488 @@ async function extractFrameIntelligence(file){
    if(video.readyState<1)await waitFor("loadedmetadata");
    const duration=Number(video.duration)||selectedVideoDuration||0;
    if(!duration)throw new Error("Video süresi okunamadı.");
+   const maxFrames=analysisMode==="quick"?48:72;
+   const scanInterval=Math.max(analysisMode==="quick"?3:1.5,duration/600);
+   const scanCount=Math.max(1,Math.ceil(duration/scanInterval));
+   const binCount=Math.min(maxFrames,Math.max(1,Math.ceil(duration/Math.max(scanInterval,duration/maxFrames))));
+   const bins=Array.from({length:binCount},()=>({time:0,score:-1}));
+   const scanCanvas=document.createElement("canvas");scanCanvas.width=192;scanCanvas.height=108;
+   const scanContext=scanCanvas.getContext("2d",{willReadFrequently:true});
+   let previousPixels=null;
+   for(let i=0;i<=scanCount;i++){
+    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const sec=Math.min(duration,i*scanInterval);
+    if(Math.abs(video.currentTime-sec)>0.01){const seeked=waitFor("seeked");video.currentTime=sec;await seeked;}
+    scanContext.drawImage(video,0,0,scanCanvas.width,scanCanvas.height);
+    const pixels=scanContext.getImageData(0,0,scanCanvas.width,scanCanvas.height).data;
+    let score=0;
+    if(previousPixels){for(let p=0;p<pixels.length;p+=4)score+=Math.abs(pixels[p]-previousPixels[p])+Math.abs(pixels[p+1]-previousPixels[p+1])+Math.abs(pixels[p+2]-previousPixels[p+2]);score/=((pixels.length/4)*3*255);}
+    previousPixels=new Uint8ClampedArray(pixels);
+    const binIndex=Math.min(binCount-1,Math.floor(sec/Math.max(0.001,duration)*binCount));
+    if(score>bins[binIndex].score)bins[binIndex]={time:sec,score};
+    if(i%20===0||i===scanCount){const pct=Math.round((i+1)/(scanCount+1)*35);$("#analyzeButton").textContent=pct+"%";debugLog("info","frames:scan",{sample:i+1,total:scanCount+1,timestampSeconds:sec,visualChange:Number(score.toFixed(4))});}
+   }
+   const times=bins.map((bin,index)=>bin.score>=0?bin.time:duration*(index+0.5)/binCount).sort((a,b)=>a-b);
+   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+   const frames=[];
+   for(let i=0;i<times.length;i++){
+    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const sec=times[i];
+    if(Math.abs(video.currentTime-sec)>0.01){const seeked=waitFor("seeked");video.currentTime=sec;await seeked;}
+    const scale=Math.min(1,640/Math.max(1,video.videoWidth));canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    let dataUrl=canvas.toDataURL("image/jpeg",0.48);
+    if(dataUrl.length>70000){const compactCanvas=document.createElement("canvas");compactCanvas.width=480;compactCanvas.height=Math.max(1,Math.round(480*canvas.height/canvas.width));const compactContext=compactCanvas.getContext("2d");compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.34);if(dataUrl.length>70000){compactCanvas.width=360;compactCanvas.height=Math.max(1,Math.round(360*canvas.height/canvas.width));compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.24);}}
+    frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl});
+    const pct=35+Math.round((i+1)/times.length*65);$("#analyzeButton").textContent=pct+"%";
+    if(i%8===0||i===times.length-1)debugLog("info","frames:extract",{frame:i+1,total:times.length,timestampSeconds:sec});
+   }
+   return frames;=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+ const words={
+ tr:{
+  language:"Dil",analysisModeLabel:"Analiz modu",detailedMode:"Detaylı",detailedModeHint:"Daha fazla ayrıntı",quickMode:"Hızlı",quickModeHint:"Daha kısa sürer",title:"Maç analizi",intro:"Videonu yükle ve başlat.",chooseVideo:"Video seç",dropVideo:'Videoyu buraya sürükle veya <u>bilgisayarından seç</u>',fileTypes:"MP4, MOV veya WEBM · En fazla 2 GB",remove:"Kaldır",analyze:"Analizi başlat",setupNote:"Önce bir video seç.",videoReview:"Video",analysisPending:"Bekliyor",importantMoments:"Önemli anlar",momentsEmpty:"",noPins:"Henüz işaret yok.",reviewNotes:"Video notları",reviewDescription:"Önemli anlar burada görünür.",timelineLegendOpen:"Renk açıklaması",timelineLegendKicker:"ZAMAN ÇİZELGESİ",timelineLegendTitle:"Önem Seviyeleri",timelineLegendIntro:"Renk, o anın maçta ne kadar önemli olduğunu gösterir.",timelineLegendCritical:"Kritik",timelineLegendCriticalDesc:"Roundun sonucunu değiştirebilecek anlar.",timelineLegendHigh:"Yüksek",timelineLegendHighDesc:"Maça belirgin etki eden anlar.",timelineLegendMedium:"Orta",timelineLegendMediumDesc:"Oyuna etki eden ama roundu tek başına belirlemeyen anlar.",timelineLegendLow:"Düşük",timelineLegendLowDesc:"Küçük hatalar ve kısa notlar.",timelineLegendClose:"Kapat",coachChat:"Sohbet",coachEyebrow:"",friendlyMode:"Samimi",professionalMode:"Profesyonel",personalityRequired:"Önce sohbet tarzını seç.",personalitySetupTitle:"Nasıl konuşalım?",personalitySetupDescription:"Bir konuşma tarzı seç. İstediğinde değiştirebilirsin.",personalitySetupFriendly:"Samimi",personalitySetupProfessional:"Profesyonel",personalitySetupFriendlyHint:"Rahat ve doğal.",personalitySetupProfessionalHint:"Net ve taktik odaklı.",newChatLabel:"Yeni sohbet",coachSubtitle:"VALORANT OYUN KOÇUN",chatHistoryTitle:"Mesajlar",notConnected:"Gemini hazır",coachIntro:"Önce maç videonu yükle. Analiz tamamlandığında sorularını cevaplayabilirim.",analyzing:"Video analiz ediliyor...",readyToAnalyze:"Video hazır. Analizi başlatabilirsin.",analysisStarting:"Hazırlanıyor...",analysisProcessing:"Video inceleniyor...",analysisDurationNote:"Süre, video ve bağlantı hızına göre değişir.",analysisDone:"Bitti.",resumeAnalysisTitle:"Devam edelim mi?",resumeAnalysisDescription:"Önceki videon bu cihazda duruyor. Kaldığın yerden devam edilsin mi?",resumeAnalysisNo:"Hayır",resumeAnalysisYes:"Evet, devam et",analysisFailed:"Video açılamadı. Tekrar deneyebilirsin.",analysisTitle:"Maç notları",chatLocked:"Mesaj...",chatTimeout:"Yanıt zaman aşımına uğradı. Tekrar deneyebilirsin.",chatSending:"Yanıt hazırlanıyor...",chatLogin:"Sohbet için önce giriş yap.",chatError:"Mesaj gönderilemedi. Biraz sonra tekrar dene.",chatEmpty:"Bir mesaj yaz.",chatPlaceholder:"Mesaj...",send:"Gönder",disclaimer:"Riot Games ile bağlantısı olmayan topluluk projesi.",invalid:"Lütfen MP4, MOV veya WEBM video seç.",tooLarge:"Video, Gemini'nin teknik sınırı olan 2 GB'ı aşamaz.",capacityError:"Şu an yoğunluk var. Birkaç dakika sonra tekrar dene. Videon silinmedi.",memoryError:"Bellek yetersiz. Diğer sekmeleri kapatıp tekrar dene.",durationTooLong:"Video en fazla 60 dakika olabilir.",durationChecking:"Video bilgisi okunuyor. Birkaç saniye bekleyip tekrar dene.",largeVideoArchiveSkipped:"Analiz tamamlandı ancak video çok büyük olduğu için cihazına arşivlenmedi. Sohbetin ve analiz raporun kayıtlı.",localOnly:"Görüntüler cihazında hazırlanır. Yalnızca seçilen kareler gönderilir.",analysisUnavailable:"Video analizi şu an kullanılamıyor.",chatUnavailable:"Sohbet henüz etkin değil.",chooseAgain:"Başka video seç",login:"Giriş yap",register:"Kayıt ol",loginTitle:"Giriş yap",registerTitle:"Hesap oluştur",loginDescription:"Kullanıcı adını ve şifreni yaz.",registerDescription:"Yeni bir hesap aç.",username:"Kullanıcı adı",usernamePlaceholder:"Kullanıcı adını gir",password:"Şifre",passwordPlaceholder:"Şifreni gir",authNote:"E-posta adresi gerekmiyor. Kullanıcı adın ve şifrenle devam edebilirsin.",authUnavailable:"Giriş yapılamadı.",logout:"Çıkış yap",welcome:"Giriş başarılı",usernameInvalid:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",usernameTaken:"Bu kullanıcı adı dolu. Başka bir tane dene.",invalidCredentials:"Kullanıcı adı veya şifre hatalı.",signupSuccess:"Hesap açıldı.",loginSuccess:"Giriş yapıldı.",logoutSuccess:"Çıkış yapıldı.",authError:"Olmadı. Bilgilerini kontrol et.",accountSettings:"Hesap",settingsDescription:"Kullanıcı adını ve şifreni buradan değiştir.",edit:"Düzenle",newUsername:"Yeni kullanıcı adı",oldPassword:"Eski şifre",repeatPassword:"Yeni şifre tekrarı",cancel:"İptal",save:"Kaydet",newPassword:"Yeni şifre",passwordOptional:"Değiştirmek istemiyorsan boş bırak",saveChanges:"Değişiklikleri kaydet",settingsHint:"Şifre alanını boş bırakırsan şifren değişmez.",settingsSaved:"Kaydedildi.",settingsNoChanges:"Önce bir değişiklik yap.",settingsUsernameError:"Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullan.",settingsEmailConfirm:"Kullanıcı adı değişikliği Supabase tarafında onay bekliyor. E-posta değişikliği onayını kapatman gerekiyor.",adminPanel:"Yönetim",adminTitle:"Yönetim paneli",adminSubtitle:"Hesapları ve erişimleri yönet.",adminRefresh:"Yenile",adminSearch:"Kullanıcı ara...",adminUsers:"Kullanıcılar",adminAnnouncements:"Duyurular",adminTotal:"Toplam hesap",adminBanned:"Banlı hesap",adminAdmins:"Yönetici",adminUsername:"Kullanıcı adı",adminCreated:"Kayıt tarihi",adminLastSeen:"Son giriş",adminStatus:"Durum",adminActions:"İşlemler",adminActive:"Aktif",adminBannedStatus:"Banlı",adminAdminStatus:"Admin",adminBan:"Banla",adminUnban:"Banı kaldır",adminChangeDuration:"Süreyi / Sebebi Değiştir",adminChangeDurationOnly:"Süreyi değiştir",adminChangeReasonOnly:"Sebebi değiştir",adminDelete:"Hesabı sil",adminDuration:"Ban süresi",adminManual:"Manuel ayarlama",adminOneDay:"1 gün",adminSevenDays:"7 gün",adminUnlimited:"Süresiz",adminDurationHelp:"m = dakika, mo = ay (30 gün), d = gün, h = saat. Örn: 1m 2d 15h veya 1mo",adminDurationInvalid:"Geçersiz süre. Örn: 1m 2d 15h veya 1ay",adminReason:"Sebep / not",adminReasonPlaceholder:"İşlem nedenini yaz...",adminCancel:"Vazgeç",adminApply:"Onayla",adminDeleteConfirm:"Bu hesabı kalıcı olarak silmek istediğine emin misin?",adminBanConfirm:"Bu kullanıcıya belirtilen süre boyunca ban uygulansın mı?",adminUnbanConfirm:"Bu kullanıcının banı kaldırılsın mı?",adminNoUsers:"Kullanıcı bulunamadı.",adminNever:"Hiç",adminDone:"İşlem tamamlandı.",adminAnalysisLogs:"Analiz logları",adminGeminiUsage:"Gemini kota takibi",adminUsageNote:"Başarılı VANTAGE isteklerine göre hesaplanır; Google canlı kotası değildir.",adminUsageLoading:"Kota verileri yükleniyor...",adminUsageDisclaimer:"Günlük sayaç son 24 saati kapsar. Limiti bilinmeyen modellerde kalan kota hesaplanamaz.",adminUsageMinute:"Dakikalık",adminUsageDaily:"Günlük (son 24 saat)",adminUsageUsed:"Kullanılan",adminUsageRemaining:"Kalan",adminUsageLimit:"Başlangıç limiti",adminUsageChat:"Sohbet",adminUsageAnalysis:"Video analizi",adminUsageUnknown:"Limit tanımlı değil",adminUsageModel:"MODEL",adminUsageTracked:"İzleniyor",adminUsageRequests:"istek",adminUsageConsumed:"kullanıldı",adminUsageMinuteHint:"Her 60 saniyelik pencere",adminUsageDailyHint:"Son 24 saat",adminUsageNoLimit:"Bu model için limit bilgisi girilmemiş.",adminUsageNoData:"Henüz izlenen model verisi yok.",adminLogDate:"Tarih",adminLogUser:"Kullanıcı",adminLogFile:"Video",adminLogStatus:"Durum",adminLogDuration:"Süre",adminLogDetails:"Detay",adminLogsEmpty:"Henüz analiz kaydı yok.",adminEndsAt:"Ban bitişi",adminReasonLabel:"Sebep",adminMultiAccount:"Çoklu hesap"
+ },
+ en:{
+  language:"Language",analysisModeLabel:"Analysis mode",detailedMode:"Detailed",detailedModeHint:"More detail",quickMode:"Quick",quickModeHint:"Faster review",title:"Analyze your match",intro:"Upload a video and start.",chooseVideo:"Choose a video",dropVideo:'Drag a video here or <u>choose from your computer</u>',fileTypes:"MP4, MOV or WEBM · Up to 2 GB",remove:"Remove",analyze:"Start analysis",setupNote:"Choose a video first.",videoReview:"Video",analysisPending:"Waiting",importantMoments:"Key moments",momentsEmpty:"",noPins:"No markers yet.",reviewNotes:"Video notes",reviewDescription:"Key moments will appear here.",timelineLegendOpen:"Color guide",timelineLegendKicker:"TIMELINE",timelineLegendTitle:"Importance Levels",timelineLegendIntro:"The color shows how much that moment matters in the match.",timelineLegendCritical:"Critical",timelineLegendCriticalDesc:"Moments that can turn the round around.",timelineLegendHigh:"High",timelineLegendHighDesc:"Moments that have a clear impact on the round.",timelineLegendMedium:"Medium",timelineLegendMediumDesc:"Moments that matter but do not decide the round on their own.",timelineLegendLow:"Low",timelineLegendLowDesc:"Small mistakes and minor notes.",timelineLegendClose:"Close",coachChat:"Chat",coachEyebrow:"",friendlyMode:"Friendly",professionalMode:"Professional",personalityRequired:"Before starting the analysis, choose Friendly or Professional mode in the chat section.",personalitySetupTitle:"Choose a style",personalitySetupDescription:"Choose a conversation style. You can change it any time.",personalitySetupFriendly:"Casual",personalitySetupProfessional:"Focused",personalitySetupFriendlyHint:"Relaxed and natural.",personalitySetupProfessionalHint:"Clear and focused on tactics.",newChatLabel:"New chat",coachSubtitle:"YOUR VALORANT GAME COACH",chatHistoryTitle:"Messages",notConnected:"Gemini ready",coachIntro:"Upload your match video first. Once the analysis is complete, I can answer your questions.",analyzing:"Analysing video...",readyToAnalyze:"Video is ready. Start the analysis when you are ready.",analysisStarting:"Preparing...",analysisProcessing:"Reviewing video...",analysisDurationNote:"Time depends on video length and connection.",analysisDone:"Done.",resumeAnalysisTitle:"Continue?",resumeAnalysisDescription:"Your previous video is saved on this device. Pick up where you left off?",resumeAnalysisNo:"No",resumeAnalysisYes:"Yes, continue",analysisFailed:"Could not open the video. Try again.",analysisTitle:"Match notes",chatLocked:"Message...",chatTimeout:"The request timed out. Please try again.",chatSending:"Preparing a reply...",chatLogin:"Log in to use the chat.",chatError:"Your message could not be sent. Try again shortly.",chatEmpty:"Write a message.",chatPlaceholder:"Message...",send:"Send",disclaimer:"Community project, not affiliated with Riot Games.",invalid:"Choose an MP4, MOV or WEBM video.",tooLarge:"The video cannot exceed Gemini's technical limit of 2 GB.",capacityError:"Things are busy right now. Try again in a few minutes. Your video is safe.",memoryError:"Not enough memory. Close other tabs and try again.",durationTooLong:"The video must be 60 minutes or shorter.",durationChecking:"Video metadata is still loading. Wait a few seconds and try again.",largeVideoArchiveSkipped:"Analysis completed, but this video was too large to archive on this device. Your chat and analysis report are saved.",localOnly:"Frames are prepared on your device. Only selected frames are sent.",analysisUnavailable:"Video analysis is unavailable right now.",chatUnavailable:"Chat is currently unavailable.",chooseAgain:"Choose another video",login:"Log in",register:"Sign up",loginTitle:"Log in",registerTitle:"Create account",loginDescription:"Enter your username and password.",registerDescription:"Create your account.",username:"Username",usernamePlaceholder:"Enter your username",password:"Password",passwordPlaceholder:"Enter your password",authNote:"No email address is needed. Continue with a username and password.",authUnavailable:"Could not log in.",logout:"Log out",welcome:"Signed in",usernameInvalid:"Username must be 3-20 characters using letters, numbers or underscores.",usernameTaken:"That username is already taken. Choose another.",invalidCredentials:"Username or password is incorrect.",signupSuccess:"Account created.",loginSuccess:"Signed in.",logoutSuccess:"Signed out.",authError:"That didn't work. Check your details.",accountSettings:"Account",settingsDescription:"Change your username or password.",edit:"Edit",newUsername:"New username",oldPassword:"Current password",repeatPassword:"Repeat new password",cancel:"Cancel",save:"Save",newPassword:"New password",passwordOptional:"Leave blank to keep your current password",saveChanges:"Save changes",settingsHint:"Leave the password field blank to keep your current password.",settingsSaved:"Saved.",settingsNoChanges:"Make a change first.",settingsUsernameError:"Username must be 3-20 characters using letters, numbers or underscores.",settingsEmailConfirm:"The username change is awaiting Supabase confirmation. Email-change confirmation must be disabled.",adminPanel:"Admin",adminTitle:"Admin panel",adminSubtitle:"Manage accounts and access.",adminRefresh:"Refresh",adminSearch:"Search users...",adminUsers:"Users",adminAnnouncements:"Announcements",adminTotal:"Total accounts",adminBanned:"Banned",adminAdmins:"Admins",adminUsername:"Username",adminCreated:"Created",adminLastSeen:"Last sign-in",adminStatus:"Status",adminActions:"Actions",adminActive:"Active",adminBannedStatus:"Banned",adminAdminStatus:"Admin",adminBan:"Ban",adminUnban:"Unban",adminChangeDuration:"Change Duration / Reason",adminChangeDurationOnly:"Change duration",adminChangeReasonOnly:"Change reason",adminDelete:"Delete account",adminDuration:"Ban duration",adminManual:"Manual adjustment",adminOneDay:"1 day",adminSevenDays:"7 days",adminUnlimited:"Indefinite",adminDurationHelp:"m = minute, mo = month (30 days), d = day, h = hour. Example: 1m 2d 15h or 1mo",adminDurationInvalid:"Invalid duration. Example: 1m 2d 15h or 1ay",adminReason:"Reason / note",adminReasonPlaceholder:"Enter a reason...",adminCancel:"Cancel",adminApply:"Confirm",adminDeleteConfirm:"Permanently delete this account?",adminBanConfirm:"Apply a ban for the selected duration?",adminUnbanConfirm:"Remove this user's ban?",adminNoUsers:"No users found.",adminNever:"Never",adminDone:"Action completed.",adminAnalysisLogs:"Analysis Logs",adminGeminiUsage:"Gemini quota tracking",adminUsageNote:"Calculated from successful VANTAGE requests; not Google live quota.",adminUsageLoading:"Loading quota data...",adminUsageDisclaimer:"Daily counter covers the last 24 hours. Remaining quota cannot be calculated for models with unknown limits.",adminUsageMinute:"Per minute",adminUsageDaily:"Daily (last 24 hours)",adminUsageUsed:"Used",adminUsageRemaining:"Remaining",adminUsageLimit:"Starting limit",adminUsageChat:"Chat",adminUsageAnalysis:"Video analysis",adminUsageUnknown:"No limit set",adminUsageModel:"MODEL",adminUsageTracked:"TRACKED",adminUsageRequests:"requests",adminUsageConsumed:"used",adminUsageMinuteHint:"Each 60-second window",adminUsageDailyHint:"Last 24 hours",adminUsageNoLimit:"No limit information is configured for this model.",adminUsageNoData:"No tracked model data yet.",adminLogDate:"Date",adminLogUser:"User",adminLogFile:"Video",adminLogStatus:"Status",adminLogDuration:"Duration",adminLogDetails:"Details",adminLogsEmpty:"No analysis logs yet.",adminEndsAt:"Ban ends",adminReasonLabel:"Reason",adminMultiAccount:"Multiple accounts"
+ }
+ };
+ let lang="en",url=null,timer,authMode="login",analysisMode="detailed";
+ const SUPABASE_URL="https://axeefmvzbgskwlaslvtf.supabase.co";
+ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_KBbbiT78MyXkDN4HAx502Q_eUpEKNW1";
+ const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ let authBusy=false,currentAuthUser=null,analysisContext="",analysisReady=false,analysisBusy=false,analysisInferenceStarted=false,latestAnalysisResult=null,selectedVideoDuration=null,activeAnalysisController=null,activeAnalysisIdempotencyKey=null,pendingResumePromptActive=false;
+ const input=$("#videoInput"),zone=$("#uploadZone"),toast=$("#toast"),modal=$("#authModal");
+ const t=k=>words[lang][k]||k;
+
+function debugLog(level,event,details){
+  if(window.__vantageBanLocked)return;
+  const stamp=new Date().toLocaleTimeString("tr-TR",{hour12:false}),prefix="[VANTAGE "+stamp+"]";
+  if(level==="error")console.error(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else if(level==="warn")console.warn(prefix,event,details===undefined?"":JSON.stringify(details,null,2));else console.info(prefix,event,details===undefined?"":JSON.stringify(details));
+ }
+ function describeError(error){return {name:error?.name||"Error",message:error?.message||String(error||"Bilinmeyen hata"),stack:error?.stack||null,status:error?.context?.status||null,statusText:error?.context?.statusText||null};}
+ function getCapacityFailureType(error){
+  const message=String(error?.message||error||"").toLowerCase(),name=String(error?.name||"").toLowerCase();
+  const status=Number(error?.status||error?.context?.status||0);
+  if(name==="quotaexceedederror"||/quota.?exceeded|storage.?full|disk.?full|not.?enough.?space/.test(message))return "storage";
+  if(/out of memory|memory allocation|allocation failed|array buffer allocation failed|javascript heap out of memory|rangeerror.*memory/.test(message)||name==="rangeerror"&&/memory|buffer|allocation/.test(message))return "memory";
+  if([429,502,503,504].includes(status)||/http (429|502|503|504)|too many requests|resource exhausted|overloaded|temporarily unavailable|capacity|high demand|server is busy/.test(message))return "capacity";
+  return null;
+ }
+ window.addEventListener("error",e=>debugLog("error","js:error",{message:e.message,file:e.filename,line:e.lineno,column:e.colno,stack:e.error?.stack}));
+ window.addEventListener("unhandledrejection",e=>debugLog("error","promise:error",describeError(e.reason)));
+  function notify(msg){const adminModal=$("#adminActionModal");if(adminModal&&!adminModal.hidden){let notice=$("#adminInlineNotice",adminModal);if(!notice){notice=document.createElement("div");notice.id="adminInlineNotice";notice.className="admin-inline-notice";notice.setAttribute("role","alert");$("#adminActionForm",adminModal).prepend(notice);}notice.textContent=msg;notice.classList.remove("is-visible");void notice.offsetWidth;notice.classList.add("is-visible");return;}toast.textContent=msg;toast.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove("show"),2800)}
+ function setLanguage(value){
+  lang=value==="en"?"en":"tr";try{localStorage.setItem("vantage_language",lang);}catch{}document.documentElement.lang=lang;document.title=lang==="tr"?"VANTAGE — Maç Analizi":"VANTAGE — Match Review";
+  document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
+  document.querySelectorAll("[data-i18n-html]").forEach(el=>el.innerHTML=t(el.dataset.i18nHtml));
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
+  $("#languageSelect").value=lang;
+  const maintenanceLanguageSelect=$("#maintenanceLanguageSelect");if(maintenanceLanguageSelect)maintenanceLanguageSelect.value=lang;
+  const accountBanLanguageSelect=$("#accountBanLanguageSelect");if(accountBanLanguageSelect)accountBanLanguageSelect.value=lang;
+  if(accountBanActive)renderAccountBanScreen(activeAccountBanData);
+  const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
+  const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
+  if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
+  if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
+  setAuthMode(authMode);
+  if(!window.__vantageAccessVerified||window.__vantageBanLocked)return;
+  if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
+  const maintenanceTab=document.querySelector('[data-admin-view="maintenance"]');
+  if(maintenanceTab)maintenanceTab.textContent=lang==="tr"?"Bakım":"Maintenance";
+  $("#adminMaintenanceTitle").textContent=lang==="tr"?"Sunucu bakımı":"Server maintenance";
+  $("#adminMaintenanceHint").textContent=lang==="tr"?"Bakım açıkken adminler hariç siteye erişim kapatılır.":"Only admins can access the site while maintenance is on.";
+  $("#adminMaintenanceRefresh").textContent=lang==="tr"?"Durumu yenile":"Refresh status";
+  $("#adminMaintenanceNote").textContent=lang==="tr"?"Bakım açıldığında kullanıcılar hesaplarından çıkarılmaz. Adminler siteyi ve yönetim panelini kullanmaya devam eder. Bakımı buradan kapatabilirsin.":"Users are not signed out when maintenance starts. Admins keep access to the site and control panel. You can end maintenance here.";
+  if(adminVerified){renderAdminUsers();if(!$("#adminAnnouncementsView").hidden)renderAdminAnnouncements();if(!$("#adminMaintenanceView").hidden)refreshAdminMaintenance();}
+  if(document.body.classList.contains("maintenance-active"))refreshSiteStatus();
+  loadPublicAnnouncements();
+
+ }
+ $("#languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
+ $("#maintenanceLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
+ $("#accountBanLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
+ let pendingAnalysisMode=null;
+ function closeAnalysisModeModal(){ $("#analysisModeModal").hidden=true;pendingAnalysisMode=null;$("#analysisModeConfirm").disabled=true;document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{item.classList.remove("active");item.setAttribute("aria-pressed","false");});}
+ function openAnalysisModeModal(){
+  if(!input.files[0]||analysisBusy||analysisReady)return;
+  pendingAnalysisMode=null;$("#analysisModeConfirm").disabled=true;$("#analysisModeWrap").hidden=false;
+  document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{item.classList.remove("active");item.setAttribute("aria-pressed","false");});
+  $("#analysisModeDialogTitle").textContent=lang==="tr"?"Analiz modu":"Analysis mode";
+  $("#analysisModeDialogDescription").textContent=lang==="tr"?"Devam etmek için bir analiz modu seç.":"Choose an analysis mode to continue.";
+  $("#analysisModeCancel").textContent=lang==="tr"?"Vazgeç":"Cancel";
+  $("#analysisModeConfirm").textContent=lang==="tr"?"Analizi başlat":"Start analysis";
+  $("#analysisModeModal").hidden=false;
+  $("#analysisModeSwitch [data-analysis-mode]").focus();
+ }
+ document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(button=>button.addEventListener("click",()=>{
+  pendingAnalysisMode=button.dataset.analysisMode==="quick"?"quick":"detailed";
+  document.querySelectorAll("#analysisModeSwitch [data-analysis-mode]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});
+  $("#analysisModeConfirm").disabled=false;
+ }));
+ $("#analysisModeCancel").addEventListener("click",closeAnalysisModeModal);
+ $("#analysisModeConfirm").addEventListener("click",()=>{
+  if(!pendingAnalysisMode||!input.files[0]||analysisBusy||analysisReady)return;
+  analysisMode=pendingAnalysisMode;closeAnalysisModeModal();
+  debugLog("info","analysis:mode",{mode:analysisMode});
+  startVideoAnalysis(input.files[0]);
+ });
+ $("#analysisModeModal").addEventListener("click",event=>{if(event.target.id==="analysisModeModal")closeAnalysisModeModal();});
+ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("#analysisModeModal").hidden)closeAnalysisModeModal();});
+ const timelineLegendModal=$("#timelineLegendModal");
+ const timelineLegendButton=$("#timelineLegendButton");
+ const timelineLegendClose=$("#timelineLegendClose");
+ function closeTimelineLegend(){
+  if(!timelineLegendModal||timelineLegendModal.hidden)return;
+  timelineLegendModal.hidden=true;
+  timelineLegendButton?.focus();
+ }
+ timelineLegendButton?.addEventListener("click",()=>{
+  timelineLegendModal.hidden=false;
+  timelineLegendClose?.focus();
+ });
+ timelineLegendClose?.addEventListener("click",closeTimelineLegend);
+ timelineLegendModal?.addEventListener("click",event=>{
+  if(event.target===timelineLegendModal)closeTimelineLegend();
+ });
+ document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&timelineLegendModal&&!timelineLegendModal.hidden)closeTimelineLegend();
+ });
+ function choose(file){
+  if(!file)return;
+  const valid=["video/mp4","video/webm","video/quicktime"].includes(file.type)||/\.(mp4|webm|mov)$/i.test(file.name);
+  if(!valid){notify(t("invalid"));input.value="";return}
+  if(file.size>2*1024*1024*1024){notify(t("tooLarge"));input.value="";return}
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);selectedVideoDuration=null;
+  $("#fileName").textContent=file.name;$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain");
+  $("#fileRow").hidden=false;$("#analysisModeWrap").hidden=false;$("#analyzeButton").disabled=false;geminiVideoFile=null;$("#analyzeButton").textContent=t("analyze");$("#setupNote").textContent=t("readyToAnalyze");$("#setupNote").hidden=true;
+  $("#reviewCard").hidden=false;$("#analyzeButton").disabled=false;$("#setupNote").textContent=t("readyToAnalyze");$("#videoPreview").onloadedmetadata=()=>{const duration=Number($("#videoPreview").duration);selectedVideoDuration=Number.isFinite(duration)?duration:null;debugLog("info","video:metadata",{durationSeconds:selectedVideoDuration,fileSizeMB:Number((file.size/1048576).toFixed(2))});};$("#videoPreview").onerror=()=>{selectedVideoDuration=null;debugLog("warn","video:metadata-pending");};$("#videoPreview").src=url;syncVideoControls();$("#momentsStatus").hidden=true;$("#analysisResults").hidden=true;$("#analysisResults").textContent="";$("#timelineTrack").innerHTML="<span class=\"timeline-empty\">"+t("noPins")+"</span>";analysisContext="";analysisReady=false;latestAnalysisResult=null;currentVideoChatId=null;setChatEnabled(false);$("#reviewCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+ }
+function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+ function syncVideoControls(){
+  const video=$("#videoPreview"),seek=$("#videoSeek"),current=$("#videoCurrentTime"),duration=$("#videoDuration"),toggle=$("#toggleVideoPlayback");
+  if(!video||!seek||!current||!duration||!toggle)return;
+  const total=Number.isFinite(video.duration)?video.duration:0,now=Number(video.currentTime)||0;
+  seek.disabled=analysisBusy;
+  $("#toggleVideoPlayback").disabled=analysisBusy;
+  $("#rewindVideo10").disabled=analysisBusy;
+  $("#forwardVideo10").disabled=analysisBusy;
+  seek.setAttribute("aria-disabled",String(analysisBusy));
+  seek.value=String(total>0?Math.round(now/total*1000):0);
+  seek.style.setProperty("--seek-progress",(total>0?Math.max(0,Math.min(100,now/total*100)):0)+"%");
+  current.textContent=formatClock(now);duration.textContent=formatClock(total);
+  toggle.classList.toggle("icon-play",video.paused);toggle.classList.toggle("icon-pause",!video.paused);
+  toggle.setAttribute("aria-label",video.paused?(lang==="tr"?"Videoyu oynat":"Play video"):(lang==="tr"?"Videoyu duraklat":"Pause video"));
+  $("#rewindVideo10").classList.add("icon-rewind");
+  $("#forwardVideo10").classList.add("icon-forward");
+  seek.setAttribute("aria-label",lang==="tr"?"Video konumu":"Video position");
+  $("#rewindVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye geri sar":"Rewind 10 seconds");
+  $("#forwardVideo10")?.setAttribute("aria-label",lang==="tr"?"10 saniye ileri sar":"Forward 10 seconds");
+ }
+ function seekVideoTo(seconds){
+  const video=$("#videoPreview"),duration=Number(video?.duration)||0;
+  if(analysisBusy||!video||!duration)return;
+  video.currentTime=Math.max(0,Math.min(duration,Number(seconds)||0));
+  syncVideoControls();
+ }
+ function toggleVideo(){
+  const video=$("#videoPreview");if(analysisBusy||!video?.src)return;
+  const willPlay=video.paused;
+  if(willPlay)video.play().catch(()=>{});else video.pause();
+  const feedback=$("#videoPlayerFeedback");
+  if(feedback){feedback.classList.toggle("icon-play",willPlay);feedback.classList.toggle("icon-pause",!willPlay);feedback.classList.add("is-visible");clearTimeout(videoFeedbackTimer);videoFeedbackTimer=setTimeout(()=>feedback.classList.remove("is-visible"),450);}
+ }
+ let videoFeedbackTimer=null;
+ const previewVideo=$("#videoPreview");
+ previewVideo.addEventListener("click",toggleVideo);
+ let activeTimelineEnd=null;
+ previewVideo.addEventListener("timeupdate",()=>{
+  if(activeTimelineEnd!==null&&previewVideo.currentTime>=activeTimelineEnd){
+   previewVideo.pause();
+   activeTimelineEnd=null;
+  }
+  syncVideoControls();
+ });
+ previewVideo.addEventListener("loadedmetadata",syncVideoControls);
+ previewVideo.addEventListener("durationchange",syncVideoControls);
+ previewVideo.addEventListener("play",syncVideoControls);
+ previewVideo.addEventListener("pause",syncVideoControls);
+ $("#videoSeek").addEventListener("input",event=>{
+  if(analysisBusy)return;
+  activeTimelineEnd=null;
+  const duration=Number(previewVideo.duration)||0;
+  if(duration)seekVideoTo(duration*(Number(event.currentTarget.value)/1000));
+ });
+ $("#toggleVideoPlayback").addEventListener("click",toggleVideo);
+ $("#rewindVideo10").addEventListener("click",()=>seekVideoTo((Number(previewVideo.currentTime)||0)-10));
+ $("#forwardVideo10").addEventListener("click",()=>seekVideoTo((Number(previewVideo.currentTime)||0)+10));
+ let geminiVideoFile=null;
+ async function callAiCoach(payload,timeoutMs=148000){
+  if(!supabaseClient)throw new Error("Supabase bağlantısı başlatılamadı.");
+  const action=payload?.action||"unknown",started=Date.now();
+  debugLog("info","edge:start",{function:"ai-coach",action,timeoutMs,fileAttached:!!payload?.fileUri,questionLength:payload?.question?.length||0,payloadFields:Object.keys(payload||{}).filter(k=>!["fileUri","history","question","analysis"].includes(k))});
+  let timer,stopped=false;
+  try{
+   const result=await Promise.race([(async()=>{
+    let response;
+    for(let attempt=0;attempt<74;attempt++){
+     if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+     response=await supabaseClient.functions.invoke("ai-coach",{body:payload});
+     if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+     if(response.data?.status!=="processing")return response;
+     debugLog("info","edge:wait",{action,attempt:attempt+1});
+     await new Promise(resolve=>setTimeout(resolve,2000));
+    }
+    throw new Error("Analiz sunucuda beklenenden uzun sürüyor. Biraz sonra tekrar dene.");
+   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{stopped=true;reject(new Error("AI isteği zaman aşımına uğradı ("+timeoutMs+" ms)."));},timeoutMs);})]);
+   const {data,error}=result;
+   if(error){
+    let detail=error.message||"Edge Function hatası.",responseBody=null;
+    if(error.context?.clone){try{responseBody=await error.context.clone().json();}catch{try{responseBody=await error.context.clone().text();}catch{}}}
+    debugLog("error","edge:http-error",{action,durationMs:Date.now()-started,status:error.context?.status||null,statusText:error.context?.statusText||null,message:detail,response:responseBody});
+    if(responseBody&&typeof responseBody==="object")detail=responseBody.error||responseBody.message||detail;
+    throw new Error(detail);
+   }
+   if(data?.error){debugLog("error","edge:error",{action,durationMs:Date.now()-started,code:data.code||null,model:data.model||null,httpStatus:data.httpStatus||null,geminiElapsedMs:data.elapsedMs||null,geminiError:data.code?data.error:null,response:data});throw new Error(data.error);}
+   debugLog("info","edge:done",{action,durationMs:Date.now()-started,responseFields:Object.keys(data||{})});
+   return data||{};
+  }catch(error){debugLog("error","edge:exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
+  finally{clearTimeout(timer);}
+ }
+ async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal,accessToken){
+  let token=accessToken;
+  if(!token){const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");token=session.access_token;}
+  return await new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();
+   xhr.open("POST",SUPABASE_URL+"/functions/v1/video-analysis",true);
+   xhr.timeout=120000;
+   xhr.setRequestHeader("Authorization","Bearer "+token);
+   xhr.setRequestHeader("apikey",SUPABASE_PUBLISHABLE_KEY);
+   xhr.setRequestHeader("Content-Type","application/octet-stream");
+   xhr.setRequestHeader("X-Vantage-Action","upload-chunk");
+   xhr.setRequestHeader("X-Vantage-Upload-Url",uploadUrl);
+   xhr.setRequestHeader("X-Vantage-Upload-Offset",String(offset));
+   xhr.setRequestHeader("X-Vantage-Upload-Total",String(totalBytes));
+   xhr.setRequestHeader("X-Vantage-Upload-Command",isFinal?"upload, finalize":"upload");
+   xhr.upload.addEventListener("progress",event=>{if(event.lengthComputable)onProgress(Math.min(totalBytes-1,offset+event.loaded),totalBytes);});
+   xhr.addEventListener("load",()=>{
+    let result={};try{result=xhr.responseText?JSON.parse(xhr.responseText):{};}catch{result={raw:xhr.responseText};}
+    if(xhr.status<200||xhr.status>=300){reject(Object.assign(new Error(result.error?.message||result.error||result.message||("Gemini aktarım hatası (HTTP "+xhr.status+").")),{status:xhr.status,response:result}));return;}
+    onProgress(Math.min(totalBytes,offset+chunk.size),totalBytes);resolve(result);
+   });
+   xhr.addEventListener("error",()=>reject(new Error("Video aktarımı sırasında ağ hatası oluştu.")));
+   xhr.addEventListener("timeout",()=>reject(new Error("Video aktarımı zaman aşımına uğradı.")));
+   xhr.addEventListener("abort",()=>reject(new DOMException("Cancelled","AbortError")));
+   if(signal){if(signal.aborted){xhr.abort();return;}signal.addEventListener("abort",()=>xhr.abort(),{once:true});}
+   xhr.send(chunk);
+  });
+ }
+ function beginUploadTimeline(){
+  const track=$("#timelineTrack");if(!track)return;
+  track.replaceChildren();track.classList.add("is-uploading");
+  const fill=document.createElement("span");fill.className="upload-progress-fill";
+  const head=document.createElement("span");head.className="upload-progress-head";
+  track.append(fill,head);
+ }
+ function formatVideoTime(seconds){
+  const value=Math.max(0,Math.floor(Number(seconds)||0));
+  return Math.floor(value/60)+":"+String(value%60).padStart(2,"0");
+ }
+ function updateUploadTimeline(sent,total,segmentStart=0,segmentEnd=selectedVideoDuration||0){
+  const video=$("#videoPreview"),track=$("#timelineTrack");if(!video||!track)return;
+  const fraction=total>0?Math.max(0,Math.min(1,sent/total)):0;
+  const targetTime=Math.max(0,segmentStart+(segmentEnd-segmentStart)*fraction);
+  const duration=Math.max(1,Number(selectedVideoDuration||video.duration||segmentEnd||1));
+  const overall=Math.max(0,Math.min(1,targetTime/duration));
+  const fill=track.querySelector(".upload-progress-fill"),head=track.querySelector(".upload-progress-head");
+  if(fill)fill.style.width=(overall*100)+"%";
+  if(head)head.style.left=(overall*100)+"%";
+
+  if(Number.isFinite(targetTime)&&Math.abs((video.currentTime||0)-targetTime)>0.2){try{video.currentTime=targetTime;}catch{}}
+ }
+ async function queryGeminiUploadOffset(uploadUrl,totalBytes,accessToken){
+  let token=accessToken;
+  if(!token){const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Video yükleme oturumu doğrulanamadı.");token=session.access_token;}
+  const response=await fetch(SUPABASE_URL+"/functions/v1/video-analysis",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+token,"apikey":SUPABASE_PUBLISHABLE_KEY,"X-Vantage-Action":"upload-chunk","X-Vantage-Upload-Url":uploadUrl,"X-Vantage-Upload-Offset":"0","X-Vantage-Upload-Total":String(totalBytes),"X-Vantage-Upload-Command":"query"}
+  });
+  if(!response.ok)throw new Error("Gemini yükleme durumu doğrulanamadı (HTTP "+response.status+").");
+  const receivedHeader=response.headers.get("X-Vantage-Upload-Size-Received");
+  const received=Number(receivedHeader),status=String(response.headers.get("X-Vantage-Upload-Status")||"").toLowerCase();
+  if(!receivedHeader||!Number.isSafeInteger(received)||received<0||received>totalBytes)throw new Error("Gemini yükleme konumunu doğrulayamadı.");
+  return {received,status};
+ }
+ async function uploadVideoToGemini(file,segmentStart=0,segmentEnd=selectedVideoDuration||0){
+  const uploadStarted=Date.now(),mimeType=file.type||"video/mp4";
+  debugLog("info","upload:start",{fileName:file.name,fileSizeBytes:file.size,fileSizeMB:Number((file.size/1048576).toFixed(2)),mimeType,transport:"Browser → VANTAGE Edge Function → Gemini"});
+
+  const {data:init,error:initError}=await supabaseClient.functions.invoke("video-analysis",{
+   body:{action:"start",mimeType,size:file.size}
+  });
+  if(initError)throw new Error(initError.message||"Gemini yükleme oturumu başlatılamadı.");
+  const {data:{session:uploadSession},error:uploadSessionError}=await supabaseClient.auth.getSession();
+  if(uploadSessionError||!uploadSession?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");
+  const uploadAccessToken=uploadSession.access_token;
+  if(!init?.uploadUrl)throw new Error(init?.error||"Gemini yükleme oturumu başlatılamadı.");
+  const minimumChunkSize=8*1024*1024;
+  const serverGranularity=Number(init.chunkGranularity)||minimumChunkSize;
+  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const downlink=Number(connection?.downlink)||0,effectiveType=String(connection?.effectiveType||"").toLowerCase();
+  const initialTarget=effectiveType==="2g"||effectiveType==="slow-2g"||downlink>0&&downlink<3?minimumChunkSize:downlink>=15?32*1024*1024:16*1024*1024;
+  let chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,initialTarget));
+  debugLog("info","upload:chunk-size",{effectiveType:effectiveType||"unknown",downlinkMbps:downlink||null,chunkSizeMB:Number((chunkSize/1048576).toFixed(1)),serverGranularityMB:Number((serverGranularity/1048576).toFixed(1))});
+  if(chunkSize>32*1024*1024)throw new Error("Gemini sunucusunun istediği parça boyutu desteklenen aktarım sınırını aşıyor.");
+  let uploaded=0,lastLoggedPercent=-1,lastUiPercent=-1,lastUiUpdate=0,chunkNumber=0;
+  const signal=activeAnalysisController?.signal;
+  while(uploaded<file.size){
+   if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
+   const nextOffset=Math.min(file.size,uploaded+chunkSize),chunk=file.slice(uploaded,nextOffset),isFinal=nextOffset===file.size;
+   chunkNumber++;
+   let result=null,lastError=null,recovered=false;
+   const chunkStarted=Date.now();
+   for(let attempt=1;attempt<=3;attempt++){
+    try{
+     result=await uploadGeminiChunk(init.uploadUrl,chunk,uploaded,file.size,isFinal,(sent,total)=>{
+      const percent=Math.min(100,Math.floor(sent/total*100)),now=performance.now();
+      if(percent!==lastUiPercent||now-lastUiUpdate>=150){updateUploadTimeline(sent,total,segmentStart,segmentEnd);lastUiPercent=percent;lastUiUpdate=now;}
+      if(percent!==lastLoggedPercent){lastLoggedPercent=percent;$("#analyzeButton").textContent=percent+"%";}
+     },signal,uploadAccessToken);
+     lastError=null;break;
+    }catch(error){
+     lastError=error;
+     if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
+     const retryable=!error.status||[408,429,500,502,503,504].includes(error.status);
+     debugLog("warn","upload:chunk-error",{chunkNumber,attempt,offset:uploaded,chunkBytes:chunk.size,status:error.status||null,message:error.message,retryable});
+     if(!retryable||attempt===3)break;
+     try{
+      const state=await queryGeminiUploadOffset(init.uploadUrl,file.size,uploadAccessToken),serverOffset=state.received;
+      debugLog("info","upload:resume-offset",{localOffset:uploaded,serverOffset,status:state.status,totalBytes:file.size});
+      if(serverOffset<uploaded||serverOffset>nextOffset&&serverOffset!==file.size)throw new Error("Gemini aktarım konumu beklenen aralıkta değil.");
+      if(isFinal&&serverOffset===file.size)throw new Error("Gemini son parçayı almış olabilir ancak tamamlanma yanıtı doğrulanamadı. Aynı parçayı tekrar göndermedim; videoyu yeniden seçip tekrar dene.");
+      if(serverOffset>uploaded){if(serverOffset!==file.size&&serverOffset%serverGranularity!==0)throw new Error("Gemini aktarım konumu sunucu parça sınırıyla uyuşmuyor.");uploaded=serverOffset;lastError=null;recovered=true;break;}
+     }catch(statusError){if(signal?.aborted)throw new DOMException("Cancelled","AbortError");if(isFinal)throw new Error("Son video parçasının Gemini sunucusuna ulaşıp ulaşmadığı doğrulanamadı. Çift yükleme riskini önlemek için tekrar göndermedim. Videoyu yeniden seçip tekrar dene.");debugLog("warn","upload:offset-error",{message:statusError?.message||String(statusError)});}
+     await new Promise(resolve=>setTimeout(resolve,900*Math.pow(2,attempt-1)));
+    }
+   }
+   if(lastError)throw lastError;
+   if(recovered)continue;
+   uploaded=nextOffset;
+   const chunkSeconds=Math.max(0.1,(Date.now()-chunkStarted)/1000),throughputMBps=(chunk.size/1048576)/chunkSeconds;
+   const desiredChunk=throughputMBps>=8?32*1024*1024:throughputMBps>=2?16*1024*1024:8*1024*1024;
+   chunkSize=Math.max(serverGranularity,Math.min(32*1024*1024,Math.ceil(desiredChunk/serverGranularity)*serverGranularity));
+   debugLog("info","upload:chunk-done",{chunkNumber,uploadedBytes:uploaded,totalBytes:file.size,percent:Math.round(uploaded/file.size*100),elapsedMs:Date.now()-uploadStarted,throughputMBps:Number(throughputMBps.toFixed(2)),nextChunkSizeMB:Number((chunkSize/1048576).toFixed(1))});
+   if(isFinal&&result?.file){
+    debugLog("info","upload:done",{elapsedMs:Date.now()-uploadStarted,fileName:result.file.name});
+    const registration=await supabaseClient.functions.invoke("video-analysis",{body:{action:"finish",fileName:result.file.name,fileUri:result.file.uri,mimeType:result.file.mimeType||mimeType,uploadUrl:init.uploadUrl}});
+    if(registration.error){
+     let detail=registration.data?.error||"";
+     const response=registration.error.context;
+     if(!detail&&response?.clone){
+      const payload=await response.clone().json().catch(()=>null);
+      if(payload?.error)detail=payload.error;
+      else if(payload?.message)detail=payload.message;
+      else if(payload)detail=JSON.stringify(payload);
+     }
+     if(!detail)detail=registration.error.message||"Video kullanıcı hesabına kaydedilemedi.";
+     debugLog("error","video:attach-error",{
+      status:response?.status||null,
+      detail:String(detail).slice(0,500)
+     });
+     throw new Error("Video güvenli şekilde hesaba bağlanamadı: "+detail);
+    }
+    debugLog("info","video:attached",{jobId:registration.data?.jobId||null,fileName:result.file.name});
+    return result.file;
+   }
+  }
+  throw new Error("Gemini doğrudan yüklemesi tamamlandı ancak dosya bilgisi alınamadı.");
+ }
+
+ async function createCompressedVideoSegment(file,start,end,index,total,mb,targetHeight,reencode=true){
+  const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
+  const output=new mb.Output({format:new mb.Mp4OutputFormat(),target:new mb.BufferTarget()});
+  let seenFrames=0,droppedFrames=0,lastKeptPixels=null,lastKeptTimestamp=-Infinity,frameCanvas=null,frameContext=null;
+  const filterFrame=sample=>{
+   seenFrames++;
+   try{
+    if(!frameCanvas){frameCanvas=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(48,27):document.createElement("canvas");frameCanvas.width=48;frameCanvas.height=27;frameContext=frameCanvas.getContext("2d",{willReadFrequently:true});}
+    if(!frameContext)return sample;
+    sample.draw(frameContext,0,0,48,27);
+    const pixels=frameContext.getImageData(0,0,48,27).data;
+    let lumaSum=0,lumaSquareSum=0;
+    for(let pixel=0;pixel<pixels.length;pixel+=4){const luma=pixels[pixel]*0.2126+pixels[pixel+1]*0.7152+pixels[pixel+2]*0.0722;lumaSum+=luma;lumaSquareSum+=luma*luma;}
+    const meanLuma=lumaSum/(48*27),lumaVariance=Math.max(0,lumaSquareSum/(48*27)-meanLuma*meanLuma);
+    const blankFrame=meanLuma<8&&lumaVariance<25;
+    const elapsedSinceKept=Number(sample.timestamp)-lastKeptTimestamp;
+    if(blankFrame&&elapsedSinceKept<2.5){droppedFrames++;return null;}
+    if(lastKeptPixels){
+     let totalDiff=0,regionSums=new Float64Array(18),regionCounts=new Uint16Array(18);
+     for(let y=0;y<27;y++)for(let x=0;x<48;x++){
+      const pixel=(y*48+x)*4,region=Math.floor(y/9)*6+Math.floor(x/8);
+      for(let channel=0;channel<3;channel++){const diff=Math.abs(pixels[pixel+channel]-lastKeptPixels[pixel+channel]);totalDiff+=diff;regionSums[region]+=diff;regionCounts[region]++;}
+     }
+     const averageDiff=totalDiff/(48*27*3),largestRegionDiff=Math.max(...regionSums.map((value,i)=>value/Math.max(1,regionCounts[i])));
+     const meaningfulChange=averageDiff>2.5||largestRegionDiff>7.5;
+     const contextRefresh=elapsedSinceKept>=0.8;
+     if(!meaningfulChange&&!contextRefresh){droppedFrames++;return null;}
+    }
+    lastKeptPixels=new Uint8ClampedArray(pixels);lastKeptTimestamp=Number(sample.timestamp)||0;
+    return sample;
+   }catch(error){lastKeptPixels=null;lastKeptTimestamp=Number(sample.timestamp)||0;return sample;}
+  };
+  const conversion=await mb.Conversion.init({
+   input,output,trim:{start,end},tracks:"primary",
+   video:reencode?async track=>{
+    const sourceHeight=await track.getDisplayHeight(),outputHeight=Math.min(sourceHeight,targetHeight||sourceHeight);
+    const sourceBitrate=file.size*8/Math.max(1,selectedVideoDuration||end-start);
+    const bitrate=Math.max(350000,Math.min(2400000,sourceBitrate*0.82));
+    return {codec:"avc",height:outputHeight,bitrate,hardwareAcceleration:"prefer-hardware",process:filterFrame};
+   }: {},
+   audio:{},copy:{mode:"preferred"}
+  });
+  if(!conversion.isValid)throw new Error("Video segmenti "+index+" için uygun codec bulunamadı: "+JSON.stringify(conversion.discardedTracks?.map(item=>({reason:item.reason,track:item.track?.type}))));
+  conversion.onProgress=progress=>{$("#analyzeButton").textContent=(lang==="tr"?"Video hazırlanıyor ":"Preparing video ")+index+"/"+total+" · "+Math.round(progress*100)+"%";};
+  try{await conversion.execute();}catch(error){throw new Error("Video hazırlama "+index+"/"+total+" segmentinde başarısız: "+(error?.message||String(error)));}
+  const buffer=output.target.buffer;
+  if(!buffer||!buffer.byteLength)throw new Error("Hazırlanan video segmenti boş döndü ("+index+").");
+  const blob=new Blob([buffer],{type:"video/mp4"});
+  const segmentFile=new File([blob],file.name.replace(/\.[^.]+$/,"")+"_part_"+String(index).padStart(2,"0")+".mp4",{type:"video/mp4",lastModified:file.lastModified});
+  debugLog("info","video:ready",{segment:index,total,startSeconds:start,endSeconds:end,reencoded:reencode,sourceMB:Number((file.size/1048576).toFixed(1)),outputMB:Number((blob.size/1048576).toFixed(1)),framesSeen:seenFrames,nearDuplicateFramesRemoved:droppedFrames});
+  return segmentFile;
+ }
+ function chooseCompressionHeight(file,duration){
+  const mb=file.size/1048576,minutes=Math.max(1,duration/60),rate=mb/minutes;
+  const height=720;
+  debugLog("info","video:quality",{sourceMB:Number(mb.toFixed(1)),durationMinutes:Number(minutes.toFixed(1)),mbPerMinute:Number(rate.toFixed(1)),targetHeight:height});
+  return height;
+ }
+ function mergeSegmentAnalyses(items){
+  const merged={summary:"",videoType:"full_gameplay",editSegments:[],coachMessage:"",spectator:{mode:"unknown"},playerPovSegments:[],rounds:[],combatEncounters:[],mistakes:[],limitations:""};
+  const shift=(entry,offset,keys)=>{const copy={...entry};for(const key of keys)if(Number.isFinite(Number(copy[key])))copy[key]=Number(copy[key])+offset;return copy;};
+  const addUnique=(target,entry,timeKey,titleKey)=>{const time=Number(entry[timeKey]||0),title=String(entry[titleKey]||"").toLowerCase();if(target.some(old=>Math.abs(Number(old[timeKey]||0)-time)<8&&String(old[titleKey]||"").toLowerCase()===title))return;target.push(entry);};
+  for(const {analysis,offset,index} of items){
+   if(analysis.summary)merged.summary+=(merged.summary?" ":"")+analysis.summary;
+   if(analysis.coachMessage)merged.coachMessage+=(merged.coachMessage?"\n\n":"")+analysis.coachMessage.replace(/^\s*(Bölüm|Part|Segment)\s*\d+\s*[:：-]\s*/i,"");
+   for(const item of Array.isArray(analysis.editSegments)?analysis.editSegments:[])merged.editSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
+   for(const item of Array.isArray(analysis.playerPovSegments)?analysis.playerPovSegments:[])merged.playerPovSegments.push(shift(item,offset,["startSeconds","endSeconds"]));
+   for(const item of Array.isArray(analysis.rounds)?analysis.rounds:[])addUnique(merged.rounds,shift(item,offset,["startSeconds","endSeconds"]),"startSeconds","number");
+   for(const item of Array.isArray(analysis.combatEncounters)?analysis.combatEncounters:[])addUnique(merged.combatEncounters,shift(item,offset,["timestampSeconds","startSeconds","endSeconds"]),"timestampSeconds","title");
+   for(const item of Array.isArray(analysis.mistakes)?analysis.mistakes:[])addUnique(merged.mistakes,shift(item,offset,["timestampSeconds","startSeconds","endSeconds"]),"timestampSeconds","title");
+   if(analysis.limitations)merged.limitations+=(merged.limitations?" ":"")+analysis.limitations;
+   if(analysis.spectator?.mode==="mixed"||(analysis.spectator?.mode==="player"&&merged.spectator.mode==="spectator")||(analysis.spectator?.mode==="spectator"&&merged.spectator.mode==="player"))merged.spectator={...analysis.spectator,mode:"mixed"};else if(analysis.spectator?.mode==="player"||analysis.spectator?.mode==="spectator"||merged.spectator.mode==="unknown"&&analysis.spectator)merged.spectator={...analysis.spectator};
+   if(analysis.videoType==="practice_range")merged.videoType="practice_range";else if(analysis.videoType==="montage_or_highlight")merged.videoType="montage_or_highlight";else if(analysis.videoType==="lightly_edited_gameplay"&&merged.videoType==="full_gameplay")merged.videoType="lightly_edited_gameplay";
+  }
+  merged.playerPovSegments.sort((a,b)=>a.startSeconds-b.startSeconds);merged.rounds.sort((a,b)=>a.startSeconds-b.startSeconds);merged.combatEncounters.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.mistakes.sort((a,b)=>a.timestampSeconds-b.timestampSeconds);merged.editSegments.sort((a,b)=>a.startSeconds-b.startSeconds);
+  return merged;
+ }
+
+async function extractFrameIntelligence(file){
+  const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
+  const objectUrl=URL.createObjectURL(file);video.src=objectUrl;
+  const waitFor=(event)=>new Promise((resolve,reject)=>{const done=()=>{cleanup();resolve();},fail=()=>{cleanup();reject(new Error("Video kareleri okunamadı."));},cleanup=()=>{video.removeEventListener(event,done);video.removeEventListener("error",fail);};video.addEventListener(event,done,{once:true});video.addEventListener("error",fail,{once:true});});
+  try{
+   if(video.readyState<1)await waitFor("loadedmetadata");
+   const duration=Number(video.duration)||selectedVideoDuration||0;
+   if(!duration)throw new Error("Video süresi okunamadı.");
    const baseInterval=analysisMode==="quick"?1:0.67,maxFrames=analysisMode==="quick"?48:72;
    const desiredCount=Math.max(2,Math.ceil(duration/baseInterval)+1),sampleCount=Math.min(maxFrames,desiredCount);
    const times=Array.from({length:sampleCount},(_,index)=>duration*index/Math.max(1,sampleCount-1));
