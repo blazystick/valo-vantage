@@ -8,6 +8,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const API = "https://generativelanguage.googleapis.com";
+const AGENTIC_VIDEO_MODEL_ORDER = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"] as const;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -187,6 +188,16 @@ Deno.serve(async (req) => {
           "Generate a concise chat title from the most distinctive, clearly supported subject or coaching issue in this analysis. The title must contain 2-5 words, use only the selected language (" + language + "), avoid generic labels and never use the video filename. Return it as the additional JSON field title:string.",
           "Do not include exact timestamps, seconds or start/end time ranges in coachMessage; those are shown only on the video timeline pins. Return ONLY valid JSON with this exact shape: {title:string, summary:string, videoType:'full_gameplay'|'lightly_edited_gameplay'|'montage_or_highlight'|'practice_range'|'non_gameplay'|'uncertain', editSegments:[], coachMessage:string, spectator:{mode:'spectator'|'player'|'mixed'|'unknown',confidence:'high'|'medium'|'low'}, playerPovSegments:[], rounds:[], combatEncounters:[{timestampSeconds:number,startSeconds:number,endSeconds:number,title:string,importance:string,outcome:string,observation:string,firstContact:string,crosshair:string,movement:string,shooting:string,coverAndPositioning:string,utility:string,improvement:string,confidence:number}], mistakes:[{timestampSeconds:number,startSeconds:number,endSeconds:number,title:string,importance:string,observation:string,whyItMatters:string,correction:string,confidence:number}], limitations:string, needsMoreFrames:boolean, frameRequests:[{startSeconds:number,endSeconds:number,reason:string}]}. For each mistake include a timestampSeconds when a useful example exists; do not invent one. Include meaningful encounters across the match, not only losses. "
         ].join("\\n")
+        : action === "analyze-video"
+        ? [
+          "You are KEYFLOW COACH reviewing selected video excerpts from one original VALORANT recording. The supplied parts are chronological excerpts, not separate matches. Each part is labeled with its original start and end time. Review all supplied excerpts together as one connected recording, but do not assume anything happened during omitted gaps.",
+          "The video has already passed a conservative local filter for obvious full-screen flash, dark death-transition, shop-overlay and match-result frames. Some spectator, buy-phase or transition content may still remain. Identify player POV versus spectator POV from the actual video. Do not attribute spectator-controlled actions to the user; use spectator portions only as context and exclude them from personal mistakes. Ignore flash-obscured frames, buy phase, shop, round transitions, end screens and non-gameplay overlays.",
+          "Analyze visible gameplay continuously within each supplied excerpt. Give a demanding but fair coaching review of aim, crosshair placement, target acquisition, tracking, overcorrection, spray alignment, movement-shooting coordination, peeking, positioning, utility, teamwork and decision-making. Include every distinct, confidently evidenced mistake; do not impose a fixed count. Winning does not make a bad decision good, and losing does not make a good decision bad. Do not invent events in omitted gaps or infer unseen actions.",
+          "For every event, use timestamps from the ORIGINAL video, not the start of an excerpt. Use the segment labels as the source-time reference. Return only timestamps that fall inside supplied excerpts. Do not make up events or timestamps. Analyze only the player's own POV for personal performance judgments. Bots are targets, not enemies.",
+          "Classify the footage as full gameplay, lightly edited gameplay, montage/highlight, practice range, non-gameplay or uncertain. For practice range, do not invent PvP rounds. If the selected excerpts do not provide enough evidence for a conclusion, say so briefly and avoid guessing.",
+          "Write a useful detailed coaching report in the selected language ("+language+"). Use natural direct second-person speech. Explain what happened, why it was weak and the concrete correction. Use Markdown **bold** selectively. Do not include timestamps in coachMessage; timeline timestamps belong only in structured fields. Generate a concise 2-5 word title in the selected language.",
+          "Return ONLY valid JSON with this exact shape: {title:string,summary:string,videoType:'full_gameplay'|'lightly_edited_gameplay'|'montage_or_highlight'|'practice_range'|'non_gameplay'|'uncertain',editSegments:[],coachMessage:string,spectator:{mode:'spectator'|'player'|'mixed'|'unknown',confidence:'high'|'medium'|'low'},playerPovSegments:[],rounds:[],combatEncounters:[{timestampSeconds:number,startSeconds:number,endSeconds:number,title:string,importance:string,outcome:string,observation:string,firstContact:string,crosshair:string,movement:string,shooting:string,coverAndPositioning:string,utility:string,improvement:string,confidence:number}],mistakes:[{timestampSeconds:number,startSeconds:number,endSeconds:number,title:string,importance:string,observation:string,whyItMatters:string,correction:string,confidence:number}],limitations:string,needsMoreFrames:boolean,frameRequests:[]}. Set needsMoreFrames=false and frameRequests=[]. Include every distinct supported mistake, not just the most severe ones."
+        ].join("\\n")
         : action === "classify-video"
         ? ["Inspect the supplied video only to identify the game being played. Determine whether it is definitely VALORANT, another game, or uncertain. Look for distinctive VALORANT agents, weapon HUD, ability interface, minimap, round/spike UI, buy phase, kill feed and map design. Do not classify a video as VALORANT merely because it is a first-person shooter. Roblox gameplay must be identified as Roblox when recognizable. Return ONLY valid JSON with these fields: isValorant (boolean), detectedGame (string), confidence (high|medium|low), evidence (brief visible evidence). If uncertain, set isValorant false. Do not perform coaching or detailed match analysis."].join("\\n")
         : action === "synthesize-analysis"
@@ -233,13 +244,41 @@ Deno.serve(async (req) => {
         
       }
       if (fileUri) {
-        const videoPart: Record<string, unknown> = { file_data: { mime_type: mimeType, file_uri: fileUri } };
         if (action === "analyze-video") {
-          const requestedFps = Number(body.videoFps);
-          const fps = Number.isFinite(requestedFps) ? Math.min(8, Math.max(1, requestedFps)) : 2;
-          videoPart.video_metadata = { fps };
+          const duration = Number(body.videoDurationSeconds);
+          const supplied = Array.isArray(body.videoSegments) ? body.videoSegments : [];
+          if (!Number.isFinite(duration) || duration <= 0 || supplied.length < 1 || supplied.length > 10) {
+            return json({ error: "Filtered video must contain between 1 and 10 valid source segments." }, 400);
+          }
+          const segments = supplied.map((item: any) => ({
+            start: Number(item?.startSeconds),
+            end: Number(item?.endSeconds),
+          }));
+          if (segments.some((item: any) => !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.start < 0 || item.end <= item.start || item.end > duration + 0.5)) {
+            return json({ error: "Filtered video segment boundaries are invalid." }, 400);
+          }
+          const sorted = [...segments].sort((x: any, y: any) => x.start - y.start);
+          if (segments.some((item: any, index: number) => item.start !== sorted[index].start || item.end !== sorted[index].end)) {
+            return json({ error: "Filtered video segments must be chronological." }, 400);
+          }
+          const fpsValue = Number(body.videoFps);
+          const fps = Number.isFinite(fpsValue) ? Math.min(4, Math.max(1, fpsValue)) : 2;
+          for (let index = 0; index < segments.length; index++) {
+            const segment = segments[index];
+            parts.push({ text: "ORIGINAL_VIDEO_SEGMENT " + (index + 1) + "/" + segments.length + " | SOURCE_START_SECONDS=" + segment.start + " | SOURCE_END_SECONDS=" + segment.end + ". Use original source timestamps for all findings." });
+            parts.push({
+              file_data: { mime_type: mimeType, file_uri: fileUri },
+              video_metadata: {
+                start_offset: { seconds: Math.floor(segment.start), nanos: Math.round((segment.start % 1) * 1e9) },
+                end_offset: { seconds: Math.floor(segment.end), nanos: Math.round((segment.end % 1) * 1e9) },
+                fps,
+              },
+              media_processing: "AGENTIC",
+            });
+          }
+        } else {
+          parts.push({ file_data: { mime_type: mimeType, file_uri: fileUri } });
         }
-        parts.push(videoPart);
       }
       const quickAnalysis = (action === "analyze-video" || action === "analyze-frames") && body.analysisMode === "quick";
       const generationConfig = action === "classify-video" ? { temperature: 0.1, maxOutputTokens: 250, responseMimeType: "application/json" } : (action === "analyze-video" || action === "analyze-frames") ? { temperature: 0.25, maxOutputTokens: quickAnalysis ? 4200 : 8192, responseMimeType: "application/json" } : action === "synthesize-analysis" ? { temperature: 0.45, maxOutputTokens: 4200, responseMimeType: "application/json" } : action === "chat" ? { temperature: 0.6, maxOutputTokens: 1200, responseMimeType: "application/json" } : { temperature: 0.6, maxOutputTokens: 1200 };
@@ -251,6 +290,7 @@ Deno.serve(async (req) => {
         requestBody,
         130000,
         "ai-coach:" + action,
+        action === "analyze-video" ? AGENTIC_VIDEO_MODEL_ORDER : undefined,
       );
       const response = attempt.response;
       const data = attempt.data;
