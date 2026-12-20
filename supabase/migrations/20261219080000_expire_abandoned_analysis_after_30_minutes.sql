@@ -1,5 +1,3 @@
--- Remove abandoned in-progress analysis idempotency rows after 30 minutes.
--- The client calls this only when its local resume record is also older than 30 minutes.
 create or replace function public.expire_stale_ai_request(p_key text)
 returns boolean
 language plpgsql
