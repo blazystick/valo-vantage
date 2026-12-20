@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { readMaintenanceEnabled } from "../_shared/maintenance.ts";
+import { readAccountBan, readMaintenanceEnabled } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -58,6 +58,9 @@ Deno.serve(async (req) => {
 
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
+    }
+    if (username.toLowerCase() === password.toLowerCase()) {
+      return json({ code: "USERNAME_PASSWORD_MATCH", error: "Kullanıcı adı ve şifre aynı olamaz." }, 400);
     }
     if (action === "register") {
       const maintenanceEnabled = await readMaintenanceEnabled(url);
@@ -171,6 +174,21 @@ Deno.serve(async (req) => {
     }
 
     const userId = authData.user?.id || authData.id;
+    if (action === "login" && userId) {
+      const banCheck = await readAccountBan(url, String(userId));
+      if (banCheck.status === "unavailable") {
+        return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Account access could not be verified." }, 503);
+      }
+      if (banCheck.status === "banned") {
+        return json({
+          code: "ACCOUNT_BANNED",
+          error: "This account is banned.",
+          username,
+          reason: banCheck.reason,
+          banned_until: banCheck.bannedUntil,
+        }, 403);
+      }
+    }
     if (action === "login" && ipHash && userId) {
       const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users")
         .select("user_id").eq("user_id", userId).maybeSingle();
