@@ -463,10 +463,13 @@ async function extractFrameIntelligence(file){
     updateUploadTimeline(second+1,totalSeconds);
     scanContext.drawImage(video,0,0,192,108);
     const pixels=scanContext.getImageData(0,0,192,108).data;
-    let totalDiff=0,centerDiff=0,redPixels=0,centerSamples=0;
-    if(previousPixels){
-     for(let y=0;y<108;y++)for(let x=0;x<192;x++){
-      const p=(y*192+x)*4;
+    let totalDiff=0,centerDiff=0,redPixels=0,centerSamples=0,lumaSum=0,lumaSquareSum=0,edgeSum=0,edgeSamples=0;
+    for(let y=0;y<108;y++)for(let x=0;x<192;x++){
+     const p=(y*192+x)*4;
+     const luma=0.2126*pixels[p]+0.7152*pixels[p+1]+0.0722*pixels[p+2];
+     lumaSum+=luma;lumaSquareSum+=luma*luma;
+     if(x>0){const left=p-4;const leftLuma=0.2126*pixels[left]+0.7152*pixels[left+1]+0.0722*pixels[left+2];edgeSum+=Math.abs(luma-leftLuma);edgeSamples++;}
+     if(previousPixels){
       const diff=(Math.abs(pixels[p]-previousPixels[p])+Math.abs(pixels[p+1]-previousPixels[p+1])+Math.abs(pixels[p+2]-previousPixels[p+2]))/765;
       totalDiff+=diff;
       if(x>=48&&x<144&&y>=20&&y<92){centerDiff+=diff;centerSamples++;}
@@ -476,10 +479,20 @@ async function extractFrameIntelligence(file){
     const visualChange=previousPixels?totalDiff/(192*108):1;
     const centerChange=centerSamples?centerDiff/centerSamples:0;
     const redRatio=redPixels/(192*108);
-    // Protect likely combat/impact frames. Only discard extremely static, low-information repetition.
+    const meanLuma=lumaSum/(192*108);
+    const lumaVariance=Math.max(0,lumaSquareSum/(192*108)-meanLuma*meanLuma);
+    const contrast=Math.sqrt(lumaVariance);
+    const edgeDetail=edgeSamples?edgeSum/edgeSamples:0;
+    const informationScore=Number((contrast/255*0.55+edgeDetail/255*0.45).toFixed(5));
+    // Reject genuinely blank/near-uniform images, but never reject a frame marked as likely combat.
+    const lowInformation=(meanLuma<7)||(contrast<3.5&&edgeDetail<2.5);
     const combatProtected=centerChange>0.006||visualChange>0.018||redRatio>0.012;
-    const idleDuplicate=previousPixels&&visualChange<0.0017&&centerChange<0.0022&&!combatProtected&&sec-lastKeptAt<5;
+    const idleDuplicate=previousPixels&&visualChange<0.0017&&centerChange<0.0022&&!combatProtected&&sec-lastKeptAt<8;
     previousPixels=new Uint8ClampedArray(pixels);
+    if(lowInformation&&!combatProtected){
+     if(second%15===0)debugLog("info","frames:blank-skip",{timestampSeconds:sec,meanLuma:Number(meanLuma.toFixed(1)),contrast:Number(contrast.toFixed(1)),edgeDetail:Number(edgeDetail.toFixed(1))});
+     continue;
+    }
     if(idleDuplicate){
      if(second%30===0)debugLog("info","frames:idle-skip",{timestampSeconds:sec,visualChange:Number(visualChange.toFixed(5))});
      continue;
@@ -494,8 +507,8 @@ async function extractFrameIntelligence(file){
      dataUrl=compactCanvas.toDataURL("image/jpeg",0.34);
      if(dataUrl.length>70000){compactCanvas.width=360;compactCanvas.height=Math.max(1,Math.round(360*canvas.height/canvas.width));compactContext.drawImage(canvas,0,0,compactCanvas.width,compactCanvas.height);dataUrl=compactCanvas.toDataURL("image/jpeg",0.24);}
     }
-    const selectionScore=Number((visualChange*100+centerChange*180+redRatio*35+(combatProtected?8:0)).toFixed(4));
-    frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl,selectionScore,combatProtected,visualChange:Number(visualChange.toFixed(5)),centerChange:Number(centerChange.toFixed(5))});
+    const selectionScore=Number((informationScore*100+visualChange*100+centerChange*180+redRatio*35+(combatProtected?8:0)).toFixed(4));
+    frames.push({timestampSeconds:Number(sec.toFixed(2)),image:dataUrl,selectionScore,informationScore,meanLuma:Number(meanLuma.toFixed(1)),contrast:Number(contrast.toFixed(1)),edgeDetail:Number(edgeDetail.toFixed(1)),combatProtected,visualChange:Number(visualChange.toFixed(5)),centerChange:Number(centerChange.toFixed(5))});
     lastKeptAt=sec;
     const pct=Math.min(45,Math.max(1,Math.round((second+1)/totalSeconds*45)));
     $("#analyzeButton").textContent=pct+"%";
@@ -506,15 +519,23 @@ async function extractFrameIntelligence(file){
   }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
 }
 function selectFramesForGemini(frames,limit=100){
- const source=Array.isArray(frames)?frames:[];
+ const all=Array.isArray(frames)?frames:[];
+ const source=all.filter(frame=>frame.combatProtected||(Number(frame.informationScore)||0)>=0.025);
+ if(!source.length)return all.slice().sort((a,b)=>b.selectionScore-a.selectionScore).slice(0,Math.min(limit,all.length));
  if(source.length<=limit)return source.slice().sort((a,b)=>a.timestampSeconds-b.timestampSeconds);
  const chosen=new Map();
  const add=frame=>{if(frame)chosen.set(Number(frame.timestampSeconds).toFixed(2),frame);};
- add(source[0]);add(source[source.length-1]);
  const protectedFrames=source.filter(frame=>frame.combatProtected).sort((a,b)=>(b.selectionScore||0)-(a.selectionScore||0));
- for(const frame of protectedFrames.slice(0,Math.min(55,limit)))add(frame);
- const contextSlots=Math.max(1,Math.floor(limit*0.25));
- for(let i=0;i<contextSlots;i++)add(source[Math.min(source.length-1,Math.floor(i*(source.length-1)/Math.max(1,contextSlots-1)))]);
+ for(const frame of protectedFrames.slice(0,Math.min(70,limit)))add(frame);
+ // Keep temporal coverage only by choosing the strongest informative frame in each interval.
+ const bucketCount=Math.min(24,limit,source.length);
+ const start=source[0].timestampSeconds,end=source[source.length-1].timestampSeconds;
+ for(let bucket=0;bucket<bucketCount;bucket++){
+  const from=start+(end-start)*bucket/bucketCount,to=start+(end-start)*(bucket+1)/bucketCount;
+  const candidate=source.filter(frame=>frame.timestampSeconds>=from&&(bucket===bucketCount-1?frame.timestampSeconds<=to:frame.timestampSeconds<to))
+   .sort((a,b)=>(b.selectionScore||0)-(a.selectionScore||0))[0];
+  add(candidate);
+ }
  const ranked=source.filter(frame=>!chosen.has(Number(frame.timestampSeconds).toFixed(2))).sort((a,b)=>(b.selectionScore||0)-(a.selectionScore||0));
  for(const frame of ranked){if(chosen.size>=limit)break;add(frame);}
  return [...chosen.values()].sort((a,b)=>a.timestampSeconds-b.timestampSeconds).slice(0,limit);
@@ -528,7 +549,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
 }
   async function uploadAndAnalyzeVideoSegments(file,pendingRecord=null){
    const started=Date.now();
-   const cachedFrames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frameEngineVersion===2?pendingRecord.frames:null;
+   const cachedFrames=Array.isArray(pendingRecord?.frames)&&pendingRecord.frameEngineVersion===3?pendingRecord.frames:null;
    const frames=cachedFrames?.length?cachedFrames:await extractFrameIntelligence(file);
    await savePendingAnalysis(file,activeAnalysisIdempotencyKey,analysisMode,frames,pendingRecord?.analysisLogId||null);
    analysisInferenceStarted=true;
@@ -711,7 +732,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  async function savePendingAnalysis(file,key,mode,frames=null,analysisLogId=null){
   if(!currentAuthUser||file.size>450*1024*1024)return false;
-  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),get=store.get(id);get.onsuccess=()=>{const previous=get.result||{};store.put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,frameEngineVersion:2,analysisLogId:analysisLogId||previous.analysisLogId||null,updatedAt:Date.now()});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","resume:save-error",{message:error?.message||String(error)});return false;}
+  try{const db=await openVideoDb(),id=currentAuthUser.id;await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),get=store.get(id);get.onsuccess=()=>{const previous=get.result||{};store.put({id,userId:id,fileBlob:file,fileName:file.name,mimeType:file.type||"video/mp4",fileSize:file.size,idempotencyKey:key,analysisMode:mode,videoDurationSeconds:selectedVideoDuration,frames:frames||null,frameEngineVersion:3,analysisLogId:analysisLogId||previous.analysisLogId||null,updatedAt:Date.now()});};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Local resume save failed"));tx.onabort=()=>reject(tx.error||new Error("Local resume save aborted"));});db.close();return true;}catch(error){debugLog("warn","resume:save-error",{message:error?.message||String(error)});return false;}
  }
  async function getPendingAnalysis(userId){
   try{const db=await openVideoDb(),record=await new Promise((resolve,reject)=>{const request=db.transaction(PENDING_STORE,"readonly").objectStore(PENDING_STORE).get(userId);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});db.close();return record&&record.userId===userId?record:null;}catch(error){debugLog("warn","resume:read-error",{message:error?.message||String(error)});return null;}
