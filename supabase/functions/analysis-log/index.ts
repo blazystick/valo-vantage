@@ -1,4 +1,4 @@
-import { checkMaintenanceAccess, readAccountBan, checkAccountEntitlement } from "../_shared/maintenance.ts";
+import { checkMaintenanceAccess, readAccountBan, checkAccountEntitlement, checkAuthSessionActive } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -46,6 +46,9 @@ Deno.serve(async (req) => {
     if (!userResponse.ok) return json({ error: "Oturumun geçerli değil. Yeniden giriş yap." }, 401);
     const user = await userResponse.json();
     if (!user?.id) return json({ error: "Kullanıcı doğrulanamadı." }, 401);
+    const sessionActive = await checkAuthSessionActive(supabaseUrl, authorization, String(user.id));
+    if (sessionActive === null) return json({ code: "SESSION_STATUS_UNAVAILABLE", error: "VANTAGE oturumunun aktifliğini doğrulayamıyor." }, 503);
+    if (!sessionActive) return json({ code: "SESSION_REVOKED", error: "Yönetici oturumunu sonlandırdı." }, 401);
     const banCheck = await readAccountBan(supabaseUrl, String(user.id));
     if (banCheck.status === "unavailable") return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "VANTAGE hesap erişimini doğrulayamıyor." }, 503);
     if (banCheck.status === "banned") return json({ code: "ACCOUNT_BANNED", error: "Bu hesap banlı.", banned_until: banCheck.bannedUntil, reason: banCheck.reason }, 403);
