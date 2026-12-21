@@ -1735,6 +1735,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   supabaseClient.auth.getSession().then(({data})=>{pendingAuthUser=data.session?.user||null;refreshSiteStatus();});
   supabaseClient.auth.onAuthStateChange((_event,session)=>{pendingAuthUser=session?.user||null;refreshSiteStatus();});
   startMaintenanceRealtime();
+  setInterval(()=>{if(pendingAuthUser&&!accountBanActive)refreshSiteStatus();},60000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
 
