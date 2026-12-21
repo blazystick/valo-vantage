@@ -1335,3 +1335,9 @@ body.account-banned > :not(#accountBanScreen){
 .account-ban-details span{color:#899599}
 .account-ban-details strong{color:#e4e8e8;text-align:right;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:520px){.account-ban-card{padding:30px 22px}#accountBanTitle{font-size:21px}.account-ban-details>div{align-items:flex-start;flex-direction:column;gap:4px}.account-ban-details strong{text-align:left}}
+
+/* Keep the admin modal cancel action on the site's dark control palette. */
+#adminCancelButton.admin-quiet{background:#20282b!important;background-image:none!important;color:#dce3e5!important;border-color:#3b464a!important;}
+#adminCancelButton.admin-quiet:hover{background:#303b40!important;color:#fff!important;}
+.admin-key-logs{margin-top:18px;padding-top:12px;border-top:1px solid #303a3e}
+.admin-key-logs h3{font-size:13px;color:#dce3e5}
