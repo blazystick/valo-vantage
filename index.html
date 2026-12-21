@@ -25,10 +25,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=remove-admin-kick-rollback-v1">
+<link rel="stylesheet" href="css/styles.css?v=auth-gate-key-resume-v1">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
 </head>
-<body>
+<body class="auth-required">
+<div id="authGateScreen" class="auth-gate-screen" role="main" aria-labelledby="authGateTitle">
+  <div class="auth-gate-language-wrap"><select id="authGateLanguageSelect" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select></div>
+  <section class="auth-gate-card">
+    <div class="maintenance-brand">VANTAGE<span class="red">.</span></div>
+    <div class="auth-gate-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h1 id="authGateTitle">VANTAGE'a giriş yap</h1>
+    <p id="authGateMessage">Site içeriğine erişmek için hesabınla giriş yapmalısın. Hesabın yoksa geçerli bir KEY ile hesap oluşturabilirsin.</p>
+    <button id="authGateLogin" type="button" class="auth-gate-submit">Giriş yap</button>
+  </section>
+</div>
 <div id="maintenanceScreen" class="maintenance-screen" role="status" aria-live="polite" hidden>
   <div class="maintenance-language-wrap"><select id="maintenanceLanguageSelect" aria-label="Language"><option value="tr">Türkçe</option><option value="en">English</option></select></div>
   <section class="maintenance-card">
@@ -44,6 +54,18 @@
 </div>
 <div id="accountBanScreen" class="account-ban-screen" role="alert" aria-live="assertive" hidden>
   <div class="account-ban-language-wrap"><select id="accountBanLanguageSelect" aria-label="Language"><option value="tr">Türkçe</option><option value="en">English</option></select></div>
+  <div id="keyResumeBar" class="key-resume-bar" hidden><button type="button" id="keyResumeBarButton">KEY yeniden etkinleştirildi · Hesabına bağlan</button></div>
+  <div id="keyResumeModal" class="key-resume-modal" hidden>
+    <section class="key-resume-dialog" role="dialog" aria-modal="true" aria-labelledby="keyResumePromptTitle">
+      <div class="maintenance-brand">VANTAGE<span class="red">.</span></div>
+      <h2 id="keyResumePromptTitle">KEY yeniden etkinleştirildi</h2>
+      <p id="keyResumePromptMessage">Hesabına yeniden bağlanmak ister misin?</p>
+      <div class="key-resume-actions">
+        <button type="button" id="keyResumeNo" class="key-resume-no">Hayır</button>
+        <button type="button" id="keyResumeYes" class="key-resume-yes">Evet</button>
+      </div>
+    </section>
+  </div>
   <section class="account-ban-card">
     <div class="maintenance-brand">VANTAGE<span class="red">.</span></div>
     <div class="account-ban-mark" aria-hidden="true"><span></span></div>
@@ -62,7 +84,6 @@
   <div class="top-actions">
     <label class="language-label" for="languageSelect" data-i18n="language">Dil</label>
     <select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select>
-    <button class="header-button login-trigger" type="button" data-open-auth="login" data-i18n="login">Giriş yap</button>
     <div class="account-wrap" id="accountWrap" hidden>
       <button id="signedInLabel" class="header-button account-name" type="button" aria-expanded="false"></button>
       <section class="account-dropdown" id="accountDropdown" hidden>
@@ -280,6 +301,6 @@
 <div class="announcement-modal-backdrop" id="siteAnnouncementModal" hidden><section class="announcement-modal" role="dialog" aria-modal="true" aria-labelledby="siteAnnouncementModalTitle"><button type="button" class="announcement-modal-close icon-close" id="siteAnnouncementClose" aria-label="Close"></button><span id="siteAnnouncementModalKind" class="announcement-kind-label"></span><h2 id="siteAnnouncementModalTitle"></h2><p id="siteAnnouncementModalBody"></p><div id="siteAnnouncementChangelog" class="site-announcement-changelog"></div></section></div>
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=remove-admin-kick-rollback-v1" defer></script>
+<script src="js/app.js?v=auth-gate-key-resume-v1" defer></script>
 </body>
 </html>
