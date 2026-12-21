@@ -1240,7 +1240,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
  const adminDateTime=v=>v?new Date(v).toLocaleString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
   const adminRemaining=v=>{if(!v)return t("adminNever");const ms=new Date(v).getTime()-Date.now();if(ms<=0)return lang==="tr"?"Süresi doldu":"Expired";if(ms>50*365.25*86400000)return lang==="tr"?"Süresiz":"Indefinite";let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const parts=[];if(d)parts.push(lang==="tr"?d+" gün":d+"d");if(h)parts.push(lang==="tr"?h+" saat":h+"h");if(!d&&!h&&m)parts.push(lang==="tr"?m+" dakika":m+"m");return parts.slice(0,2).join(" ")|| (lang==="tr"?"1 dakikadan az":"Less than 1 minute")};
- async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}debugLog("warn","admin:request-failed",{action:body?.action||"unknown",message:detail,status:error?.context?.status||error?.status||null});throw new Error(detail);}if(data?.error){debugLog("warn","admin:request-rejected",{action:body?.action||"unknown",message:data.error});throw new Error(data.error);}return data||{};}
+ async function adminCall(body){const {data,error}=await supabaseClient.functions.invoke("admin-users",{body});if(error){let detail=error.message||"Request failed";try{const context=error.context;if(context?.clone){const payload=await context.clone().json().catch(()=>null);if(payload?.error)detail=payload.error;}}catch{}debugLog("warn","admin:request-failed",{action:body?.action||"unknown",message:detail,status:error?.context?.status||error?.status||null});throw new Error(detail);}if(data?.error){debugLog("warn","admin:request-rejected",{action:body?.action||"unknown",message:data.error});throw new Error(data.error);}debugLog("info","admin:action-complete",{action:body?.action||"unknown",success:data?.success!==false});return data||{};}
  function renderAccountBanScreen(ban){
   activeAccountBanData=ban||null;
   accountBanActive=!!ban;
@@ -1376,7 +1376,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  async function keyAdminCall(body){
   const {data,error}=await supabaseClient.functions.invoke("key-admin",{body});
   if(error){let detail=error.message||"Request failed";try{const c=error.context;if(c?.clone){const p=await c.clone().json().catch(()=>null);if(p?.error)detail=p.error;}}catch{}debugLog("warn","key-admin:request-failed",{action:body?.action||"unknown",message:detail,status:error?.context?.status||error?.status||null});throw new Error(detail);}
-  if(data?.error){debugLog("warn","key-admin:request-rejected",{action:body?.action||"unknown",message:data.error});throw new Error(data.error);}return data||{};
+  if(data?.error){debugLog("warn","key-admin:request-rejected",{action:body?.action||"unknown",message:data.error});throw new Error(data.error);}debugLog("info","key-admin:action-complete",{action:body?.action||"unknown",success:data?.success!==false});return data||{};
  }
  function parseKeyDuration(value){
   const match=String(value||"").trim().match(/^([0-9]+)(mo|m|h|d)$/i);
