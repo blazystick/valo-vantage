@@ -103,10 +103,15 @@ Deno.serve(async (req) => {
         await admin.from("access_keys").delete().eq("id", inserted.id);
         return json({ error: "Admin KEY could not be bound to this device. No KEY was kept; you can retry." }, 503);
       }
-      await admin.from("access_key_logs").insert([
+      const { error: logError } = await admin.from("access_key_logs").insert([
         { access_key_id: inserted.id, actor_user_id: authData.user.id, target_user_id: authData.user.id, action: "created", details: { unlimited: true } },
         { access_key_id: inserted.id, actor_user_id: authData.user.id, target_user_id: authData.user.id, action: "redeemed", details: { unlimited: true } },
       ]);
+      if (logError) {
+        await admin.from("account_memberships").delete().eq("user_id", authData.user.id);
+        await admin.from("access_keys").delete().eq("id", inserted.id);
+        return json({ error: "Admin KEY history could not be saved. No KEY was kept; retry once." }, 503);
+      }
       await audit("key_create_admin_unlimited", authData.user.id, "Admin unlimited KEY", { key_id: inserted.id });
       return json({ success: true, keys: [{ id: inserted.id, key: raw, durationSeconds, unlimited: true }] });
     }
@@ -147,7 +152,12 @@ Deno.serve(async (req) => {
       const created = generated.map(({ raw }, index) => ({
         id: inserted[index].id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds,
       }));
-      for (const [index, row] of inserted.entries()) await logKey(row.id, "created", null, { duration_seconds: durationSeconds, note: String(body.note || "").slice(0, 200) });
+      try {
+        for (const row of inserted) await logKey(row.id, "created", null, { duration_seconds: durationSeconds, note: String(body.note || "").slice(0, 200) });
+      } catch {
+        await admin.from("access_keys").delete().in("id", inserted.map((row: any) => row.id));
+        return json({ error: "KEY audit history could not be saved. No KEYs were kept." }, 503);
+      }
       await audit("key_create", null, String(body.note || ""), { count, duration_seconds: durationSeconds });
       // Plaintext is returned once in this response only; it is never written to DB or logs.
       return json({ success: true, keys: created, warning: "Save these keys now. Full KEY values cannot be retrieved again." });
@@ -196,7 +206,11 @@ Deno.serve(async (req) => {
       }).eq("id", id).is("revoked_at", null).select("id,redeemed_by").maybeSingle();
       if (error) return json({ error: "KEY status could not be changed." }, 503);
       if (!data) return json({ error: "KEY not found or revoked." }, 404);
-      await logKey(id, paused ? "paused" : "resumed", data.redeemed_by, {});
+      try { await logKey(id, paused ? "paused" : "resumed", data.redeemed_by, {}); }
+      catch {
+        await admin.from("access_keys").update({ is_paused: !paused, paused_at: paused ? null : new Date().toISOString(), paused_by: paused ? null : authData.user.id }).eq("id", id);
+        return json({ error: "KEY status history could not be saved; the previous status was restored." }, 503);
+      }
       return json({ success: true, paused });
     }
 
@@ -217,7 +231,8 @@ Deno.serve(async (req) => {
         const { error: membershipError } = await admin.from("account_memberships").update({ expires_at: expiresAt, updated_at: new Date().toISOString(), extended_by: authData.user.id }).eq("user_id", key.redeemed_by);
         if (membershipError) return json({ error: "KEY changed but account expiry could not be synchronized." }, 503);
       }
-      await logKey(id, "duration_changed", key.redeemed_by, { duration_seconds: durationSeconds, expires_at: expiresAt });
+      try { await logKey(id, "duration_changed", key.redeemed_by, { duration_seconds: durationSeconds, expires_at: expiresAt }); }
+      catch { return json({ error: "KEY duration was changed, but its history could not be saved. Refresh and verify the current duration." }, 503); }
       return json({ success: true, expiresAt });
     }
 
@@ -249,7 +264,11 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null).select("id").maybeSingle();
       if (error) return json({ error: "KEY could not be revoked." }, 503);
       if (!data) return json({ error: "KEY not found or already revoked." }, 404);
-      await logKey(id, "revoked", null, {});
+      try { await logKey(id, "revoked", currentKey.redeemed_by, {}); }
+      catch {
+        await admin.from("access_keys").update({ revoked_at: null }).eq("id", id);
+        return json({ error: "KEY revocation history could not be saved; the KEY was restored." }, 503);
+      }
       return json({ success: true });
     }
 
