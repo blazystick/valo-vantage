@@ -1678,13 +1678,13 @@ async function vantageAdminInputModal(title,message,initial="30d"){
    const result=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"validate-key",accessKey}});
    if(result.error){let details=null;try{if(result.error.context?.clone)details=await result.error.context.clone().json();else if(result.error.context?.json)details=await result.error.context.json();}catch{}throw new Error(details?.error||readableAuthError(result.error));}
    if(!result.data?.valid)throw new Error(lang==="tr"?"KEY doğrulanamadı.":"KEY could not be verified.");
-   pendingAccessKey=accessKey;pendingKeyUsed=Boolean(result.data.used);pendingKeyUsername=String(result.data.username||"");
+   pendingAccessKey=accessKey;pendingKeyUsed=false;pendingKeyUsername="";
    authKeyValidated=true;
    $("#authModal").hidden=true;
    $("#usernameSetupTitle").textContent=lang==="tr"?"Kullanıcı adını belirle":"Choose your username";
-   $("#usernameSetupDescription").textContent=pendingKeyUsed?(lang==="tr"?"Bu KEY daha önce bir hesaba bağlanmış. O hesaba ait kullanıcı adıyla devam et.":"This KEY is already linked to an account. Continue with its username."):(lang==="tr"?"KEY doğrulandı. Hesap oluşturmak için bir kullanıcı adı seç.":"KEY verified. Choose a username to create your account.");
-   $("#usernameSetupInput").value=pendingKeyUsed?pendingKeyUsername:"";
-   $("#usernameSetupInput").readOnly=pendingKeyUsed;
+   $("#usernameSetupDescription").textContent=lang==="tr"?"KEY doğrulandı. Yalnızca yeni bir hesap oluşturabilirsin; mevcut hesaplara giriş yapılamaz.":"KEY verified. You can only create a new account; existing accounts cannot be accessed.";
+   $("#usernameSetupInput").value="";
+   $("#usernameSetupInput").readOnly=false;
    $("#usernameSetupMessage").textContent="";
    $("#usernameSetupModal").hidden=false;
    document.body.classList.add("modal-open");
@@ -1698,7 +1698,6 @@ async function vantageAdminInputModal(title,message,initial="30d"){
   const username=$("#usernameSetupInput").value.trim();
   if(!pendingAccessKey){closeUsernameSetup();showAuthMessage(lang==="tr"?"KEY doğrulama süresi sona erdi. Yeniden dene.":"KEY verification expired. Please try again.",true);return;}
   if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){showUsernameSetupMessage(t("usernameInvalid"),true);return;}
-  if(pendingKeyUsed&&username.toLowerCase()!==pendingKeyUsername.toLowerCase()){showUsernameSetupMessage(lang==="tr"?"Bu KEY farklı bir kullanıcı adına bağlanamaz.":"This KEY cannot be used with a different username.",true);return;}
   if(!supabaseClient){showUsernameSetupMessage(t("authError"),true);return;}
   setUsernameSetupBusy(true);
   try{
@@ -1717,7 +1716,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
    await refreshSiteStatus();if(accountBanActive){closeUsernameSetup();return;}
    updateAuthUI(signedInUser);
    if(document.body.classList.contains("maintenance-active")){showUsernameSetupMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);return;}
-   closeUsernameSetup();notify(data.created?(lang==="tr"?"Hesap oluşturuldu.":"Account created."):(lang==="tr"?"Giriş başarılı.":"Signed in."));
+   closeUsernameSetup();notify(lang==="tr"?"Hesap oluşturuldu ve giriş yapıldı.":"Account created and signed in.");
   }catch(error){showUsernameSetupMessage(readableAuthError(error),true);}
   finally{setUsernameSetupBusy(false);}
  }
