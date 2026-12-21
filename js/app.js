@@ -1678,7 +1678,7 @@ async function vantageAdminKeyModal(){
    grant.disabled=true;try{const result=await keyAdminCall({action:"adjust-membership",userId:grant.dataset.membership,seconds:signedSeconds});notify((lang==="tr"?"Üyelik süresi güncellendi. Yeni bitiş: ":"Membership duration updated. New expiry: ")+adminDateTime(result.expiresAt));await refreshAdminKeys();await refreshAdmin();}catch(error){debugLog("warn","admin:membership-adjust-failed",{userId:grant.dataset.membership,message:error.message});notify(error.message);}finally{grant.disabled=false;}return;
   }
   const reset=e.target.closest("[data-device-reset]");if(reset){
-   if(!await vantageAdminConfirm("Bu hesabın kayıtlı cihazını sıfırlayıp sonraki girişte yeni cihazı bağlamasına izin verilsin mi?"))return;
+   if(!await vantageAdminConfirm("Bu hesabın tüm aktif oturumları kapatılacak ve cihaz bağlantısı sıfırlanacak. Kullanıcı aynı KEY ile yeniden giriş yapabilecek. Devam edilsin mi?"))return;
    reset.disabled=true;try{await keyAdminCall({action:"reset-device",userId:reset.dataset.deviceReset});notify("Cihaz sıfırlandı ve mevcut oturumlar kapatıldı. Kullanıcı aynı KEY ile yeniden giriş yapabilir.");}catch(error){notify(error.message);}finally{reset.disabled=false;}
   }
  });
