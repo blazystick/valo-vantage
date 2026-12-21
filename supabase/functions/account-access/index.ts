@@ -30,11 +30,23 @@ Deno.serve(async (req) => {
       issuedAt = Number(claims.iat || 0) * 1000;
     } catch { return json({ error: "Session token is invalid." }, 401); }
     if (!/^[0-9a-f-]{36}$/i.test(tokenUserId)) return json({ error: "Session token is invalid." }, 401);
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (() => {
+      try {
+        const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+        return typeof parsed.default === "string" ? parsed.default : "";
+      } catch { return ""; }
+    })();
+    if (!serviceKey) return json({ status: "unavailable" }, 503);
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: latestKick, error: kickError } = await admin.from("admin_audit_logs").select("created_at")
+      .eq("target_user_id", tokenUserId).eq("action", "kick").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (kickError) return json({ status: "unavailable" }, 503);
+    if (latestKick?.created_at && Date.parse(latestKick.created_at) > issuedAt) return json({ status: "kicked" });
+
     const client = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await client.auth.getUser();
     if (error || !data.user) {
-      // A ban may invalidate the current Auth session before the browser receives the ban screen.
-      // Check the token's subject against the server-side Auth ban record before rejecting it.
+      // Check the durable server-side ban marker after Auth revokes the refresh session.
       const fallbackBan = await readAccountBan(url, tokenUserId);
       if (fallbackBan.status === "banned") return json({ status: "banned", reason: fallbackBan.reason, banned_until: fallbackBan.bannedUntil });
       if (fallbackBan.status === "unavailable") return json({ status: "unavailable" }, 503);
@@ -44,17 +56,6 @@ Deno.serve(async (req) => {
     const ban = await readAccountBan(url, data.user.id);
     if (ban.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (ban.status === "banned") return json({ status: "banned", reason: ban.reason, banned_until: ban.bannedUntil });
-    let serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    try {
-      const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
-      if (typeof secretKeys.default === "string" && secretKeys.default) serviceKey = secretKeys.default;
-    } catch { /* use the legacy service-role key when present */ }
-    if (!serviceKey) return json({ status: "unavailable" }, 503);
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: latestKick, error: kickError } = await admin.from("admin_audit_logs").select("created_at")
-      .eq("target_user_id", data.user.id).eq("action", "kick").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (kickError) return json({ status: "unavailable" }, 503);
-    if (latestKick?.created_at && Date.parse(latestKick.created_at) > issuedAt) return json({ status: "kicked" });
     const access = await checkAccountEntitlement(url, data.user.id);
     if (access.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (access.status === "expired" || access.status === "revoked") return json({ status: access.status });
