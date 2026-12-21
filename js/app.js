@@ -1233,7 +1233,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,accessUiInitialized=false,renderedAuthUserId=null;
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,lastKnownAuthUser=null,lastAccessToken="",accessUiInitialized=false,renderedAuthUserId=null;
  window.__vantageAccessVerified=false;window.__vantageBanLocked=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1268,28 +1268,57 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
   const nextAuthUserId=pendingAuthUser?.id||null;if(!accessUiInitialized||renderedAuthUserId!==nextAuthUserId){accessUiInitialized=true;renderedAuthUserId=nextAuthUserId;updateAuthUI(pendingAuthUser);}
  }
- async function refreshAccountBanStatus(){
-  if(!supabaseClient||!pendingAuthUser)return;
+ function rememberAccessSession(session){
+  if(session?.access_token&&session?.user){
+   lastAccessToken=session.access_token;lastKnownAuthUser=session.user;pendingAuthUser=session.user;
+   try{sessionStorage.setItem("vantage_last_access_token",lastAccessToken);sessionStorage.setItem("vantage_last_user_id",session.user.id);sessionStorage.setItem("vantage_last_username",session.user.user_metadata?.username||"");}catch{}
+   return;
+  }
+  // Keep the last signed-in token in this tab so a server-side ban/kick can still
+  // be displayed when Auth has already revoked the refresh session.
   try{
-   const {data:access,error}=await supabaseClient.functions.invoke("account-access",{body:{action:"check"}});
-   if(error){debugLog("warn","account-access:check-failed",{message:error.message,status:error.context?.status||error.status||null});return;}
+   lastAccessToken=sessionStorage.getItem("vantage_last_access_token")||lastAccessToken;
+   const userId=sessionStorage.getItem("vantage_last_user_id")||"";
+   if(!lastKnownAuthUser&&/^[0-9a-f-]{36}$/i.test(userId))lastKnownAuthUser={id:userId,user_metadata:{username:sessionStorage.getItem("vantage_last_username")||""}};
+  }catch{}
+ }
+ async function refreshAccountBanStatus(){
+  if(!supabaseClient)return;
+  rememberAccessSession(null);
+  const checkUser=pendingAuthUser||lastKnownAuthUser;
+  if(!lastAccessToken||!checkUser?.id)return;
+  try{
+   const {data:access,error}=await supabaseClient.functions.invoke("account-access",{
+    body:{action:"check"},
+    headers:{Authorization:"Bearer "+lastAccessToken}
+   });
+   if(error){debugLog("warn","account-access:check-failed",{userId:checkUser.id,message:error.message,status:error.context?.status||error.status||null});return;}
    if(access?.status==="banned"){
     renderAccountBanScreen({reason:access.reason||"",bannedUntil:access.banned_until||""});
-    debugLog("warn","account-access:banned",{userId:pendingAuthUser.id,bannedUntil:access.banned_until||null});
+    debugLog("warn","account-access:banned",{userId:checkUser.id,bannedUntil:access.banned_until||null});
+    return;
+   }
+   if(access?.status==="kicked"){
+    if(!accountBanActive||activeAccountBanData?.type!=="kicked"){
+     renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:""});
+     pendingAuthUser=null;
+     await supabaseClient.auth.signOut().catch(()=>{});
+    }
+    return;
+   }
+   if(access?.status==="expired"||access?.status==="revoked"){
+    if(!accountBanActive){
+     renderAccountBanScreen({type:"membership",reason:"",bannedUntil:""});
+     pendingAuthUser=null;
+     await supabaseClient.auth.signOut().catch(()=>{});
+    }
     return;
    }
    if(accountBanActive&&activeAccountBanData?.type!=="kicked"&&["active","legacy","admin","clear"].includes(access?.status)){
     renderAccountBanScreen(null);
-    debugLog("info","account-access:ban-cleared",{userId:pendingAuthUser.id});
+    debugLog("info","account-access:ban-cleared",{userId:checkUser.id});
    }
-   if(!accountBanActive&&access?.status==="kicked"){
-    renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:""});
-    pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});
-   }else if(!accountBanActive&&["expired","revoked"].includes(access?.status)){
-    renderAccountBanScreen({type:"membership",reason:"",bannedUntil:""});
-    pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});
-   }
-  }catch(error){debugLog("warn","account-access:check-exception",{message:String(error?.message||error)});}
+  }catch(error){debugLog("warn","account-access:check-exception",{userId:checkUser.id,message:String(error?.message||error)});}
  }
  async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);await refreshAccountBanStatus();}catch(error){debugLog("warn","site-status:refresh-failed",{message:String(error?.message||error)});}}
  function startMaintenanceRealtime(){if(!supabaseClient||window.__vantageMaintenanceChannel)return;window.__vantageMaintenanceChannel=supabaseClient.channel("vantage-global-maintenance").on("postgres_changes",{event:"UPDATE",schema:"public",table:"site_settings",filter:"id=eq.global"},payload=>{const enabled=payload.new?.maintenance_enabled;if(typeof enabled==="boolean")applyMaintenanceStatus(enabled);}).subscribe();}
@@ -1618,7 +1647,7 @@ async function vantageAdminAdjustDurationModal(){
   $("#announcementForm").addEventListener("submit",async e=>{e.preventDefault();if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementSaveButton").disabled=true;try{const kind=$("#announcementKind").value;const isRelease=kind==="release";const versionInput=$("#announcementBodyTr").value.trim();const body_tr=isRelease?(versionInput||$("#announcementBodyTr").placeholder):versionInput;const changelog=isRelease?announcementChanges.map(x=>({...x,title_tr:String(x.title_tr||"").trim(),description_tr:String(x.description_tr||"").trim()})).filter(x=>x.title_tr&&x.description_tr):[];if(isRelease&&!/^v\d+\.\d+\.\d+$/.test(body_tr)){notify("Sürüm v1.2.3 biçiminde olmalı; başında v bulunmalı.");return;}if(isRelease&&!changelog.length){notify("Yenilik paylaşmak için en az bir güncelleme maddesi eklemelisin.");return;}const payload={id:$("#announcementId").value||undefined,kind,title_tr:$("#announcementTitleTr").value,body_tr,is_published:true,changelog,published_at:editingAnnouncement?.published_at||null};await adminCall({action:"announcements-save",announcement:payload});resetAnnouncementEditor();announcementBusy=false;await refreshAdminAnnouncements();await loadPublicAnnouncements();notify(lang==="tr"?"Duyuru kaydedildi.":"Announcement saved.");}catch(e){notify(e.message);}finally{announcementBusy=false;$("#announcementSaveButton").disabled=false;}});
   function hideAdmin(){adminPanel.hidden=true;$(".intro").hidden=false;$(".upload-card").hidden=false;$(".chat-card").hidden=false;$("main.page-wrap>footer").hidden=false;if($("#videoPreview").src)$("#reviewCard").hidden=false;}
  $(".brand").addEventListener("click",e=>{if(!currentAuthUser)return;e.preventDefault();closeAccountDropdown();hideAdmin();window.scrollTo({top:0,behavior:"smooth"});});
-  function askAdminAction(type,id){$("#adminInlineNotice")?.remove();adminTarget=adminUsers.find(u=>u.id===id);if(!adminTarget||adminTarget.is_admin)return;adminAction=type;const alreadyBanned=!!(adminTarget.banned_until&&new Date(adminTarget.banned_until)>new Date());$("#adminActionTitle").textContent=type==="kick"?(lang==="tr"?"Hesaptan at":"Kick account"):t(type==="ban"?(alreadyBanned?"adminChangeDuration":"adminBan"):type==="unban"?"adminUnban":"adminDelete");$("#adminActionDescription").textContent=type==="kick"?(lang==="tr"?"Kullanıcının mevcut oturumları kapatılacak. Yeniden giriş için KEY'ini kullanması gerekir.":"The user's active sessions will be revoked. They will need their KEY to sign in again."):t(type==="ban"?"adminBanConfirm":type==="unban"?"adminUnbanConfirm":"adminDeleteConfirm");const editing=type==="ban"&&alreadyBanned;$("#adminEditOptions").hidden=!editing;const durationOption=$("#adminChangeDuration"),reasonOption=$("#adminChangeReason");if(durationOption)durationOption.checked=!editing;if(reasonOption)reasonOption.checked=!editing;$("#adminDurationSection").hidden=type!=="ban"||(editing&&!(durationOption?.checked??false));$("#adminReasonSection").hidden=type!=="ban"||(editing&&!(reasonOption?.checked??false));$("#adminReasonInput").value=type==="ban"?(adminTarget.ban_reason||""):"";$("#adminDurationInput").value="";setAdminDurationPreset("24");$("#adminManualToggle").hidden=false;$("#adminActionModal").hidden=false;}
+  function askAdminAction(type,id){$("#adminInlineNotice")?.remove();adminTarget=adminUsers.find(u=>u.id===id);if(!adminTarget||adminTarget.is_admin)return;adminAction=type;const alreadyBanned=!!(adminTarget.banned_until&&new Date(adminTarget.banned_until)>new Date());$("#adminActionTitle").textContent=type==="kick"?(lang==="tr"?"Hesaptan at":"Kick account"):t(type==="ban"?(alreadyBanned?"adminChangeDuration":"adminBan"):type==="unban"?"adminUnban":"adminDelete");$("#adminActionDescription").textContent=type==="kick"?(lang==="tr"?"Kullanıcının mevcut oturumları kapatılacak. Yeniden giriş için KEY'ini kullanması gerekir.":"The user's active sessions will be revoked. They will need their KEY to sign in again."):t(type==="ban"?"adminBanConfirm":type==="unban"?"adminUnbanConfirm":"adminDeleteConfirm");const editing=type==="ban"&&alreadyBanned;$("#adminEditOptions").hidden=!editing;const durationOption=$("#adminChangeDuration"),reasonOption=$("#adminChangeReason");if(durationOption)durationOption.checked=!editing;if(reasonOption)reasonOption.checked=!editing;$("#adminDurationSection").hidden=type!=="ban"||(editing&&!(durationOption?.checked??false));$("#adminReasonSection").hidden=type!=="ban"||(editing&&!(reasonOption?.checked??false));$("#adminReasonInput").value=type==="ban"?(adminTarget.ban_reason||""):"";$("#adminDurationInput").value="";setAdminDurationPreset(24);$("#adminManualToggle").hidden=false;$("#adminActionModal").hidden=false;}
  function setAdminDurationPreset(hours){document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.toggle("is-selected",Number(b.dataset.hours)===hours));document.querySelector("#adminDurationInput").hidden=true;document.querySelector("#adminManualToggle").classList.remove("is-active");}
  function parseAdminDuration(raw){const value=raw.trim().toLowerCase();if(!value)throw new Error(t("adminDurationInvalid"));const re=/(\d+)\s*(mo|m|d|h)/g;let match,total=0,last=0,seen=new Set();while((match=re.exec(value))){if(value.slice(last,match.index).trim())throw new Error(t("adminDurationInvalid"));const unit=match[2];if(seen.has(unit)||Number(match[1])<1)throw new Error(t("adminDurationInvalid"));seen.add(unit);total+=Number(match[1])*(unit==="mo"?43200:unit==="d"?1440:unit==="h"?60:1);last=re.lastIndex;}if(!seen.size||value.slice(last).trim()||!Number.isSafeInteger(total)||total>52560000)throw new Error(t("adminDurationInvalid"));return total;}
  function closeAdminModal(){$("#adminActionModal").hidden=true;adminTarget=null;adminAction=null;}
@@ -1787,10 +1816,19 @@ async function vantageAdminAdjustDurationModal(){
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
 
  if(supabaseClient){
-  supabaseClient.auth.getSession().then(({data})=>{pendingAuthUser=data.session?.user||null;refreshSiteStatus();});
-  supabaseClient.auth.onAuthStateChange((_event,session)=>{pendingAuthUser=session?.user||null;refreshSiteStatus();});
+  supabaseClient.auth.getSession().then(({data})=>{
+   if(data.session)rememberAccessSession(data.session);else rememberAccessSession(null);
+   pendingAuthUser=data.session?.user||null;
+   refreshSiteStatus();
+  });
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{
+   if(session)rememberAccessSession(session);else rememberAccessSession(null);
+   pendingAuthUser=session?.user||null;
+   // Defer network calls until the Auth lock has been released.
+   setTimeout(()=>refreshSiteStatus(),0);
+  });
   startMaintenanceRealtime();
-  setInterval(()=>{if(pendingAuthUser)refreshAccountBanStatus();},3000);
+  setInterval(()=>{if(lastAccessToken)refreshAccountBanStatus();},3000);
   setInterval(()=>{if(pendingAuthUser&&!accountBanActive)refreshSiteStatus();},60000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
