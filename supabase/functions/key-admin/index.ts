@@ -142,22 +142,25 @@ Deno.serve(async (req) => {
 
     if (action === "replace-user-key") {
       const userId = String(body.userId || "");
-      if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid account." }, 400);
-      const { data: membership, error: membershipError } = await admin.from("account_memberships").select("expires_at").eq("user_id", userId).maybeSingle();
-      if (membershipError || !membership?.expires_at) return json({ error: "The account has no active KEY membership to preserve." }, 409);
-      const remainingSeconds = Math.floor((Date.parse(membership.expires_at) - Date.now()) / 1000);
-      if (!Number.isFinite(remainingSeconds) || remainingSeconds < 60) return json({ error: "The account's current KEY has expired or has less than one minute remaining. Change its duration first." }, 409);
-      const durationSeconds = Math.min(315360000, remainingSeconds);
-      const raw = randomKey();
+      const raw = String(body.newKey || "").trim().toUpperCase();
+      if (!/^[0-9a-f-]{36}$/i.test(userId) || !/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(raw)) return json({ error: "Valid account and KEY are required." }, 400);
       const digest = await hashKey(raw, hashSecret);
-      const { data: keyId, error } = await admin.rpc("replace_vantage_user_key", {
-        p_user_id: userId, p_key_hash: digest, p_key_encrypted: await encryptKey(raw, hashSecret), p_key_prefix: raw.slice(0, 8),
-        p_key_suffix: raw.slice(-5), p_duration_seconds: durationSeconds,
-        p_admin_id: authData.user.id, p_note: "Admin KEY replacement; remaining expiry preserved",
+      const { data: selectedKey, error: keyReadError } = await admin.from("access_keys")
+        .select("id,duration_seconds,redeemed_by,revoked_at,is_paused,expires_at")
+        .eq("key_hash", digest).maybeSingle();
+      if (keyReadError) return json({ error: "The entered KEY could not be checked." }, 503);
+      if (!selectedKey || selectedKey.redeemed_by || selectedKey.revoked_at || selectedKey.is_paused ||
+          (selectedKey.expires_at && Date.parse(selectedKey.expires_at) <= Date.now()) ||
+          !Number.isSafeInteger(Number(selectedKey.duration_seconds)) || Number(selectedKey.duration_seconds) < 60 ||
+          Number(selectedKey.duration_seconds) > 315360000) {
+        return json({ error: "Enter an unused, active KEY that has not expired." }, 409);
+      }
+      const { data: keyId, error } = await admin.rpc("replace_vantage_user_key_with_existing", {
+        p_user_id: userId, p_key_hash: digest, p_admin_id: authData.user.id,
       });
-      if (error || !keyId) return json({ error: "User KEY could not be replaced." }, 503);
-      await audit("key_replace", userId, "Admin KEY replacement", { key_id: keyId, remaining_seconds: durationSeconds });
-      return json({ success: true, keys: [{ id: keyId, key: raw, durationSeconds }] });
+      if (error || !keyId) return json({ error: "User KEY could not be replaced: " + (error?.message || "transaction failed") }, 503);
+      await audit("key_replace", userId, "Admin KEY replacement with selected KEY", { key_id: keyId, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5) });
+      return json({ success: true, keys: [{ id: keyId, key: raw }] });
     }
 
     if (action === "create") {
@@ -403,9 +406,9 @@ Deno.serve(async (req) => {
     if (action === "reset-device") {
       const userId = String(body.userId || "");
       if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid account ID." }, 400);
-      const { error } = await admin.from("account_device_sessions").upsert({ user_id: userId, device_hash: null, reset_by: authData.user.id, reset_at: new Date().toISOString(), bound_at: new Date().toISOString() }, { onConflict: "user_id" });
-      if (error) return json({ error: "Device reset failed." }, 503);
-      return json({ success: true });
+      const { error } = await admin.rpc("reset_vantage_user_device", { p_user_id: userId, p_admin_id: authData.user.id });
+      if (error) return json({ error: "Device reset failed: " + error.message }, 503);
+      return json({ success: true, sessions_revoked: true });
     }
 
     return json({ error: "Unknown action." }, 400);
