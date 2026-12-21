@@ -52,18 +52,20 @@ Deno.serve(async (req) => {
       const durationSeconds = Number(body.durationSeconds);
       const count = Math.min(50, Math.max(1, Math.floor(Number(body.count) || 1)));
       if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 315360000) return json({ error: "Duration must be from 1 minute to 10 years." }, 400);
-      const created: Array<{ id: string; key: string; prefix: string; suffix: string; durationSeconds: number }> = [];
-      for (let i = 0; i < count; i++) {
+      const generated = await Promise.all(Array.from({ length: count }, async () => {
         const raw = randomKey();
-        const digest = await hashKey(raw, hashSecret);
-        const { data, error } = await admin.from("access_keys").insert({
-          key_hash: digest, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
-          duration_seconds: durationSeconds, created_by: authData.user.id,
-          note: String(body.note || "").slice(0, 200) || null,
-        }).select("id").single();
-        if (error || !data) return json({ error: "KEY creation failed. No plaintext key was stored." }, 503);
-        created.push({ id: data.id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds });
-      }
+        return { raw, digest: await hashKey(raw, hashSecret) };
+      }));
+      const rows = generated.map(({ raw, digest }) => ({
+        key_hash: digest, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
+        duration_seconds: durationSeconds, created_by: authData.user.id,
+        note: String(body.note || "").slice(0, 200) || null,
+      }));
+      const { data: inserted, error: insertError } = await admin.from("access_keys").insert(rows).select("id");
+      if (insertError || !inserted || inserted.length !== count) return json({ error: "KEY creation failed. No partial batch was returned." }, 503);
+      const created = generated.map(({ raw }, index) => ({
+        id: inserted[index].id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds,
+      }));
       // Plaintext is returned once in this response only; it is never written to DB or logs.
       return json({ success: true, keys: created, warning: "Save these keys now. Full KEY values cannot be retrieved again." });
     }
