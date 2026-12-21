@@ -51,11 +51,21 @@ function debugLog(level,event,details){
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
   const maintenanceTab=document.querySelector('[data-admin-view="maintenance"]');
   if(maintenanceTab)maintenanceTab.textContent=lang==="tr"?"Bakım":"Maintenance";
+  const keysTab=document.querySelector('[data-admin-view="keys"]');if(keysTab)keysTab.textContent=lang==="tr"?"KEY sistemi":"KEY access";
+  if($("#adminKeysTitle"))$("#adminKeysTitle").textContent=lang==="tr"?"KEY / Üyelik yönetimi":"KEY & membership management";
+  if($("#adminKeysIntro"))$("#adminKeysIntro").textContent=lang==="tr"?"KEY düz metin olarak saklanmaz; oluşturulduğunda bir kez gösterilir.":"KEYs are stored as hashes and shown only once when created.";
+  if($("#adminKeyDurationLabel"))$("#adminKeyDurationLabel").firstChild.textContent=lang==="tr"?"KEY süresi (örn. 30d, 1mo, 90d, 1h, 15m) ":"KEY duration (e.g. 30d, 1mo, 90d, 1h, 15m) ";
+  if($("#adminKeyCountLabel"))$("#adminKeyCountLabel").firstChild.textContent=lang==="tr"?"Adet (1-50) ":"Quantity (1-50) ";
+  if($("#adminKeyNoteLabel"))$("#adminKeyNoteLabel").firstChild.textContent=lang==="tr"?"Admin notu / satış referansı ":"Admin note / sales reference ";
+  if($("#adminKeyCreateButton"))$("#adminKeyCreateButton").textContent=lang==="tr"?"KEY oluştur":"Create KEYs";
+  if($("#adminKeyCopyButton"))$("#adminKeyCopyButton").textContent=lang==="tr"?"KEY'leri kopyala":"Copy KEYs";
+  if($("#adminKeyCreatedHint"))$("#adminKeyCreatedHint").textContent=lang==="tr"?"Bu KEY'leri şimdi kopyala ve güvenli şekilde alıcıya ilet. Sonradan tam KEY tekrar gösterilemez.":"Copy these KEYs now and deliver them securely. Full values cannot be shown again.";
+
   $("#adminMaintenanceTitle").textContent=lang==="tr"?"Sunucu bakımı":"Server maintenance";
   $("#adminMaintenanceHint").textContent=lang==="tr"?"Bakım açıkken adminler hariç siteye erişim kapatılır.":"Only admins can access the site while maintenance is on.";
   $("#adminMaintenanceRefresh").textContent=lang==="tr"?"Durumu yenile":"Refresh status";
   $("#adminMaintenanceNote").textContent=lang==="tr"?"Bakım açıldığında kullanıcılar hesaplarından çıkarılmaz. Adminler siteyi ve yönetim panelini kullanmaya devam eder. Bakımı buradan kapatabilirsin.":"Users are not signed out when maintenance starts. Admins keep access to the site and control panel. You can end maintenance here.";
-  if(adminVerified){renderAdminUsers();if(!$("#adminAnnouncementsView").hidden)renderAdminAnnouncements();if(!$("#adminMaintenanceView").hidden)refreshAdminMaintenance();}
+  if(adminVerified){renderAdminUsers();if(!$("#adminKeysView").hidden)refreshAdminKeys();if(!$("#adminAnnouncementsView").hidden)renderAdminAnnouncements();if(!$("#adminMaintenanceView").hidden)refreshAdminMaintenance();}
   if(document.body.classList.contains("maintenance-active"))refreshSiteStatus();
   loadPublicAnnouncements();
 
