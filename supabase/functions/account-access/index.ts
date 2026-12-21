@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     if (error || !data.user) return json({ error: "Session invalid." }, 401);
     const ban = await readAccountBan(url, data.user.id);
     if (ban.status === "unavailable") return json({ status: "unavailable" }, 503);
-    if (ban.status === "banned") return json({ status: "banned", reason: ban.reason, banned_until: ban.bannedUntil }, 403);
+    if (ban.status === "banned") return json({ status: "banned", reason: ban.reason, banned_until: ban.bannedUntil });
     const tokenPart = authorization.slice(7).split(".")[1] || "";
     let issuedAt = 0;
     try {
@@ -43,10 +43,10 @@ Deno.serve(async (req) => {
     const { data: latestKick, error: kickError } = await admin.from("admin_audit_logs").select("created_at")
       .eq("target_user_id", data.user.id).eq("action", "kick").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (kickError) return json({ status: "unavailable" }, 503);
-    if (latestKick?.created_at && Date.parse(latestKick.created_at) > issuedAt) return json({ status: "kicked" }, 403);
+    if (latestKick?.created_at && Date.parse(latestKick.created_at) > issuedAt) return json({ status: "kicked" });
     const access = await checkAccountEntitlement(url, data.user.id);
     if (access.status === "unavailable") return json({ status: "unavailable" }, 503);
-    if (access.status === "expired" || access.status === "revoked") return json({ status: access.status }, 403);
+    if (access.status === "expired" || access.status === "revoked") return json({ status: access.status });
     return json({ status: access.status });
   } catch {
     return json({ status: "unavailable" }, 503);
