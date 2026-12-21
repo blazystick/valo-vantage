@@ -687,6 +687,8 @@ Deno.serve(async (req) => {
       if (body.confirm !== true) return json({ error: "Account deletion requires explicit confirmation." }, 400);
       const { error } = await adminClient.auth.admin.deleteUser(targetUserId);
       if (error) return json({ error: error.message }, 400);
+      const { error: keyDeleteError } = await adminClient.from("access_keys").delete().eq("redeemed_by", targetUserId);
+      if (keyDeleteError) return json({ error: "Account deleted, but its KEY and KEY logs could not be removed: " + keyDeleteError.message }, 500);
 
       const { error: logError } = await adminClient.from("admin_audit_logs").insert({
         admin_id: authData.user.id,
