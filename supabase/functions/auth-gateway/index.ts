@@ -62,21 +62,9 @@ Deno.serve(async (req) => {
     const accessKey = String(body.accessKey || "").trim();
     const deviceId = String(body.deviceId || "");
     const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
-    const accessKey = String(body.accessKey || "").trim();
-    const deviceId = String(body.deviceId || "");
-    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
-    const accessKey = String(body.accessKey || "").trim();
-    const deviceId = String(body.deviceId || "");
-    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
 
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
-    }
-    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
-      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
-    }
-    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
-      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
     }
     if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
       return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
