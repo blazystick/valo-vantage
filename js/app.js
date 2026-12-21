@@ -1679,7 +1679,7 @@ async function vantageAdminKeyModal(){
   }
   const reset=e.target.closest("[data-device-reset]");if(reset){
    if(!await vantageAdminConfirm("Bu hesabın kayıtlı cihazını sıfırlayıp sonraki girişte yeni cihazı bağlamasına izin verilsin mi?"))return;
-   reset.disabled=true;try{await keyAdminCall({action:"reset-device",userId:reset.dataset.deviceReset});notify("Cihaz sıfırlandı. Kullanıcı bir sonraki girişte yeniden bağlanabilir.");}catch(error){notify(error.message);}finally{reset.disabled=false;}
+   reset.disabled=true;try{await keyAdminCall({action:"reset-device",userId:reset.dataset.deviceReset});notify("Cihaz sıfırlandı ve mevcut oturumlar kapatıldı. Kullanıcı aynı KEY ile yeniden giriş yapabilir.");}catch(error){notify(error.message);}finally{reset.disabled=false;}
   }
  });
  $("#adminCancelButton").addEventListener("click",closeAdminModal);
