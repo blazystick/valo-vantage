@@ -1250,10 +1250,10 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(!accountBanActive)return;
   document.body.classList.remove("maintenance-checking","maintenance-active");
   $("#maintenanceScreen").hidden=true;
-  const ipBan=ban.type==="ip";
-  $("#accountBanStatus").textContent=ipBan?(lang==="tr"?"AĞ ERİŞİMİ ENGELLENDİ":"NETWORK ACCESS BLOCKED"):(lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED");
-  $("#accountBanTitle").textContent=ipBan?(lang==="tr"?"Bu IP adresi banlandı":"This IP address is banned"):(lang==="tr"?"Hesabın banlandı":"Your account is banned");
-  $("#accountBanMessage").textContent=ipBan?(lang==="tr"?"Bu internet bağlantısından VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar erişim kapalı kalır.":"This network connection cannot access VANTAGE until the ban is lifted or expires."):(lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.");
+  const ipBan=ban.type==="ip",membershipBan=ban.type==="membership";
+  $("#accountBanStatus").textContent=membershipBan?(lang==="tr"?"ÜYELİK SÜRESİ DOLDU":"MEMBERSHIP EXPIRED"):ipBan?(lang==="tr"?"AĞ ERİŞİMİ ENGELLENDİ":"NETWORK ACCESS BLOCKED"):(lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED");
+  $("#accountBanTitle").textContent=membershipBan?(lang==="tr"?"Üyelik süren doldu":"Your membership has expired"):ipBan?(lang==="tr"?"Bu IP adresi banlandı":"This IP address is banned"):(lang==="tr"?"Hesabın banlandı":"Your account is banned");
+  $("#accountBanMessage").textContent=membershipBan?(lang==="tr"?"VANTAGE üyelik süren doldu. Erişim için admin ile iletişime geç.":"Your VANTAGE membership expired. Contact an admin to restore access."):ipBan?(lang==="tr"?"Bu internet bağlantısından VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar erişim kapalı kalır.":"This network connection cannot access VANTAGE until the ban is lifted or expires."):(lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.");
   $("#accountBanReasonLabel").textContent=lang==="tr"?"Sebep":"Reason";
   $("#accountBanReason").textContent=ban.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
   $("#accountBanUntilLabel").textContent=lang==="tr"?"Bitiş":"Ends";
@@ -1268,7 +1268,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
   const nextAuthUserId=pendingAuthUser?.id||null;if(!accessUiInitialized||renderedAuthUserId!==nextAuthUserId){accessUiInitialized=true;renderedAuthUserId=nextAuthUserId;updateAuthUI(pendingAuthUser);}
  }
- async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);}catch{}}
+ async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);if(pendingAuthUser&&!accountBanActive){const {data:access,error:accessError}=await supabaseClient.functions.invoke("account-access",{body:{action:"check"}});if(!accessError&&["expired","revoked"].includes(access?.status)){renderAccountBanScreen({type:"membership",reason:"",bannedUntil:""});await supabaseClient.auth.signOut().catch(()=>{});}}}catch{}}
  function startMaintenanceRealtime(){if(!supabaseClient||window.__vantageMaintenanceChannel)return;window.__vantageMaintenanceChannel=supabaseClient.channel("vantage-global-maintenance").on("postgres_changes",{event:"UPDATE",schema:"public",table:"site_settings",filter:"id=eq.global"},payload=>{const enabled=payload.new?.maintenance_enabled;if(typeof enabled==="boolean")applyMaintenanceStatus(enabled);}).subscribe();}
  async function refreshAdminMaintenance(){
   if(!adminVerified||adminMaintenanceBusy)return;
