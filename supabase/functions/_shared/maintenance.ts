@@ -66,7 +66,7 @@ export async function checkMaintenanceAccess(supabaseUrl: string, userId: string
 
 
 export async function checkAuthSessionActive(supabaseUrl: string, authorization: string, userId: string): Promise<boolean | null> {
-  const tokenPart = authorization.replace(/^Bearer\\s+/i, "").split(".")[1] || "";
+  const tokenPart = authorization.trim().replace(/^Bearer\s+/i, "").split(".")[1] || "";
   let sessionId = "";
   try {
     const normalized = tokenPart.replace(/-/g, "+").replace(/_/g, "/");
