@@ -1,0 +1,125 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://blazystick.github.io",
+  "Vary": "Origin",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+});
+
+function randomKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const encoded = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return "VNT-" + encoded.toUpperCase();
+}
+async function hashKey(value: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value.trim().toUpperCase()));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.headers.get("Origin") && req.headers.get("Origin") !== "https://blazystick.github.io") return json({ error: "Origin not allowed." }, 403);
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL") || "";
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") || "";
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    const hashSecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
+    const authorization = req.headers.get("Authorization") || "";
+    if (!url || !anon || !service || !hashSecret || hashSecret.length < 32 || !authorization.startsWith("Bearer ")) {
+      return json({ error: "KEY management is not configured or session is missing." }, 503);
+    }
+
+    const auth = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData, error: authError } = await auth.auth.getUser();
+    if (authError || !authData.user) return json({ error: "Session invalid." }, 401);
+
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: role, error: roleError } = await admin.from("admin_users").select("user_id").eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
+    if (roleError) return json({ error: "Admin permission check failed." }, 503);
+    if (!role) return json({ error: "Admin access required." }, 403);
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "");
+
+    if (action === "create") {
+      const durationSeconds = Number(body.durationSeconds);
+      const count = Math.min(50, Math.max(1, Math.floor(Number(body.count) || 1)));
+      if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 315360000) return json({ error: "Duration must be from 1 minute to 10 years." }, 400);
+      const created: Array<{ id: string; key: string; prefix: string; suffix: string; durationSeconds: number }> = [];
+      for (let i = 0; i < count; i++) {
+        const raw = randomKey();
+        const digest = await hashKey(raw, hashSecret);
+        const { data, error } = await admin.from("access_keys").insert({
+          key_hash: digest, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
+          duration_seconds: durationSeconds, created_by: authData.user.id,
+          note: String(body.note || "").slice(0, 200) || null,
+        }).select("id").single();
+        if (error || !data) return json({ error: "KEY creation failed. No plaintext key was stored." }, 503);
+        created.push({ id: data.id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds });
+      }
+      // Plaintext is returned once in this response only; it is never written to DB or logs.
+      return json({ success: true, keys: created, warning: "Save these keys now. Full KEY values cannot be retrieved again." });
+    }
+
+    if (action === "list") {
+      const { data, error } = await admin.from("access_keys")
+        .select("id,key_prefix,key_suffix,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,note")
+        .order("created_at", { ascending: false }).limit(500);
+      if (error) return json({ error: "KEY list could not be loaded." }, 503);
+      const userIds = [...new Set((data || []).map((x: any) => x.redeemed_by).filter(Boolean))];
+      const usernames = new Map<string, string>();
+      if (userIds.length) {
+        const { data: profiles, error: profileError } = await admin.from("profiles").select("id,username").in("id", userIds);
+        if (profileError) return json({ error: "Linked accounts could not be loaded." }, 503);
+        for (const profile of profiles || []) usernames.set(profile.id, profile.username || "Unknown");
+      }
+      return json({ keys: (data || []).map((x: any) => ({
+        ...x, linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
+        status: x.revoked_at ? "revoked" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
+      })) });
+    }
+
+    if (action === "revoke") {
+      const id = String(body.keyId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
+      const { data, error } = await admin.from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null).select("id").maybeSingle();
+      if (error) return json({ error: "KEY could not be revoked." }, 503);
+      if (!data) return json({ error: "KEY not found or already revoked." }, 404);
+      return json({ success: true });
+    }
+
+    if (action === "extend") {
+      const userId = String(body.userId || "");
+      const seconds = Number(body.seconds);
+      if (!/^[0-9a-f-]{36}$/i.test(userId) || !Number.isSafeInteger(seconds) || seconds < 60 || seconds > 315360000) return json({ error: "Invalid account or extension duration." }, 400);
+      const { data: membership, error: readError } = await admin.from("account_memberships").select("expires_at").eq("user_id", userId).maybeSingle();
+      if (readError || !membership) return json({ error: "Membership not found." }, 404);
+      const oldExpiry = Date.parse(membership.expires_at);
+      const base = Math.max(Date.now(), oldExpiry);
+      const expiresAt = new Date(base + seconds * 1000).toISOString();
+      const { error } = await admin.from("account_memberships").update({ expires_at: expiresAt, extended_by: authData.user.id, updated_at: new Date().toISOString() }).eq("user_id", userId);
+      if (error) return json({ error: "Membership could not be extended." }, 503);
+      return json({ success: true, expiresAt });
+    }
+
+    if (action === "reset-device") {
+      const userId = String(body.userId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid account ID." }, 400);
+      const { error } = await admin.from("account_device_sessions").update({ device_hash: crypto.randomUUID(), reset_by: authData.user.id, reset_at: new Date().toISOString() }).eq("user_id", userId);
+      if (error) return json({ error: "Device reset failed." }, 503);
+      return json({ success: true });
+    }
+
+    return json({ error: "Unknown action." }, 400);
+  } catch (error) {
+    console.error("key-admin error:", error instanceof Error ? error.message : "Unexpected error");
+    return json({ error: "Unexpected KEY management error." }, 500);
+  }
+});
