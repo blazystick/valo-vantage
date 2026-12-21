@@ -1201,20 +1201,10 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
 
- function setAuthMode(mode){
-  authMode=mode==="register"?"register":"login";
-  const registering=authMode==="register";
-  $("#authTitle").textContent=t(registering?"registerTitle":"loginTitle");
-  $("#authDescription").textContent=t(registering?"registerDescription":"loginDescription");
-  $("#authSubmit").textContent=t(registering?"register":"login");
-  $("#authPassword").autocomplete=registering?"new-password":"current-password";
-  $("#authAccessKey").hidden=!registering;$("#authAccessKey").required=registering;$("#authAccessKeyLabel").hidden=!registering;$("#authAccessKey").autocomplete="off";
-  document.querySelectorAll("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
- }
- function openAuth(mode){setAuthMode(mode);const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
+ function setAuthMode(){authMode="login";$("#authTitle").textContent=lang==="tr"?"Giriş yap":"Sign in";$("#authDescription").textContent=lang==="tr"?"Kullanıcı adını ve VANTAGE KEY'ini yaz.":"Enter your username and VANTAGE KEY.";$("#authSubmit").textContent=lang==="tr"?"Giriş yap":"Sign in";$("#authAccessKey").hidden=false;$("#authAccessKey").required=true;$("#authAccessKeyLabel").hidden=false;}
+ function openAuth(){setAuthMode();const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
  function closeAuth(){modal.hidden=true;document.body.classList.remove("modal-open");$("#authAccessKey").value=""}
- document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth(button.dataset.openAuth)));
- document.querySelectorAll("[data-auth-tab]").forEach(button=>button.addEventListener("click",()=>setAuthMode(button.dataset.authTab)));
+ document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth()));
  $("#closeAuth").addEventListener("click",closeAuth);
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAccountDropdown()});
  function internalAuthEmail(username){return username.toLowerCase()+"@users.vantage.invalid"}
@@ -1427,7 +1417,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    const expiry=banned?'<small class="admin-ban-meta">'+t("adminEndsAt")+': '+adminEsc(adminRemaining(u.banned_until))+'</small>':"";
    const reason=banned&&u.ban_reason?'<small class="admin-ban-meta">'+t("adminReasonLabel")+': '+adminEsc(u.ban_reason)+'</small>':"";
    const multi=u.is_multi_account?'<small class="admin-ban-meta">'+t("adminMultiAccount")+'</small>':"";
-   return '<tr><td><b>'+adminEsc(u.username)+'</b><small>'+adminEsc(u.id)+'</small></td><td>'+adminDate(u.created_at)+'</td><td>'+adminDate(u.last_sign_in_at)+'</td><td><span class="admin-pill '+(u.is_admin?"role":banned?"banned":"")+'">'+status+'</span>'+multi+expiry+reason+'</td><td><div class="admin-actions">'+action+'</div></td></tr>';
+   return '<tr><td><b>'+adminEsc(u.username)+'</b><small>'+adminEsc(u.key?.display||"KEY yok")+'</small></td><td>'+adminDate(u.created_at)+'</td><td>'+adminDate(u.last_sign_in_at)+'</td><td><span class="admin-pill '+(u.is_admin?"role":banned?"banned":"")+'">'+status+'</span>'+multi+expiry+reason+'</td><td><div class="admin-actions">'+action+'</div></td></tr>';
   }).join("");$("#adminEmpty").hidden=rows.length>0;
  }
  async function refreshAdmin(){if(!adminVerified||adminBusy)return;adminBusy=true;try{const d=await adminCall({action:"list",page:1,perPage:100});adminUsers=d.users||[];renderAdminUsers();}catch(e){notify(e.message);}finally{adminBusy=false;}}
@@ -1589,7 +1579,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  function closeAccountDropdown(){ $("#accountDropdown").hidden=true;$("#signedInLabel").setAttribute("aria-expanded","false");resetAccountEditor(); }
  function resetAccountEditor(){
-  $("#usernameSection").hidden=false;$("#passwordSection").hidden=false;
+  $("#usernameSection").hidden=false;$("#passwordSection").hidden=true;
   $("#usernameEditForm").hidden=true;$("#passwordEditForm").hidden=true;
   $("#accountMessage").textContent="";
   $("#editUsernameInput").value=currentAuthUser?.user_metadata?.username||"";
@@ -1607,25 +1597,17 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  document.querySelectorAll("[data-cancel-edit]").forEach(button=>button.addEventListener("click",resetAccountEditor));
  $("#usernameEditForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!currentAuthUser||authBusy)return;
-  const oldUsername=currentAuthUser.user_metadata?.username||"";
   const newUsername=$("#editUsernameInput").value.trim();
   if(!/^[A-Za-z0-9_]{3,20}$/.test(newUsername)){showAccountMessage(t("usernameInvalid"),true);return;}
-  if(newUsername.toLowerCase()===oldUsername.toLowerCase()){resetAccountEditor();return;}
-  const currentPassword=$("#usernameChangePassword").value;
-  if(!currentPassword){showAccountMessage(lang==="tr"?"Devam etmek için mevcut şifreni gir.":"Enter your current password to continue.",true);return;}
-  if(newUsername.toLowerCase()===currentPassword.toLowerCase()){showAccountMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return;}
   setAccountBusy(true);
   try{
-   const {error:verifyError}=await supabaseClient.auth.signInWithPassword({email:currentAuthUser.email,password:currentPassword});
-   if(verifyError){showAccountMessage(lang==="tr"?"Mevcut şifre hatalı.":"Current password is incorrect.",true);return;}
-   const {data:profileData,error:profileError}=await supabaseClient.from("profiles").update({username:newUsername}).eq("id",currentAuthUser.id).select("id");
-   if(profileError)throw profileError;
-   if(!profileData?.length)throw new Error("Profile update was not permitted.");
-   const {data,error}=await supabaseClient.auth.updateUser({email:internalAuthEmail(newUsername),data:{username:newUsername}});
-   if(error){await supabaseClient.from("profiles").update({username:oldUsername}).eq("id",currentAuthUser.id);throw error;}
-   if(data.user?.email!==internalAuthEmail(newUsername)){showAccountMessage(t("settingsEmailConfirm"),true);return;}
-   currentAuthUser=data.user;updateAuthUI(currentAuthUser);closeAccountDropdown();notify(t("settingsSaved"));
-  }catch(error){showAccountMessage(readableAuthError(error),true);}
+   const {data,error}=await supabaseClient.functions.invoke("admin-users",{body:{action:"username-change",username:newUsername}});
+   if(error){let detail=null;try{if(error.context?.clone)detail=await error.context.clone().json();}catch{}throw new Error(detail?.error||error.message);}
+   if(data?.error)throw new Error(data.error);
+   const {data:refreshData,error:refreshError}=await supabaseClient.auth.refreshSession();
+   if(refreshError)throw refreshError;
+   currentAuthUser=refreshData.user||data.user||currentAuthUser;updateAuthUI(currentAuthUser);closeAccountDropdown();notify(t("settingsSaved"));
+  }catch(error){showAccountMessage(error.message||readableAuthError(error),true);}
   finally{setAccountBusy(false);}
  });
  $("#passwordEditForm").addEventListener("submit",async e=>{
@@ -1649,64 +1631,31 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   authBusy=busy;document.querySelectorAll(".account-edit-form button").forEach(button=>button.disabled=busy);
  }
  async function handleAuthSubmit(e){
-  e.preventDefault();
-  if(authBusy)return;
-  if(!supabaseClient){showAuthMessage(t("authError"),true);return}
-  const username=$("#authUsername").value.trim();
-  const password=$("#authPassword").value;
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){showAuthMessage(t("usernameInvalid"),true);return}
-  if(authMode==="register"&&username.toLowerCase()===password.toLowerCase()){showAuthMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return}
+  e.preventDefault();if(authBusy)return;
+  if(!supabaseClient){showAuthMessage(t("authError"),true);return;}
+  const username=$("#authUsername").value.trim(),accessKey=$("#authAccessKey").value.trim().toUpperCase();
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){showAuthMessage(t("usernameInvalid"),true);return;}
+  if(!/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(accessKey)){showAuthMessage(lang==="tr"?"Geçerli bir VANTAGE KEY girmelisin.":"Enter a valid VANTAGE KEY.",true);return;}
   setAuthBusy(true);
   try{
-   const action=authMode==="register"?"register":"login";
-   const accessKey=$("#authAccessKey").value.trim();
-   if(action==="register"&&!accessKey){showAuthMessage(lang==="tr"?"Kayıt için KEY girmelisin.":"Enter a KEY to create an account.",true);setAuthBusy(false);return;}
-  if(action==="register"&&document.body.classList.contains("maintenance-active")){showAuthMessage(lang==="tr"?"Bakım sırasında yeni hesap açılamaz.":"New accounts cannot be created during maintenance.",true);setAuthBusy(false);return;}
-   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
-    body:{action,username,email:internalAuthEmail(username),password,accessKey,deviceId:getVantageDeviceId()}
-   });
-
+   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"access",username,accessKey,deviceId:getVantageDeviceId()}});
    if(error){
-    let details=null;
-    try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
-    if(["MEMBERSHIP_EXPIRED","MEMBERSHIP_REVOKED","DEVICE_LOCKED"].includes(details?.code)){
-     showAuthMessage(details?.error||"Access denied.",true);
-    }else if(details?.code==="ACCOUNT_BANNED"){
-     accountBanLoginBlocked=true;
-     renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
-     closeAuth();
-    }else if(details?.code==="IP_BANNED"){
-     renderAccountBanScreen({type:"ip",bannedUntil:details.banned_until||"",reason:details.reason||""});
-     closeAuth();
-     refreshSiteStatus();
-    }else if(/invalid.*login|invalid.*credentials|user not found/i.test(details?.error||error.message||"")){
-     showAuthMessage(t("invalidCredentials"),true);
-    }else{
-     showAuthMessage(details?.error||readableAuthError(error),true);
-    }
+    let details=null;try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
+    if(details?.code==="ACCOUNT_BANNED"){accountBanLoginBlocked=true;renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});closeAuth();}
+    else if(details?.code==="IP_BANNED"){renderAccountBanScreen({type:"ip",bannedUntil:details.banned_until||"",reason:details.reason||""});closeAuth();refreshSiteStatus();}
+    else showAuthMessage(details?.error||readableAuthError(error),true);
     return;
    }
-   if(data?.session){
-    const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
-    if(sessionError)throw sessionError;
-    const signedInUser=sessionData.user||data.user;
-    pendingAuthUser=signedInUser;
-    await refreshSiteStatus();
-    if(accountBanActive){closeAuth();return;}
-    updateAuthUI(signedInUser);
-
-    if(document.body.classList.contains("maintenance-active")){
-     showAuthMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);
-     return;
-    }
-    closeAuth();notify(action==="register"?t("signupSuccess"):t("loginSuccess"));
-   }else if(action==="register"){
-    showAuthMessage(lang==="tr"?"Kayıt alındı ancak oturum açılamadı. Supabase'de e-posta doğrulamasının kapalı olduğunu kontrol et.":"Account created, but no session was returned. Check that email confirmation is disabled in Supabase.",true);
-   }else{
-    showAuthMessage(t("invalidCredentials"),true);
-   }
-  }catch(error){showAuthMessage(readableAuthError(error),true)}
-  finally{setAuthBusy(false)}
+   if(!data?.session)throw new Error(lang==="tr"?"KEY ile oturum açılamadı.":"Could not create a KEY session.");
+   const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
+   if(sessionError)throw sessionError;
+   const signedInUser=sessionData.user||data.user;pendingAuthUser=signedInUser;
+   await refreshSiteStatus();if(accountBanActive){closeAuth();return;}
+   updateAuthUI(signedInUser);
+   if(document.body.classList.contains("maintenance-active")){showAuthMessage(lang==="tr"?"Bu hesap bakım sırasında siteye erişemez.":"This account cannot access the site during maintenance.",true);return;}
+   closeAuth();notify(data.created?(lang==="tr"?"Hesap oluşturuldu.":"Account created."):(lang==="tr"?"Giriş başarılı.":"Signed in."));
+  }catch(error){showAuthMessage(readableAuthError(error),true);}
+  finally{setAuthBusy(false);}
  }
  $("#authForm").addEventListener("submit",handleAuthSubmit);
  document.addEventListener("keydown",event=>{
