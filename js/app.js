@@ -1712,17 +1712,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
   }
  });
  $("#maintenanceRetry").addEventListener("click",refreshSiteStatus);
- $("#logoutButton").addEventListener("click",async()=>{
-  const button=$("#logoutButton");
-  if(!supabaseClient||button.disabled)return;
-  button.disabled=true;
-  try{
-   const {error}=await supabaseClient.auth.signOut();
-   if(error)throw error;
-   updateAuthUI(null);notify(t("logoutSuccess"));
-  }catch(error){debugLog("error","auth:logout-error",describeError(error));notify(t("authError"));}
-  finally{button.disabled=false;}
- });
+
  if(supabaseClient){
   supabaseClient.auth.getSession().then(({data})=>{pendingAuthUser=data.session?.user||null;refreshSiteStatus();});
   supabaseClient.auth.onAuthStateChange((_event,session)=>{pendingAuthUser=session?.user||null;refreshSiteStatus();});
