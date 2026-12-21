@@ -25,18 +25,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=auth-gate-key-resume-v2">
+<link rel="stylesheet" href="css/styles.css?v=auth-gate-key-resume-v3">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
 </head>
 <body class="auth-required">
 <div id="authGateScreen" class="auth-gate-screen" role="main" aria-labelledby="authGateTitle">
-  <div class="auth-gate-language-wrap"><select id="authGateLanguageSelect" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select></div>
+  <div class="auth-gate-language-wrap"><select id="authGateLanguageSelect" aria-label="Language"><option value="en" selected>English</option><option value="tr">Türkçe</option></select></div>
   <section class="auth-gate-card">
     <div class="maintenance-brand">VANTAGE<span class="red">.</span></div>
     <div class="auth-gate-mark" aria-hidden="true"><span></span><span></span><span></span></div>
-    <h1 id="authGateTitle">VANTAGE'a giriş yap</h1>
-    <p id="authGateMessage">Site içeriğine erişmek için hesabınla giriş yapmalısın. Hesabın yoksa geçerli bir KEY ile hesap oluşturabilirsin.</p>
-    <button id="authGateLogin" type="button" class="auth-gate-submit">Giriş yap</button>
+    <h1 id="authGateTitle">Sign in to VANTAGE</h1>
+    <p id="authGateMessage">Sign in to access the site. If you do not have an account yet, you can create one with a valid KEY.</p>
+    <button id="authGateLogin" type="button" class="auth-gate-submit">Sign in</button>
   </section>
 </div>
 <div id="maintenanceScreen" class="maintenance-screen" role="status" aria-live="polite" hidden>
@@ -301,6 +301,6 @@
 <div class="announcement-modal-backdrop" id="siteAnnouncementModal" hidden><section class="announcement-modal" role="dialog" aria-modal="true" aria-labelledby="siteAnnouncementModalTitle"><button type="button" class="announcement-modal-close icon-close" id="siteAnnouncementClose" aria-label="Close"></button><span id="siteAnnouncementModalKind" class="announcement-kind-label"></span><h2 id="siteAnnouncementModalTitle"></h2><p id="siteAnnouncementModalBody"></p><div id="siteAnnouncementChangelog" class="site-announcement-changelog"></div></section></div>
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=auth-gate-key-resume-v2" defer></script>
+<script src="js/app.js?v=auth-gate-key-resume-v3" defer></script>
 </body>
 </html>
