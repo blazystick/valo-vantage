@@ -1794,6 +1794,7 @@ async function vantageAdminAdjustDurationModal(){
    if(!data?.session)throw new Error(lang==="tr"?"KEY ile oturum açılamadı.":"Could not create a KEY session.");
    const {data:sessionData,error:sessionError}=await supabaseClient.auth.setSession(data.session);
    if(sessionError)throw sessionError;
+   rememberAccessSession(sessionData.session);
    const signedInUser=sessionData.user||data.user;pendingAuthUser=signedInUser;
    await refreshSiteStatus();if(accountBanActive){closeUsernameSetup();return;}
    updateAuthUI(signedInUser);
