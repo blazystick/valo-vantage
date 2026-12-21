@@ -260,6 +260,21 @@
   </section>
 </div>
 
+<div class="modal-backdrop" id="usernameSetupModal" hidden>
+  <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="usernameSetupTitle">
+    <button class="modal-close icon-close" id="closeUsernameSetup" type="button" aria-label="Close"></button>
+    <div class="auth-brand">VANTAGE<span class="red">.</span></div>
+    <h2 id="usernameSetupTitle">Kullanıcı adını belirle</h2>
+    <p class="auth-description" id="usernameSetupDescription">KEY doğrulandı. Devam etmek için kullanıcı adını seç.</p>
+    <form id="usernameSetupForm">
+      <label for="usernameSetupInput" data-i18n="username">Kullanıcı adı</label>
+      <input id="usernameSetupInput" type="text" autocomplete="username" data-i18n-placeholder="usernamePlaceholder" placeholder="Kullanıcı adını gir" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="3-20 karakter; harf, rakam ve alt çizgi kullanabilirsin.">
+      <button class="auth-submit" id="usernameSetupSubmit" type="submit">Devam et</button>
+    </form>
+    <p class="auth-note" id="usernameSetupMessage" aria-live="polite"></p>
+  </section>
+</div>
+
 <div class="admin-modal-bg" id="adminActionModal" hidden><form id="adminActionForm" class="admin-modal"><small>ACCOUNT ACTION</small><h2 id="adminActionTitle"></h2><p id="adminActionDescription"></p><div id="adminEditOptions" class="admin-edit-options" hidden><label><input type="checkbox" id="adminChangeDuration"> <span data-i18n="adminChangeDurationOnly">Süreyi değiştir</span></label><label><input type="checkbox" id="adminChangeReason"> <span data-i18n="adminChangeReasonOnly">Sebebi değiştir</span></label></div><section id="adminDurationSection"><div class="admin-duration-heading"><label data-i18n="adminDuration">Ban süresi</label><button type="button" id="adminManualToggle" class="admin-manual-toggle" data-i18n="adminManual">Manuel ayarlama</button></div><div class="admin-duration-presets"><button type="button" class="admin-duration-choice is-selected" data-hours="24" data-i18n="adminOneDay">1 gün</button><button type="button" class="admin-duration-choice" data-hours="168" data-i18n="adminSevenDays">7 gün</button><button type="button" class="admin-duration-choice" data-hours="876000" data-i18n="adminUnlimited">Süresiz</button></div><input id="adminDurationInput" class="admin-duration-manual" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Örn: 1m 2d 15h veya 1mo" hidden><p class="admin-duration-help" data-i18n="adminDurationHelp">m = dakika, mo = ay (30 gün), d = gün, h = saat. Örn: 1m 2d 15h veya 1mo</p></section><div id="adminReasonSection"><label for="adminReasonInput" data-i18n="adminReason">Sebep / not</label><textarea id="adminReasonInput" rows="3" data-i18n-placeholder="adminReasonPlaceholder"></textarea></div><div><button type="button" id="adminCancelButton" class="admin-quiet" data-i18n="adminCancel">Vazgeç</button><button type="submit" id="adminConfirmButton" class="admin-primary" data-i18n="adminApply">Onayla</button></div></form></div>
 <div class="announcement-modal-backdrop" id="siteAnnouncementModal" hidden><section class="announcement-modal" role="dialog" aria-modal="true" aria-labelledby="siteAnnouncementModalTitle"><button type="button" class="announcement-modal-close icon-close" id="siteAnnouncementClose" aria-label="Close"></button><span id="siteAnnouncementModalKind" class="announcement-kind-label"></span><h2 id="siteAnnouncementModalTitle"></h2><p id="siteAnnouncementModalBody"></p><div id="siteAnnouncementChangelog" class="site-announcement-changelog"></div></section></div>
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
