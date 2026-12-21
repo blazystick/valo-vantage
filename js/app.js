@@ -63,7 +63,7 @@ function debugLog(level,event,details){
   if($("#adminKeyCountLabel"))$("#adminKeyCountLabel").firstChild.textContent=lang==="tr"?"Adet (1-50) ":"Quantity (1-50) ";
   
   if($("#adminKeyCreateButton"))$("#adminKeyCreateButton").textContent=lang==="tr"?"KEY oluştur":"Create KEYs";
-  if($("#adminKeyCopyButton"))$("#adminKeyCopyButton").textContent=lang==="tr"?"KEY'i kopyala":"Copy KEY";
+  if($("#adminKeyCopyButton")){const label=lang==="tr"?"Oluşturulan KEY'leri kopyala":"Copy generated KEYs";$("#adminKeyCopyButton").setAttribute("aria-label",label);$("#adminKeyCopyButton").title=label;}
   if($("#adminCreateUnlimitedKey"))$("#adminCreateUnlimitedKey").textContent=lang==="tr"?"Hesabım için sınırsız KEY oluştur":"Create permanent admin KEY";
 
   $("#adminMaintenanceTitle").textContent=lang==="tr"?"Sunucu bakımı":"Server maintenance";
