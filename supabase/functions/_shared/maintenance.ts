@@ -119,10 +119,11 @@ export async function checkAccountEntitlement(supabaseUrl: string, userId: strin
     const membership = memberships[0];
     if (!membership.expires_at || Date.parse(membership.expires_at) <= Date.now()) return { status: "expired" };
     if (membership.access_key_id) {
-      const keyResponse = await fetch(supabaseUrl + "/rest/v1/access_keys?select=revoked_at&id=eq." + encodeURIComponent(membership.access_key_id) + "&limit=1", { headers: credentials.headers, signal: AbortSignal.timeout(8000) });
+      const keyResponse = await fetch(supabaseUrl + "/rest/v1/access_keys?select=revoked_at,is_paused&id=eq." + encodeURIComponent(membership.access_key_id) + "&limit=1", { headers: credentials.headers, signal: AbortSignal.timeout(8000) });
       if (!keyResponse.ok) return { status: "unavailable" };
       const keys = await keyResponse.json();
       if (!Array.isArray(keys) || !keys.length || keys[0].revoked_at) return { status: "revoked" };
+      if (keys[0].is_paused) return { status: "revoked" };
     }
     return { status: "active" };
   } catch {
