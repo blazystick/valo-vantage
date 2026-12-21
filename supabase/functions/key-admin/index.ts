@@ -11,9 +11,9 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 });
 
 function randomKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const encoded = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return "VNT-" + encoded;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return "VNT-" + hex.match(/.{1,8}/g)!.join("-");
 }
 async function hashKey(value: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -47,6 +47,13 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+    const logKey = async (keyId: string, logAction: string, targetUserId: string | null = null, details: Record<string, unknown> = {}) => {
+      const { error } = await admin.from("access_key_logs").insert({
+        access_key_id: keyId, actor_user_id: authData.user.id, target_user_id: targetUserId,
+        action: logAction, details,
+      });
+      if (error) throw new Error("KEY activity could not be recorded.");
+    };
     const audit = async (auditAction: string, targetUserId: string | null, reason: string, details: Record<string, unknown>) => {
       const { error } = await admin.from("admin_audit_logs").insert({
         admin_id: authData.user.id, target_user_id: targetUserId,
@@ -73,6 +80,7 @@ Deno.serve(async (req) => {
       const created = generated.map(({ raw }, index) => ({
         id: inserted[index].id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds,
       }));
+      for (const [index, row] of inserted.entries()) await logKey(row.id, "created", null, { duration_seconds: durationSeconds, note: String(body.note || "").slice(0, 200) });
       await audit("key_create", null, String(body.note || ""), { count, duration_seconds: durationSeconds });
       // Plaintext is returned once in this response only; it is never written to DB or logs.
       return json({ success: true, keys: created, warning: "Save these keys now. Full KEY values cannot be retrieved again." });
@@ -80,7 +88,7 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const { data, error } = await admin.from("access_keys")
-        .select("id,key_prefix,key_suffix,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,note")
+        .select("id,key_prefix,key_suffix,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,is_paused,paused_at,note")
         .order("created_at", { ascending: false }).limit(500);
       if (error) return json({ error: "KEY list could not be loaded." }, 503);
       const userIds = [...new Set((data || []).map((x: any) => x.redeemed_by).filter(Boolean))];
@@ -92,8 +100,61 @@ Deno.serve(async (req) => {
       }
       return json({ keys: (data || []).map((x: any) => ({
         ...x, linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
-        status: x.revoked_at ? "revoked" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
+        status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
       })) });
+    }
+
+    if (action === "logs") {
+      const keyId = String(body.keyId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(keyId)) return json({ error: "Invalid KEY ID." }, 400);
+      const { data, error } = await admin.from("access_key_logs").select("id,action,actor_user_id,target_user_id,details,created_at").eq("access_key_id", keyId).order("created_at", { ascending: false }).limit(100);
+      if (error) return json({ error: "KEY activity could not be loaded." }, 503);
+      return json({ logs: data || [] });
+    }
+
+    if (action === "pause" || action === "resume") {
+      const id = String(body.keyId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
+      const paused = action === "pause";
+      const { data, error } = await admin.from("access_keys").update({
+        is_paused: paused, paused_at: paused ? new Date().toISOString() : null,
+        paused_by: paused ? authData.user.id : null,
+      }).eq("id", id).is("revoked_at", null).select("id,redeemed_by").maybeSingle();
+      if (error) return json({ error: "KEY status could not be changed." }, 503);
+      if (!data) return json({ error: "KEY not found or revoked." }, 404);
+      await logKey(id, paused ? "paused" : "resumed", data.redeemed_by, {});
+      return json({ success: true, paused });
+    }
+
+    if (action === "change-duration") {
+      const id = String(body.keyId || "");
+      const durationSeconds = Number(body.durationSeconds);
+      if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isSafeInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 315360000) return json({ error: "Invalid KEY or duration." }, 400);
+      const { data: key, error: keyError } = await admin.from("access_keys").select("redeemed_by,starts_at").eq("id", id).maybeSingle();
+      if (keyError || !key) return json({ error: "KEY not found." }, 404);
+      const expiresAt = key.starts_at ? new Date(Date.parse(key.starts_at) + durationSeconds * 1000).toISOString() : null;
+      const { error: updateError } = await admin.from("access_keys").update({ duration_seconds: durationSeconds, ...(expiresAt ? { expires_at: expiresAt } : {}) }).eq("id", id);
+      if (updateError) return json({ error: "KEY duration could not be changed." }, 503);
+      if (key.redeemed_by && expiresAt) {
+        const { error: membershipError } = await admin.from("account_memberships").update({ expires_at: expiresAt, updated_at: new Date().toISOString(), extended_by: authData.user.id }).eq("user_id", key.redeemed_by);
+        if (membershipError) return json({ error: "KEY changed but account expiry could not be synchronized." }, 503);
+      }
+      await logKey(id, "duration_changed", key.redeemed_by, { duration_seconds: durationSeconds, expires_at: expiresAt });
+      return json({ success: true, expiresAt });
+    }
+
+    if (action === "delete") {
+      const id = String(body.keyId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
+      const { data: key, error: readError } = await admin.from("access_keys").select("redeemed_by").eq("id", id).maybeSingle();
+      if (readError || !key) return json({ error: "KEY not found." }, 404);
+      if (key.redeemed_by) {
+        const { error: membershipError } = await admin.from("account_memberships").update({ expires_at: new Date().toISOString(), updated_at: new Date().toISOString(), extended_by: authData.user.id }).eq("user_id", key.redeemed_by);
+        if (membershipError) return json({ error: "KEY could not be detached from the account." }, 503);
+      }
+      const { error } = await admin.from("access_keys").delete().eq("id", id);
+      if (error) return json({ error: "KEY could not be deleted." }, 503);
+      return json({ success: true, logsDeleted: true });
     }
 
     if (action === "revoke") {
@@ -102,6 +163,7 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null).select("id").maybeSingle();
       if (error) return json({ error: "KEY could not be revoked." }, 503);
       if (!data) return json({ error: "KEY not found or already revoked." }, 404);
+      await logKey(id, "revoked", null, {});
       return json({ success: true });
     }
 
