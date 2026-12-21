@@ -1,15 +1,17 @@
 type MaintenanceAccess = "allowed" | "maintenance" | "unavailable";
 
 function serviceCredentials() {
-  let secretKey = "";
-  try {
-    const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
-    secretKey = typeof parsed.default === "string" ? parsed.default : "";
-  } catch {
-    console.error("Could not parse Supabase secret key configuration.");
-  }
   const legacyKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const key = secretKey || legacyKey;
+  let secretKey = "";
+  if (!legacyKey) {
+    try {
+      const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+      secretKey = typeof parsed.default === "string" ? parsed.default : "";
+    } catch {
+      console.error("Could not parse Supabase secret key configuration.");
+    }
+  }
+  const key = legacyKey || secretKey;
   if (!key) return null;
   return {
     key,
