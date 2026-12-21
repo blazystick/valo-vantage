@@ -16,6 +16,7 @@ create table if not exists public.access_key_logs (
 alter table public.access_key_logs enable row level security;
 revoke all on public.access_key_logs from anon, authenticated;
 grant all on public.access_key_logs to service_role;
+grant usage, select on sequence public.access_key_logs_id_seq to service_role;
 create index if not exists access_key_logs_key_created_idx
   on public.access_key_logs(access_key_id, created_at desc);
 
