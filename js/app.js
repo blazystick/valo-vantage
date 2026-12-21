@@ -1255,6 +1255,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    rememberAccessSession(session);pendingAuthUser=session.user;
+   const {data:accepted,error:acceptError}=await supabaseClient.rpc("accept_vantage_key_resume");
+   if(acceptError)throw acceptError;
+   if(accepted!==true)throw new Error(lang==="tr"?"KEY onayı kaydedilemedi. Tekrar dene.":"KEY acknowledgement could not be saved. Please try again.");
    await refreshAccountBanStatus(true);
   }catch(error){notify(lang==="tr"?"Hesaba bağlanılamadı. Tekrar dene.":"Could not reconnect. Please try again.");}
   finally{keyResumeBusy=false;yes.disabled=false;no.disabled=false;}
@@ -1393,6 +1396,16 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(access?.status==="paused"){
     if(activeAccountBanData?.type!=="key-paused")renderAccountBanScreen({type:"key-paused",reason:"",bannedUntil:"",userId:checkUser.id});
     else persistAccessLock({type:"key-paused",userId:checkUser.id},checkUser.id);
+    return;
+   }
+   if(access?.status==="resume_required"){
+    const lock=readPersistedAccessLock();
+    if(lock?.type==="key-resumed"){
+     renderAccountBanScreen(lock);
+    }else{
+     keyResumePromptActive=true;
+     renderAccountBanScreen({type:"key-resumed",reason:"",bannedUntil:"",userId:checkUser.id});
+    }
     return;
    }
    if(access?.status==="expired"||access?.status==="revoked"){
@@ -1582,7 +1595,7 @@ async function vantageAdminKeyModal(){
   try{
    const data=await keyAdminCall({action:"list"}),keys=data.keys||[];
    $("#adminKeysBody").innerHTML=keys.filter(k=>!k.revoked_at).map(k=>{
-    const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
+    const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="resume_required"?"Onay bekleniyor":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
     const end=k.unlimited?"Sınırsız":k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
     const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
