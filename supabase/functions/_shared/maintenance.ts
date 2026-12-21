@@ -98,3 +98,34 @@ export async function readAccountBan(supabaseUrl: string, userId: string): Promi
     return { status: "unavailable" };
   }
 }
+
+export type AccountEntitlementCheck =
+  | { status: "legacy" | "admin" | "active" }
+  | { status: "expired" | "revoked" | "unavailable" };
+
+export async function checkAccountEntitlement(supabaseUrl: string, userId: string): Promise<AccountEntitlementCheck> {
+  const credentials = serviceCredentials();
+  if (!credentials || !supabaseUrl || !userId) return { status: "unavailable" };
+  try {
+    const adminResponse = await fetch(supabaseUrl + "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(userId) + "&role=eq.admin&limit=1", { headers: credentials.headers, signal: AbortSignal.timeout(8000) });
+    if (!adminResponse.ok) return { status: "unavailable" };
+    const admins = await adminResponse.json();
+    if (Array.isArray(admins) && admins.length) return { status: "admin" };
+
+    const membershipResponse = await fetch(supabaseUrl + "/rest/v1/account_memberships?select=access_key_id,expires_at&user_id=eq." + encodeURIComponent(userId) + "&limit=1", { headers: credentials.headers, signal: AbortSignal.timeout(8000) });
+    if (!membershipResponse.ok) return { status: "unavailable" };
+    const memberships = await membershipResponse.json();
+    if (!Array.isArray(memberships) || memberships.length === 0) return { status: "legacy" };
+    const membership = memberships[0];
+    if (!membership.expires_at || Date.parse(membership.expires_at) <= Date.now()) return { status: "expired" };
+    if (membership.access_key_id) {
+      const keyResponse = await fetch(supabaseUrl + "/rest/v1/access_keys?select=revoked_at&id=eq." + encodeURIComponent(membership.access_key_id) + "&limit=1", { headers: credentials.headers, signal: AbortSignal.timeout(8000) });
+      if (!keyResponse.ok) return { status: "unavailable" };
+      const keys = await keyResponse.json();
+      if (!Array.isArray(keys) || !keys.length || keys[0].revoked_at) return { status: "revoked" };
+    }
+    return { status: "active" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
