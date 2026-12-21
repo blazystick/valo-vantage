@@ -28,14 +28,15 @@ Deno.serve(async (req) => {
       tokenUserId = String(claims.sub || "");
     } catch { return json({ error: "Session token is invalid." }, 401); }
     if (!/^[0-9a-f-]{36}$/i.test(tokenUserId)) return json({ error: "Session token is invalid." }, 401);
+    // Check the durable ban before session revocation so a banned account is never
+    // mistaken for an ordinary kick after refresh.
+    const earlyBan = await readAccountBan(url, tokenUserId);
+    if (earlyBan.status === "unavailable") return json({ status: "unavailable" }, 503);
+    if (earlyBan.status === "banned") return json({ status: "banned", reason: earlyBan.reason, banned_until: earlyBan.bannedUntil });
+
     const sessionActive = await checkAuthSessionActive(url, authorization, tokenUserId);
     if (sessionActive === null) return json({ status: "unavailable" }, 503);
-    if (!sessionActive) {
-      const revokedBan = await readAccountBan(url, tokenUserId);
-      if (revokedBan.status === "unavailable") return json({ status: "unavailable" }, 503);
-      if (revokedBan.status === "banned") return json({ status: "banned", reason: revokedBan.reason, banned_until: revokedBan.bannedUntil });
-      return json({ status: "kicked" });
-    }
+    if (!sessionActive) return json({ status: "kicked" });
 
     const client = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await client.auth.getUser();
