@@ -1328,7 +1328,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   $("#maintenanceScreen").hidden=true;
   const ipBan=ban.type==="ip",membershipBan=ban.type==="membership",kicked=ban.type==="kicked";
   const keyPaused=ban.type==="key-paused",keyResumed=ban.type==="key-resumed";
-  const loginButton=$("#accountBanLogin");loginButton.hidden=!(kicked||ban.type==="banned");loginButton.textContent=lang==="tr"?"Giriş yap":"Sign in";
+  const loginButton=$("#accountBanLogin");loginButton.hidden=!(kicked||membershipBan||ban.type==="banned");loginButton.textContent=lang==="tr"?"Giriş yap":"Sign in";
   $("#keyResumeBar").hidden=!keyResumed||keyResumePromptActive;
   $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi · Hesabına bağlan":"KEY reactivated · Connect your account";
   $("#keyResumeModal").hidden=!keyResumed||!keyResumePromptActive;
