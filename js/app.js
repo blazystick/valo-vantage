@@ -1467,7 +1467,10 @@ async function vantageAdminInputModal(title,message,initial="30d"){
    const expiry=banned?'<small class="admin-ban-meta">'+t("adminEndsAt")+': '+adminEsc(adminRemaining(u.banned_until))+'</small>':"";
    const reason=banned&&u.ban_reason?'<small class="admin-ban-meta">'+t("adminReasonLabel")+': '+adminEsc(u.ban_reason)+'</small>':"";
    const multi=u.is_multi_account?'<small class="admin-ban-meta">'+t("adminMultiAccount")+'</small>':"";
-   return '<tr><td><b>'+adminEsc(u.username)+'</b><small>'+adminEsc(u.key?.display||"KEY yok")+'</small></td><td>'+adminDate(u.created_at)+'</td><td>'+adminDate(u.last_sign_in_at)+'</td><td><span class="admin-pill '+(u.is_admin?"role":banned?"banned":"")+'">'+status+'</span>'+multi+expiry+reason+'</td><td><div class="admin-actions">'+action+'</div></td></tr>';
+   const noKey=!u.key;
+   const keyLabel=noKey?(lang==="tr"?"KEY YOK":"NO KEY"):(u.key.display||"KEY");
+   const keyStatus=noKey?'<span class="admin-key-missing"><span aria-hidden="true">!</span> '+keyLabel+'</span>':'<small class="admin-key-linked">'+adminEsc(keyLabel)+'</small>';
+   return '<tr class="'+(noKey?"admin-no-key-row":"")+'"><td><b>'+adminEsc(u.username)+'</b>'+keyStatus+'</td><td>'+adminDate(u.created_at)+'</td><td>'+adminDate(u.last_sign_in_at)+'</td><td><span class="admin-pill '+(u.is_admin?"role":banned?"banned":"")+'">'+status+'</span>'+multi+expiry+reason+'</td><td><div class="admin-actions">'+action+'</div></td></tr>';
   }).join("");$("#adminEmpty").hidden=rows.length>0;
  }
  async function refreshAdmin(){if(!adminVerified||adminBusy)return;adminBusy=true;try{const d=await adminCall({action:"list",page:1,perPage:100});adminUsers=d.users||[];renderAdminUsers();}catch(e){notify(e.message);}finally{adminBusy=false;}}
