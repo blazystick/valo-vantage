@@ -654,6 +654,9 @@ Deno.serve(async (req) => {
         ? await adminClient.from("admin_audit_logs").update(logPayload).eq("id", latestAction.id)
         : await adminClient.from("admin_audit_logs").insert(logPayload);
       if (logResult.error) return json({ error: "Ban details could not be saved: " + logResult.error.message }, 500);
+      // Revoke every current session as well as applying the durable ban marker.
+      const { error: sessionRevokeError } = await adminClient.rpc("kick_vantage_user_sessions", { p_user_id: targetUserId });
+      if (sessionRevokeError) return json({ error: "Ban is recorded, but active sessions could not be revoked: " + sessionRevokeError.message }, 503);
 
       let ipBansSynced = true;
       try {
