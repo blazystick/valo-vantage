@@ -346,11 +346,13 @@ Deno.serve(async (req) => {
       const userId = String(body.userId || "");
       const seconds = Number(body.seconds);
       if (!/^[0-9a-f-]{36}$/i.test(userId) || !Number.isSafeInteger(seconds) || Math.abs(seconds) < 60 || Math.abs(seconds) > 315360000) return json({ error: "Invalid account or duration adjustment." }, 400);
+      const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", userId).eq("role", "admin").maybeSingle();
+      if (targetAdmin) return json({ error: "Administrator membership cannot be adjusted here." }, 403);
       const { data: membership, error: readError } = await admin.from("account_memberships").select("access_key_id,starts_at,expires_at").eq("user_id", userId).maybeSingle();
       if (readError) return json({ error: "Membership could not be checked." }, 503);
+      if (!membership) return json({ error: "This account has no membership to adjust." }, 409);
       const now = Date.now();
-      if (!membership && seconds < 0) return json({ error: "There is no membership duration to decrease." }, 409);
-      const currentExpiry = membership?.expires_at ? Date.parse(membership.expires_at) : now;
+      const currentExpiry = membership.expires_at ? Date.parse(membership.expires_at) : NaN;
       if (!Number.isFinite(currentExpiry)) return json({ error: "Current membership expiry is invalid." }, 409);
       const base = seconds > 0 ? Math.max(now, currentExpiry) : currentExpiry;
       const expiresAt = new Date(base + seconds * 1000).toISOString();
@@ -364,9 +366,6 @@ Deno.serve(async (req) => {
           if (membership.access_key_id) await admin.from("access_keys").update({ expires_at: membership.expires_at }).eq("id", membership.access_key_id);
           return json({ error: "Membership expiry could not be updated." }, 503);
         }
-      } else {
-        const { error: insertError } = await admin.from("account_memberships").insert({ user_id: userId, access_key_id: null, starts_at: new Date(now).toISOString(), expires_at: expiresAt, extended_by: authData.user.id, updated_at: new Date(now).toISOString() });
-        if (insertError) return json({ error: "Membership could not be created." }, 503);
       }
       try {
         if (membership?.access_key_id) await logKey(membership.access_key_id, seconds > 0 ? "extended" : "duration_decreased", userId, { adjustment_seconds: seconds, expires_at: expiresAt });
