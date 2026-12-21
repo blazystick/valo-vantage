@@ -46,6 +46,23 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    if (String(body.action || "") === "validate-key") {
+      const accessKey = String(body.accessKey || "").trim().toUpperCase();
+      if (!/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(accessKey)) return json({ code: "KEY_INVALID", error: "Geçerli bir VANTAGE KEY gir." }, 400);
+      const keyHash = await hmacHex(accessKey, keySecret);
+      const { data: key, error: keyError } = await admin.from("access_keys").select("id,redeemed_by,revoked_at,is_paused,expires_at").eq("key_hash", keyHash).maybeSingle();
+      if (keyError) return json({ error: "KEY doğrulanamadı. Daha sonra tekrar dene." }, 503);
+      if (!key || key.revoked_at || key.is_paused || (key.expires_at && Date.parse(key.expires_at) <= Date.now())) return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya süresi dolmuş." }, 403);
+      let username = "";
+      if (key.redeemed_by) {
+        const { data: profile, error: profileError } = await admin.from("profiles").select("username").eq("id", key.redeemed_by).maybeSingle();
+        if (profileError) return json({ error: "Hesap doğrulanamadı." }, 503);
+        username = profile?.username || "";
+        if (!username) return json({ code: "KEY_ACCOUNT_UNAVAILABLE", error: "Bu KEY bağlı hesabı bulamadı. Admin ile iletişime geç." }, 403);
+      }
+      return json({ valid: true, used: Boolean(key.redeemed_by), username });
+    }
+
     const username = String(body.username || "").trim();
     const accessKey = String(body.accessKey || "").trim().toUpperCase();
     const deviceId = String(body.deviceId || "");
