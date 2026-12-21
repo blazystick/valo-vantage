@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
     }
-    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
+    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32 || !deviceId || deviceId.length < 24 || deviceId.length > 160)) {
       return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
     }
     if (action === "register" && username.toLowerCase() === password.toLowerCase()) {
@@ -245,6 +245,12 @@ Deno.serve(async (req) => {
       if (redeemError || !redeemed?.ok) {
         await admin.auth.admin.deleteUser(userId);
         return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı. Hesap kaydı tamamlanmadı; KEY'i kontrol edip yeniden dene." }, 400);
+      }
+      const initialDeviceHash = await hmacHex(deviceId, accessKeySecret);
+      const { error: deviceBindError } = await admin.from("account_device_sessions").insert({ user_id: userId, device_hash: initialDeviceHash });
+      if (deviceBindError) {
+        await admin.auth.admin.deleteUser(userId);
+        return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesabına bağlanamadı. KEY kullanılmamış durumda değil; destekle iletişime geç." }, 503);
       }
     }
     if (ipHash && userId) {
