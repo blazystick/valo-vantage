@@ -62,6 +62,46 @@ Deno.serve(async (req) => {
       if (error) console.error("KEY audit logging failed:", error.message);
     };
 
+    if (action === "create-admin-key") {
+      const deviceId = String(body.deviceId || "");
+      if (deviceId.length < 24 || deviceId.length > 160) return json({ error: "Device identifier is required." }, 400);
+      const { data: existingMembership, error: membershipReadError } = await admin.from("account_memberships").select("user_id").eq("user_id", authData.user.id).maybeSingle();
+      if (membershipReadError) return json({ error: "Admin membership could not be checked." }, 503);
+      if (existingMembership) return json({ error: "Admin account already has a KEY membership. Do not overwrite it automatically." }, 409);
+      const raw = randomKey();
+      const now = new Date();
+      const startsAt = now.toISOString();
+      const expiresAt = "9999-12-31T23:59:59.999Z";
+      const durationSeconds = 253402300799;
+      const digest = await hashKey(raw, hashSecret);
+      const { data: inserted, error: insertError } = await admin.from("access_keys").insert({
+        key_hash: digest, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
+        duration_seconds: durationSeconds, created_by: authData.user.id, note: "Admin unlimited access",
+        redeemed_by: authData.user.id, redeemed_at: startsAt, starts_at: startsAt, expires_at: expiresAt,
+      }).select("id").single();
+      if (insertError || !inserted) return json({ error: "Admin KEY could not be created." }, 503);
+      const { error: membershipError } = await admin.from("account_memberships").insert({
+        user_id: authData.user.id, access_key_id: inserted.id, starts_at: startsAt, expires_at: expiresAt,
+        extended_by: authData.user.id, updated_at: startsAt,
+      });
+      if (membershipError) {
+        await admin.from("access_keys").delete().eq("id", inserted.id);
+        return json({ error: "Admin KEY membership could not be created." }, 503);
+      }
+      const deviceHash = await hashKey(String(body.deviceId), hashSecret);
+      const { error: deviceError } = await admin.from("account_device_sessions").upsert({
+        user_id: authData.user.id, device_hash: deviceHash, bound_at: startsAt,
+        reset_by: authData.user.id, reset_at: startsAt,
+      }, { onConflict: "user_id" });
+      if (deviceError) return json({ error: "Admin KEY created but device binding failed. Contact support before retrying." }, 503);
+      await admin.from("access_key_logs").insert([
+        { access_key_id: inserted.id, actor_user_id: authData.user.id, target_user_id: authData.user.id, action: "created", details: { unlimited: true } },
+        { access_key_id: inserted.id, actor_user_id: authData.user.id, target_user_id: authData.user.id, action: "redeemed", details: { unlimited: true } },
+      ]);
+      await audit("key_create_admin_unlimited", authData.user.id, "Admin unlimited KEY", { key_id: inserted.id });
+      return json({ success: true, keys: [{ id: inserted.id, key: raw, durationSeconds, unlimited: true }] });
+    }
+
     if (action === "create") {
       const durationSeconds = Number(body.durationSeconds);
       const count = Math.min(50, Math.max(1, Math.floor(Number(body.count) || 1)));
