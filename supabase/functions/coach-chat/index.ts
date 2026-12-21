@@ -1,5 +1,5 @@
 import { generateContentWithFreeFallback, detectGeminiQuotaType } from "../_shared/gemini.ts";
-import { checkMaintenanceAccess, readAccountBan } from "../_shared/maintenance.ts";
+import { checkMaintenanceAccess, readAccountBan, checkAccountEntitlement } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
