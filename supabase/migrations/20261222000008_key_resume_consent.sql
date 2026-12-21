@@ -26,7 +26,7 @@ begin
     and ak.revoked_at is null;
 
   get diagnostics v_updated = row_count;
-  return v_updated = 1;
+  return v_updated > 0;
 end;
 $$;
 
