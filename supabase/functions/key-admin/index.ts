@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL") || "";
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || "";
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    const hashSecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
+    const hashSecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || Deno.env.get("IP_HASH_SECRET") || "";
     const authorization = req.headers.get("Authorization") || "";
     if (!url || !anon || !service || !hashSecret || hashSecret.length < 32 || !authorization.startsWith("Bearer ")) {
       return json({ error: "KEY management is not configured or session is missing." }, 503);
