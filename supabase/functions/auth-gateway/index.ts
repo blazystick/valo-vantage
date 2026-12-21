@@ -55,14 +55,8 @@ Deno.serve(async (req) => {
       const { data: key, error: keyError } = await admin.from("access_keys").select("id,redeemed_by,revoked_at,is_paused,expires_at").eq("key_hash", keyHash).maybeSingle();
       if (keyError) return json({ error: "KEY doğrulanamadı. Daha sonra tekrar dene." }, 503);
       if (!key || key.revoked_at || key.is_paused || (key.expires_at && Date.parse(key.expires_at) <= Date.now())) return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya süresi dolmuş." }, 403);
-      let username = "";
-      if (key.redeemed_by) {
-        const { data: profile, error: profileError } = await admin.from("profiles").select("username").eq("id", key.redeemed_by).maybeSingle();
-        if (profileError) return json({ error: "Hesap doğrulanamadı." }, 503);
-        username = profile?.username || "";
-        if (!username) return json({ code: "KEY_ACCOUNT_UNAVAILABLE", error: "Bu KEY bağlı hesabı bulamadı. Admin ile iletişime geç." }, 403);
-      }
-      return json({ valid: true, used: Boolean(key.redeemed_by), username });
+      if (key.redeemed_by) return json({ code: "KEY_ALREADY_USED", error: "Bu KEY daha önce kullanılmış. Her KEY yalnızca bir kez yeni hesap oluşturabilir." }, 403);
+      return json({ valid: true, used: false, username: "" });
     }
 
     const username = String(body.username || "").trim();
@@ -97,10 +91,11 @@ Deno.serve(async (req) => {
       if (error) throw new Error("IP ban status could not be checked.");
       return data?.[0] || null;
     };
-    const profileResult = await admin.from("profiles").select("id,username").ilike("username", username).maybeSingle();
+    const profileResult = await admin.from("profiles").select("id").ilike("username", username).limit(1);
     if (profileResult.error) return json({ error: "Account could not be checked." }, 503);
-    let userId = profileResult.data?.id as string | undefined;
-    let isNewAccount = false;
+    if (profileResult.data?.length) return json({ code: "USERNAME_TAKEN", error: "Bu kullanıcı adı mevcut. Lütfen başka bir kullanıcı adı seç." }, 409);
+    let userId: string | undefined;
+    const isNewAccount = true;
 
     const keyHash = await hmacHex(accessKey, keySecret);
     const { data: key, error: keyError } = await admin.from("access_keys")
@@ -131,27 +126,11 @@ Deno.serve(async (req) => {
       });
       if (createError || !created.user) return json({ error: createError?.message || "Hesap oluşturulamadı." }, 400);
       userId = created.user.id;
-      isNewAccount = true;
-      const { data: redeemed, error: redeemError } = await admin.rpc("redeem_vantage_access_key", { p_key_hash: keyHash, p_user_id: userId });
-      if (redeemError || !redeemed?.ok) {
-        await admin.auth.admin.deleteUser(userId);
-        return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı; hesap oluşturulmadı. KEY'i kontrol edip yeniden dene." }, 400);
-      }
-    } else if (key.redeemed_by !== userId) {
-      return json({ code: "KEY_NOT_LINKED", error: "Bu KEY yazdığın kullanıcı hesabına ait değil." }, 403);
     }
 
     const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users").select("user_id").eq("user_id", userId).eq("role", "admin").maybeSingle();
     if (adminRoleError) return json({ error: "Account role could not be checked." }, 503);
     const isAdmin = Boolean(adminRecord);
-
-    if (!isNewAccount) {
-      const { data: membership, error: membershipError } = await admin.from("account_memberships").select("access_key_id,expires_at").eq("user_id", userId).maybeSingle();
-      if (membershipError) return json({ code: "MEMBERSHIP_UNAVAILABLE", error: "Üyelik durumu doğrulanamadı." }, 503);
-      if (!isAdmin && !membership) return json({ code: "MEMBERSHIP_UNAVAILABLE", error: "Bu hesap için aktif KEY üyeliği bulunamadı." }, 403);
-      if (membership && (!membership.expires_at || Date.parse(membership.expires_at) <= Date.now())) return json({ code: "MEMBERSHIP_EXPIRED", error: "Üyelik süren dolmuş. Admin ile iletişime geç." }, 403);
-      if (membership?.access_key_id && membership.access_key_id !== key.id) return json({ code: "KEY_NOT_LINKED", error: "Bu KEY hesabın etkin KEY'i değil." }, 403);
-    }
 
     const banCheck = await readAccountBan(url, userId);
     if (banCheck.status === "unavailable") return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Hesap erişimi doğrulanamadı." }, 503);
@@ -183,9 +162,17 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ token: tokenHash, type: "magiclink" }),
     });
     const session = await verifyResponse.json().catch(() => ({}));
-    if (!verifyResponse.ok || !session.access_token || !session.refresh_token) return json({ error: "KEY login session could not be verified." }, 503);
+    if (!verifyResponse.ok || !session.access_token || !session.refresh_token) {
+      await admin.auth.admin.deleteUser(userId);
+      return json({ error: "Yeni hesap oluşturuldu ancak oturum doğrulanamadı. KEY kullanılmadan bırakıldı; lütfen tekrar dene.", auth_error: session?.msg || session?.message || session?.error_description || session?.error || "verification_failed" }, 503);
+    }
+    const { data: redeemed, error: redeemError } = await admin.rpc("redeem_vantage_access_key", { p_key_hash: keyHash, p_user_id: userId });
+    if (redeemError || !redeemed?.ok) {
+      await admin.auth.admin.deleteUser(userId);
+      return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı; hesap oluşturulmadı. KEY'i kontrol edip yeniden dene." }, 400);
+    }
 
-    await admin.from("access_key_logs").insert({ access_key_id: key.id, actor_user_id: userId, target_user_id: userId, action: "login", details: { new_account: isNewAccount } });
+    await admin.from("access_key_logs").insert({ access_key_id: key.id, actor_user_id: userId, target_user_id: userId, action: "account_created", details: { new_account: true } });
     if (ipHash) {
       const { error } = await admin.from("account_ip_history").upsert({ user_id: userId, ip_hash: ipHash, last_seen_at: new Date().toISOString() }, { onConflict: "user_id,ip_hash", ignoreDuplicates: false });
       if (error) console.error("IP history write failed:", error.message);
