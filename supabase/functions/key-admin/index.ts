@@ -109,7 +109,22 @@ Deno.serve(async (req) => {
       return json({ success: true, expiresAt });
     }
 
-    if (action === "grant-membership") {\n      const userId = String(body.userId || "");\n      const seconds = Number(body.seconds);\n      if (!/^[0-9a-f-]{36}$/i.test(userId) || !Number.isSafeInteger(seconds) || seconds < 60 || seconds > 315360000) return json({ error: "Invalid account or membership duration." }, 400);\n      const { data: existing, error: readError } = await admin.from("account_memberships").select("expires_at").eq("user_id", userId).maybeSingle();\n      if (readError) return json({ error: "Membership could not be checked." }, 503);\n      const now = new Date();\n      const start = existing && Date.parse(existing.expires_at) > now.getTime() ? Date.parse(existing.expires_at) : now.getTime();\n      const expiresAt = new Date(start + seconds * 1000).toISOString();\n      const payload = existing ? { expires_at: expiresAt, extended_by: authData.user.id, updated_at: now.toISOString() } : { user_id: userId, access_key_id: null, starts_at: now.toISOString(), expires_at: expiresAt, extended_by: authData.user.id, updated_at: now.toISOString() };\n      const { error } = existing ? await admin.from("account_memberships").update(payload).eq("user_id", userId) : await admin.from("account_memberships").insert(payload);\n      if (error) return json({ error: "Membership could not be saved." }, 503);\n      return json({ success: true, expiresAt });\n    }\n\n    if (action === "reset-device") {
+    if (action === "grant-membership") {
+      const userId = String(body.userId || "");
+      const seconds = Number(body.seconds);
+      if (!/^[0-9a-f-]{36}$/i.test(userId) || !Number.isSafeInteger(seconds) || seconds < 60 || seconds > 315360000) return json({ error: "Invalid account or membership duration." }, 400);
+      const { data: existing, error: readError } = await admin.from("account_memberships").select("expires_at").eq("user_id", userId).maybeSingle();
+      if (readError) return json({ error: "Membership could not be checked." }, 503);
+      const now = new Date();
+      const start = existing && Date.parse(existing.expires_at) > now.getTime() ? Date.parse(existing.expires_at) : now.getTime();
+      const expiresAt = new Date(start + seconds * 1000).toISOString();
+      const payload = existing ? { expires_at: expiresAt, extended_by: authData.user.id, updated_at: now.toISOString() } : { user_id: userId, access_key_id: null, starts_at: now.toISOString(), expires_at: expiresAt, extended_by: authData.user.id, updated_at: now.toISOString() };
+      const { error } = existing ? await admin.from("account_memberships").update(payload).eq("user_id", userId) : await admin.from("account_memberships").insert(payload);
+      if (error) return json({ error: "Membership could not be saved." }, 503);
+      return json({ success: true, expiresAt });
+    }
+
+    if (action === "reset-device") {
       const userId = String(body.userId || "");
       if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid account ID." }, 400);
       const { error } = await admin.from("account_device_sessions").upsert({ user_id: userId, device_hash: null, reset_by: authData.user.id, reset_at: new Date().toISOString(), bound_at: new Date().toISOString() }, { onConflict: "user_id" });
