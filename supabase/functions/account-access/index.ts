@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkAccountEntitlement, readAccountBan } from "../_shared/maintenance.ts";
+import { checkAccountEntitlement, readAccountBan, checkAuthSessionActive } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -30,18 +30,14 @@ Deno.serve(async (req) => {
       issuedAt = Number(claims.iat || 0) * 1000;
     } catch { return json({ error: "Session token is invalid." }, 401); }
     if (!/^[0-9a-f-]{36}$/i.test(tokenUserId)) return json({ error: "Session token is invalid." }, 401);
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (() => {
-      try {
-        const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
-        return typeof parsed.default === "string" ? parsed.default : "";
-      } catch { return ""; }
-    })();
-    if (!serviceKey) return json({ status: "unavailable" }, 503);
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: latestKick, error: kickError } = await admin.from("admin_audit_logs").select("created_at")
-      .eq("target_user_id", tokenUserId).eq("action", "kick").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (kickError) return json({ status: "unavailable" }, 503);
-    if (latestKick?.created_at && Date.parse(latestKick.created_at) > issuedAt) return json({ status: "kicked" });
+    const sessionActive = await checkAuthSessionActive(url, authorization, tokenUserId);
+    if (sessionActive === null) return json({ status: "unavailable" }, 503);
+    if (!sessionActive) {
+      const revokedBan = await readAccountBan(url, tokenUserId);
+      if (revokedBan.status === "unavailable") return json({ status: "unavailable" }, 503);
+      if (revokedBan.status === "banned") return json({ status: "banned", reason: revokedBan.reason, banned_until: revokedBan.bannedUntil });
+      return json({ status: "kicked" });
+    }
 
     const client = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await client.auth.getUser();
