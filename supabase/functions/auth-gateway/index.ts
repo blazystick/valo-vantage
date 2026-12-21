@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
     if (linkError || !tokenHash) return json({ error: "KEY login session could not be created." }, 503);
     const verifyResponse = await fetch(url + "/auth/v1/verify", {
       method: "POST", headers: { "Content-Type": "application/json", apikey: anonKey },
-      body: JSON.stringify({ token_hash: tokenHash, type: "magiclink" }),
+      body: JSON.stringify({ token: tokenHash, type: "magiclink" }),
     });
     const session = await verifyResponse.json().catch(() => ({}));
     if (!verifyResponse.ok || !session.access_token || !session.refresh_token) return json({ error: "KEY login session could not be verified." }, 503);
