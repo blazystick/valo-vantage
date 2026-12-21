@@ -1197,7 +1197,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   $("#authTitle").textContent=t(registering?"registerTitle":"loginTitle");
   $("#authDescription").textContent=t(registering?"registerDescription":"loginDescription");
   $("#authSubmit").textContent=t(registering?"register":"login");
-  $("#authPassword").autocomplete=registering?"new-password":"current-password";
+  $("#authPassword").autocomplete=registering?"new-password":"current-password";\n  $("#authAccessKey").hidden=!registering;$("#authAccessKey").required=registering;$("#authAccessKeyLabel").hidden=!registering;$("#authAccessKey").autocomplete="off";
   document.querySelectorAll("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
  }
  function openAuth(mode){setAuthMode(mode);const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
@@ -1355,6 +1355,58 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   adminFrameAuditBuffer=(adminFrameAuditBuffer+event.key.toLowerCase()).slice(-"checkaistat".length);
   if(adminFrameAuditBuffer==="checkaistat"){adminFrameAuditBuffer="";showAdminFrameAudit();}
  });
+ function getVantageDeviceId(){
+  try{
+   let id=localStorage.getItem("vantage_device_id");
+   if(!id||id.length<24){id="vnt-device-"+crypto.randomUUID()+"-"+crypto.randomUUID();localStorage.setItem("vantage_device_id",id);}
+   return id;
+  }catch{return "vnt-device-"+crypto.randomUUID()+"-"+crypto.randomUUID();}
+ }
+ async function keyAdminCall(body){
+  const {data,error}=await supabaseClient.functions.invoke("key-admin",{body});
+  if(error){let detail=error.message||"Request failed";try{const c=error.context;if(c?.clone){const p=await c.clone().json().catch(()=>null);if(p?.error)detail=p.error;}}catch{}throw new Error(detail);}
+  if(data?.error)throw new Error(data.error);return data||{};
+ }
+ function parseKeyDuration(value){
+  const match=String(value||"").trim().match(/^([0-9]+)(m|h|d|mo)$/i);
+  if(!match)return 0;const n=Number(match[1]),unit=match[2].toLowerCase();
+  const seconds=n*(unit==="mo"?30*86400:unit==="d"?86400:unit==="h"?3600:60);
+  return Number.isSafeInteger(seconds)&&seconds>=60&&seconds<=315360000?seconds:0;
+ }
+ async function refreshAdminKeys(){
+  if(!adminVerified)return;
+  $("#adminKeysBody").innerHTML='<tr><td colspan="6">Yükleniyor…</td></tr>';
+  try{
+   const data=await keyAdminCall({action:"list"}),keys=data.keys||[];
+   $("#adminKeysBody").innerHTML=keys.map(k=>{
+    const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":"İptal";
+    const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
+    const end=k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
+    const action=k.revoked_at?"—":'<button class="danger" data-key-revoke="'+adminEsc(k.id)+'">İptal et</button>';
+    return '<tr><td><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b><small>'+adminEsc(k.id)+'</small></td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td>'+action+'</td></tr>';
+   }).join("");
+   $("#adminKeysEmpty").hidden=keys.length>0;
+  }catch(error){$("#adminKeysBody").innerHTML='<tr><td colspan="6">'+adminEsc(error.message)+'</td></tr>';notify(error.message);}
+ }
+ $("#adminKeyCreateForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!adminVerified)return;
+  const durationSeconds=parseKeyDuration($("#adminKeyDuration").value),count=Math.max(1,Math.min(50,Number($("#adminKeyCount").value)||1));
+  if(!durationSeconds){notify(lang==="tr"?"Geçerli süre yaz. Örn: 30d, 1mo, 90d":"Enter a valid duration, e.g. 30d or 1mo");return;}
+  const button=$("#adminKeyCreateButton");button.disabled=true;
+  try{
+   const data=await keyAdminCall({action:"create",durationSeconds,count,note:$("#adminKeyNote").value});
+   const text=data.keys.map(k=>k.key).join("\n");
+   $("#adminKeyCreatedText").value=text;$("#adminKeyCreated").hidden=false;
+   await refreshAdminKeys();notify(lang==="tr"?"KEY'ler oluşturuldu. Tam değerleri şimdi kaydet.":"KEYs created. Save their full values now.");
+  }catch(error){notify(error.message);}finally{button.disabled=false;}
+ });
+ $("#adminKeyCopyButton").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#adminKeyCreatedText").value);notify(lang==="tr"?"Kopyalandı":"Copied");}catch{ $("#adminKeyCreatedText").select();notify(lang==="tr"?"Metni seçip kopyala":"Select and copy the text");}});
+ $("#adminKeysRefresh").addEventListener("click",refreshAdminKeys);
+ $("#adminKeysBody").addEventListener("click",async e=>{
+  const button=e.target.closest("[data-key-revoke]");if(!button)return;
+  if(!confirm(lang==="tr"?"Bu KEY'i iptal etmek istediğine emin misin? Kullanılmış KEY'e bağlı üyeliği de erişimden düşürür.":"Revoke this KEY? Its linked membership will lose access."))return;
+  button.disabled=true;try{await keyAdminCall({action:"revoke",keyId:button.dataset.keyRevoke});await refreshAdminKeys();notify(lang==="tr"?"KEY iptal edildi":"KEY revoked");}catch(error){notify(error.message);}finally{button.disabled=false;}
+ });
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
   $("#adminTotalCount").textContent=adminUsers.length;$("#adminBannedCount").textContent=adminUsers.filter(u=>u.banned_until&&new Date(u.banned_until)>new Date()).length;$("#adminCount").textContent=adminUsers.filter(u=>u.is_admin).length;
@@ -1378,15 +1430,15 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   }catch(e){notify(e.message);$("#adminLogsBody").replaceChildren();$("#adminLogsEmpty").hidden=false;}
   finally{adminBusy=false;}
  }
- async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;$("#adminMaintenanceView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
+ async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;$("#adminMaintenanceView").hidden=true;$("#adminKeysView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
  function setAdminView(view){
-  $("#adminUsersView").hidden=view!=="users";
+  $("#adminUsersView").hidden=view!=="users";$("#adminKeysView").hidden=view!=="keys";
   $("#adminLogsView").hidden=view!=="logs";
   $("#adminUsageView").hidden=view!=="usage";$("#adminAnnouncementsView").hidden=view!=="announcements";$("#adminMaintenanceView").hidden=view!=="maintenance";
   document.querySelectorAll("[data-admin-view]").forEach(b=>b.classList.toggle("is-active",b.dataset.adminView===view));
   if(adminLogsPollTimer){clearInterval(adminLogsPollTimer);adminLogsPollTimer=null;}
   if(view==="logs"){refreshAdminLogs();adminLogsPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminLogsView").hidden)refreshAdminLogs();},5000);}
-  if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();if(view==="maintenance")refreshAdminMaintenance();
+  if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();if(view==="maintenance")refreshAdminMaintenance();if(view==="keys")refreshAdminKeys();
  }
  async function refreshAdminUsage(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
@@ -1584,16 +1636,16 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(authMode==="register"&&username.toLowerCase()===password.toLowerCase()){showAuthMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return}
   setAuthBusy(true);
   try{
-   const action=authMode==="register"?"register":"login";
+   const action=authMode==="register"?"register":"login";\n   const accessKey=$("#authAccessKey").value.trim();\n   if(action==="register"&&!accessKey){showAuthMessage(lang==="tr"?"Kayıt için KEY girmelisin.":"Enter a KEY to create an account.",true);setAuthBusy(false);return;}
   if(action==="register"&&document.body.classList.contains("maintenance-active")){showAuthMessage(lang==="tr"?"Bakım sırasında yeni hesap açılamaz.":"New accounts cannot be created during maintenance.",true);setAuthBusy(false);return;}
    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
-    body:{action,username,email:internalAuthEmail(username),password}
+    body:{action,username,email:internalAuthEmail(username),password,accessKey,deviceId:getVantageDeviceId()}
    });
 
    if(error){
     let details=null;
     try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
-    if(details?.code==="ACCOUNT_BANNED"){
+    if(["MEMBERSHIP_EXPIRED","MEMBERSHIP_REVOKED","DEVICE_LOCKED"].includes(details?.code)){\n     showAuthMessage(details?.error||"Access denied.",true);\n    }else if(details?.code==="ACCOUNT_BANNED"){
      accountBanLoginBlocked=true;
      renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
      closeAuth();
