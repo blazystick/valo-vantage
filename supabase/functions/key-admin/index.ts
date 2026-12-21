@@ -183,8 +183,8 @@ Deno.serve(async (req) => {
         return json({ error: "KEY audit history could not be saved. No KEYs were kept." }, 503);
       }
       await audit("key_create", null, String(body.note || ""), { count, duration_seconds: durationSeconds });
-      // Plaintext is returned once in this response only; it is never written to DB or logs.
-      return json({ success: true, keys: created, warning: "Save these keys now. Full KEY values cannot be retrieved again." });
+      // Plaintext is returned to the authenticated admin and stored only as authenticated ciphertext; never log KEY values.
+      return json({ success: true, keys: created, warning: "KEY values are encrypted at rest and can be recovered by admins." });
     }
 
     if (action === "list") {
@@ -200,10 +200,10 @@ Deno.serve(async (req) => {
         for (const profile of profiles || []) usernames.set(profile.id, profile.username || "Unknown");
       }
       return json({ keys: await Promise.all((data || []).map(async (x: any) => ({
-        ...x, key: await decryptKey(x.key_encrypted, hashSecret), linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
+        (({ key_encrypted, ...safe }: any) => ({ ...safe, key: await decryptKey(key_encrypted, hashSecret), linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
         unlimited: Number(x.duration_seconds) > 315360000,
-        status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
-      }))) });
+        status: safe.revoked_at ? "revoked" : safe.is_paused ? "paused" : safe.redeemed_by ? (safe.expires_at && Date.parse(safe.expires_at) <= Date.now() ? "expired" : "used") : "unused",
+      })) (x))) });
     }
 
     if (action === "all-logs") {
