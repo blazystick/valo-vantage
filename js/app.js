@@ -1379,7 +1379,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   $("#adminKeysBody").innerHTML='<tr><td colspan="6">Yükleniyor…</td></tr>';
   try{
    const data=await keyAdminCall({action:"list"}),keys=data.keys||[];
-   $("#adminKeysBody").innerHTML=keys.map(k=>{
+   $("#adminKeysBody").innerHTML=keys.filter(k=>!k.revoked_at).map(k=>{
     const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
     const end=k.unlimited?"Sınırsız":k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
@@ -1457,12 +1457,23 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;$("#adminMaintenanceView").hidden=true;$("#adminKeysView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
  function setAdminView(view){
   $("#adminUsersView").hidden=view!=="users";$("#adminKeysView").hidden=view!=="keys";
-  $("#adminLogsView").hidden=view!=="logs";
+  $("#adminLogsView").hidden=view!=="logs";$("#adminKeyLogsView").hidden=view!=="keylogs";
   $("#adminUsageView").hidden=view!=="usage";$("#adminAnnouncementsView").hidden=view!=="announcements";$("#adminMaintenanceView").hidden=view!=="maintenance";
   document.querySelectorAll("[data-admin-view]").forEach(b=>b.classList.toggle("is-active",b.dataset.adminView===view));
   if(adminLogsPollTimer){clearInterval(adminLogsPollTimer);adminLogsPollTimer=null;}
   if(view==="logs"){refreshAdminLogs();adminLogsPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminLogsView").hidden)refreshAdminLogs();},5000);}
-  if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();if(view==="maintenance")refreshAdminMaintenance();if(view==="keys")refreshAdminKeys();
+  if(view==="keylogs")refreshAdminKeyLogs();if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();if(view==="maintenance")refreshAdminMaintenance();if(view==="keys")refreshAdminKeys();
+ }
+ async function refreshAdminKeyLogs(){
+  if(!adminVerified||adminBusy)return;adminBusy=true;
+  $("#adminKeyLogsBody").innerHTML='<tr><td colspan="5">Yükleniyor…</td></tr>';
+  try{
+   const d=await keyAdminCall({action:"all-logs",limit:200}),logs=d.logs||[];
+   const labels={created:"KEY oluşturuldu",redeemed:"KEY kullanıldı / hesap açıldı",login:"KEY ile giriş",paused:"KEY durduruldu",resumed:"KEY devam ettirildi",duration_changed:"KEY süresi değiştirildi",revoked:"KEY iptal edildi",assigned:"KEY hesaba atandı",extended:"Üyelik uzatıldı",deleted:"KEY silindi"};
+   $("#adminKeyLogsBody").innerHTML=logs.map(log=>'<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.target_username||"—")+'</td><td>'+adminEsc(labels[log.action]||log.action)+'</td><td>'+adminEsc(log.actor_username||"—")+'</td><td><small>'+adminEsc(JSON.stringify(log.details||{}))+'</small></td></tr>').join("");
+   $("#adminKeyLogsEmpty").hidden=logs.length>0;
+  }catch(e){$("#adminKeyLogsBody").innerHTML='<tr><td colspan="5">'+adminEsc(e.message)+'</td></tr>';$("#adminKeyLogsEmpty").hidden=true;}
+  finally{adminBusy=false;}
  }
  async function refreshAdminUsage(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
