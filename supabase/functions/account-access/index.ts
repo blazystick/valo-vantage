@@ -54,6 +54,7 @@ Deno.serve(async (req) => {
     const access = await checkAccountEntitlement(url, data.user.id);
     if (access.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (access.status === "paused") return json({ status: "paused" });
+    if (access.status === "resume_required") return json({ status: "resume_required" });
     if (access.status === "expired" || access.status === "revoked") return json({ status: access.status });
     return json({ status: access.status });
   } catch {
