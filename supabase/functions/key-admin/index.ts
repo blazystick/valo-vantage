@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
         if (targetAdmin) return json({ error: "The permanent administrator KEY cannot be paused." }, 403);
       }
       const { data, error } = await admin.from("access_keys").update({
-        is_paused: paused, resume_pending: !paused,
+        is_paused: paused, resume_pending: !paused && Boolean(currentKey.redeemed_by),
         paused_at: paused ? new Date().toISOString() : null,
         paused_by: paused ? authData.user.id : null,
       }).eq("id", id).is("revoked_at", null).select("id,redeemed_by").maybeSingle();
