@@ -11,13 +11,14 @@ function serviceCredentials() {
       console.error("Could not parse Supabase secret key configuration.");
     }
   }
-  const key = legacyKey || secretKey;
+  const usingLegacyJwt = Boolean(legacyKey);
+  const key = usingLegacyJwt ? legacyKey : secretKey;
   if (!key) return null;
   return {
     key,
     headers: {
       apikey: key,
-      ...(!secretKey ? { Authorization: "Bearer " + key } : {}),
+      ...(usingLegacyJwt ? { Authorization: "Bearer " + key } : {}),
     },
   };
 }
