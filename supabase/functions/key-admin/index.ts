@@ -98,7 +98,11 @@ Deno.serve(async (req) => {
         user_id: authData.user.id, device_hash: deviceHash, bound_at: startsAt,
         reset_by: authData.user.id, reset_at: startsAt,
       }, { onConflict: "user_id" });
-      if (deviceError) return json({ error: "Admin KEY created but device binding failed. Contact support before retrying." }, 503);
+      if (deviceError) {
+        await admin.from("account_memberships").delete().eq("user_id", authData.user.id);
+        await admin.from("access_keys").delete().eq("id", inserted.id);
+        return json({ error: "Admin KEY could not be bound to this device. No KEY was kept; you can retry." }, 503);
+      }
       await admin.from("access_key_logs").insert([
         { access_key_id: inserted.id, actor_user_id: authData.user.id, target_user_id: authData.user.id, action: "created", details: { unlimited: true } },
         { access_key_id: inserted.id, actor_user_id: authData.user.id, target_user_id: authData.user.id, action: "redeemed", details: { unlimited: true } },
@@ -163,6 +167,7 @@ Deno.serve(async (req) => {
       }
       return json({ keys: (data || []).map((x: any) => ({
         ...x, linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
+        unlimited: Number(x.duration_seconds) > 315360000,
         status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
       })) });
     }
@@ -179,6 +184,12 @@ Deno.serve(async (req) => {
       const id = String(body.keyId || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
       const paused = action === "pause";
+      const { data: currentKey, error: currentKeyError } = await admin.from("access_keys").select("redeemed_by").eq("id", id).maybeSingle();
+      if (currentKeyError || !currentKey) return json({ error: "KEY not found." }, 404);
+      if (paused && currentKey.redeemed_by) {
+        const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", currentKey.redeemed_by).eq("role", "admin").maybeSingle();
+        if (targetAdmin) return json({ error: "The permanent administrator KEY cannot be paused." }, 403);
+      }
       const { data, error } = await admin.from("access_keys").update({
         is_paused: paused, paused_at: paused ? new Date().toISOString() : null,
         paused_by: paused ? authData.user.id : null,
@@ -195,6 +206,10 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isSafeInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 315360000) return json({ error: "Invalid KEY or duration." }, 400);
       const { data: key, error: keyError } = await admin.from("access_keys").select("redeemed_by,starts_at").eq("id", id).maybeSingle();
       if (keyError || !key) return json({ error: "KEY not found." }, 404);
+      if (key.redeemed_by) {
+        const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", key.redeemed_by).eq("role", "admin").maybeSingle();
+        if (targetAdmin) return json({ error: "The permanent administrator KEY duration cannot be changed." }, 403);
+      }
       const expiresAt = key.starts_at ? new Date(Date.parse(key.starts_at) + durationSeconds * 1000).toISOString() : null;
       const { error: updateError } = await admin.from("access_keys").update({ duration_seconds: durationSeconds, ...(expiresAt ? { expires_at: expiresAt } : {}) }).eq("id", id);
       if (updateError) return json({ error: "KEY duration could not be changed." }, 503);
@@ -212,6 +227,8 @@ Deno.serve(async (req) => {
       const { data: key, error: readError } = await admin.from("access_keys").select("redeemed_by").eq("id", id).maybeSingle();
       if (readError || !key) return json({ error: "KEY not found." }, 404);
       if (key.redeemed_by) {
+        const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", key.redeemed_by).eq("role", "admin").maybeSingle();
+        if (targetAdmin) return json({ error: "The permanent administrator KEY cannot be deleted." }, 403);
         const { error: membershipError } = await admin.from("account_memberships").update({ expires_at: new Date().toISOString(), updated_at: new Date().toISOString(), extended_by: authData.user.id }).eq("user_id", key.redeemed_by);
         if (membershipError) return json({ error: "KEY could not be detached from the account." }, 503);
       }
@@ -223,6 +240,12 @@ Deno.serve(async (req) => {
     if (action === "revoke") {
       const id = String(body.keyId || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
+      const { data: currentKey, error: currentKeyError } = await admin.from("access_keys").select("redeemed_by").eq("id", id).maybeSingle();
+      if (currentKeyError || !currentKey) return json({ error: "KEY not found." }, 404);
+      if (currentKey.redeemed_by) {
+        const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", currentKey.redeemed_by).eq("role", "admin").maybeSingle();
+        if (targetAdmin) return json({ error: "The permanent administrator KEY cannot be revoked." }, 403);
+      }
       const { data, error } = await admin.from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null).select("id").maybeSingle();
       if (error) return json({ error: "KEY could not be revoked." }, 503);
       if (!data) return json({ error: "KEY not found or already revoked." }, 404);
