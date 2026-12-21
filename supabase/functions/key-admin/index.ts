@@ -107,6 +107,24 @@ Deno.serve(async (req) => {
       return json({ success: true, keys: [{ id: inserted.id, key: raw, durationSeconds, unlimited: true }] });
     }
 
+    if (action === "replace-user-key") {
+      const userId = String(body.userId || "");
+      const durationSeconds = Number(body.durationSeconds);
+      if (!/^[0-9a-f-]{36}$/i.test(userId) || !Number.isSafeInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 315360000) {
+        return json({ error: "Invalid account or KEY duration." }, 400);
+      }
+      const raw = randomKey();
+      const digest = await hashKey(raw, hashSecret);
+      const { data: keyId, error } = await admin.rpc("replace_vantage_user_key", {
+        p_user_id: userId, p_key_hash: digest, p_key_prefix: raw.slice(0, 8),
+        p_key_suffix: raw.slice(-5), p_duration_seconds: durationSeconds,
+        p_admin_id: authData.user.id, p_note: "Admin KEY replacement",
+      });
+      if (error || !keyId) return json({ error: "User KEY could not be replaced." }, 503);
+      await audit("key_replace", userId, "Admin KEY replacement", { key_id: keyId, duration_seconds: durationSeconds });
+      return json({ success: true, keys: [{ id: keyId, key: raw, durationSeconds }] });
+    }
+
     if (action === "create") {
       const durationSeconds = Number(body.durationSeconds);
       const count = Math.min(50, Math.max(1, Math.floor(Number(body.count) || 1)));
