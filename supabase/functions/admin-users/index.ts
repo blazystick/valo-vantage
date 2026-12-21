@@ -580,14 +580,23 @@ Deno.serve(async (req) => {
     if (targetAdmin) return json({ error: "Admin accounts cannot be banned or deleted from this panel." }, 403);
 
     if (action === "kick") {
-      const { data: removed, error } = await adminClient.rpc("kick_vantage_user_sessions", { p_user_id: targetUserId });
-      if (error) return json({ error: "Account sessions could not be revoked: " + error.message }, 503);
-      const { error: logError } = await adminClient.from("admin_audit_logs").insert({
+      // Write the kick marker first so an already-open browser can lock itself
+      // even though Supabase access JWTs remain valid until their expiry.
+      const { data: kickLog, error: logError } = await adminClient.from("admin_audit_logs").insert({
         admin_id: authData.user.id, target_user_id: targetUserId, action: "kick",
-        reason, details: { sessions_revoked: Number(removed) || 0 },
-      });
-      if (logError) return json({ error: "Sessions revoked but audit log could not be saved." }, 503);
-      return json({ success: true, sessions_revoked: Number(removed) || 0 });
+        reason, details: { sessions_revoked: 0, pending_revocation: true },
+      }).select("id").single();
+      if (logError || !kickLog) return json({ error: "Kick request could not be recorded: " + (logError?.message || "audit log unavailable") }, 503);
+      const { data: removed, error } = await adminClient.rpc("kick_vantage_user_sessions", { p_user_id: targetUserId });
+      if (error) {
+        await adminClient.from("admin_audit_logs").delete().eq("id", kickLog.id);
+        return json({ error: "Account sessions could not be revoked: " + error.message }, 503);
+      }
+      const { error: updateLogError } = await adminClient.from("admin_audit_logs").update({
+        details: { sessions_revoked: Number(removed) || 0, pending_revocation: false },
+      }).eq("id", kickLog.id);
+      if (updateLogError) return json({ error: "Sessions were revoked but the kick result could not be recorded: " + updateLogError.message }, 503);
+      return json({ success: true, sessions_revoked: Number(removed) || 0, kicked_at: new Date().toISOString() });
     }
 
     if (action === "ban") {
@@ -621,6 +630,12 @@ Deno.serve(async (req) => {
         .from("admin_audit_logs").select("id, action, reason, details").eq("target_user_id", targetUserId)
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (latestActionError) return json({ error: "Previous ban details could not be checked: " + latestActionError.message }, 500);
+      if (!bannedUntil && latestAction?.action === "ban" && typeof latestAction.details?.banned_until === "string") {
+        bannedUntil = latestAction.details.banned_until;
+      }
+      if (!bannedUntil || !Number.isFinite(Date.parse(bannedUntil)) || Date.parse(bannedUntil) <= Date.now()) {
+        return json({ error: "Ban was not applied: the Auth service did not return a valid future ban expiry." }, 503);
+      }
       const finalReason = hasReason ? reason! : (latestAction?.action === "ban" ? (latestAction.reason || "") : "");
       const logPayload = {
         admin_id: authData.user.id,
@@ -638,50 +653,49 @@ Deno.serve(async (req) => {
         : await adminClient.from("admin_audit_logs").insert(logPayload);
       if (logResult.error) return json({ error: "Ban details could not be saved: " + logResult.error.message }, 500);
 
-      const { data: accountIps, error: accountIpsError } = await adminClient
-        .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
-      if (accountIpsError) return json({ error: "Ban updated, but account IP history could not be loaded: " + accountIpsError.message }, 500);
-      if (accountIps?.length) {
-        const { data: adminAccounts, error: adminAccountsError } = await adminClient.from("admin_users").select("user_id").eq("role", "admin");
-        if (adminAccountsError) return json({ error: "Ban updated, but admin network protection could not be checked: " + adminAccountsError.message }, 500);
-        const adminIds = (adminAccounts || []).map((row) => row.user_id);
-        const ipHashes = [...new Set(accountIps.map((row) => row.ip_hash))];
-        const { data: adminIpRows, error: adminIpError } = adminIds.length
-          ? await adminClient.from("account_ip_history").select("ip_hash").in("user_id", adminIds).in("ip_hash", ipHashes)
-          : { data: [], error: null };
-        if (adminIpError) return json({ error: "Ban updated, but admin network protection could not be checked: " + adminIpError.message }, 500);
-        const protectedHashes = new Set((adminIpRows || []).map((row) => row.ip_hash));
-        const ipBanRows = accountIps.filter((row) => !protectedHashes.has(row.ip_hash)).map((row) => ({
-          ip_hash: row.ip_hash,
-          source_user_id: targetUserId,
-          banned_until: bannedUntil,
-          reason: finalReason,
-        }));
-        if (ipBanRows.length) {
-          const { error: ipBanSyncError } = await adminClient.from("ip_bans")
-            .upsert(ipBanRows, { onConflict: "ip_hash,source_user_id" });
-          if (ipBanSyncError) return json({ error: "Ban updated, but IP bans could not be synced: " + ipBanSyncError.message }, 500);
+      let ipBansSynced = true;
+      try {
+        const { data: accountIps, error: accountIpsError } = await adminClient
+          .from("account_ip_history").select("ip_hash").eq("user_id", targetUserId);
+        if (accountIpsError) throw accountIpsError;
+        if (accountIps?.length) {
+          const { data: adminAccounts, error: adminAccountsError } = await adminClient.from("admin_users").select("user_id").eq("role", "admin");
+          if (adminAccountsError) throw adminAccountsError;
+          const adminIds = (adminAccounts || []).map((row) => row.user_id);
+          const ipHashes = [...new Set(accountIps.map((row) => row.ip_hash))];
+          const { data: adminIpRows, error: adminIpError } = adminIds.length
+            ? await adminClient.from("account_ip_history").select("ip_hash").in("user_id", adminIds).in("ip_hash", ipHashes)
+            : { data: [], error: null };
+          if (adminIpError) throw adminIpError;
+          const protectedHashes = new Set((adminIpRows || []).map((row) => row.ip_hash));
+          const ipBanRows = accountIps.filter((row) => !protectedHashes.has(row.ip_hash)).map((row) => ({
+            ip_hash: row.ip_hash, source_user_id: targetUserId, banned_until: bannedUntil, reason: finalReason,
+          }));
+          if (ipBanRows.length) {
+            const { error: ipBanSyncError } = await adminClient.from("ip_bans").upsert(ipBanRows, { onConflict: "ip_hash,source_user_id" });
+            if (ipBanSyncError) throw ipBanSyncError;
+          }
         }
+      } catch (ipError) {
+        ipBansSynced = false;
+        console.error("Account ban succeeded but IP ban synchronization failed:", ipError);
       }
-      return json({ success: true, banned_until: bannedUntil });
+      return json({ success: true, banned_until: bannedUntil, ipBansSynced });
     }
 
     if (action === "unban") {
-      const { error } = await adminClient.auth.admin.updateUserById(targetUserId, { ban_duration: "none" });
-      if (error) return json({ error: error.message }, 400);
-
       const { error: ipUnbanError } = await adminClient.from("ip_bans").delete().eq("source_user_id", targetUserId);
-      if (ipUnbanError) return json({ error: "Account ban removed, but IP bans could not be removed: " + ipUnbanError.message }, 500);
-
+      if (ipUnbanError) return json({ error: "IP bans could not be removed: " + ipUnbanError.message }, 500);
+      // Persist the unban marker before clearing Auth. If Auth rejects the update,
+      // readAccountBan still checks Auth's live ban first and keeps the account blocked.
       const { error: logError } = await adminClient.from("admin_audit_logs").insert({
-        admin_id: authData.user.id,
-        target_user_id: targetUserId,
-        action: "unban",
-        reason,
-        details: { ip_bans_removed: true },
+        admin_id: authData.user.id, target_user_id: targetUserId, action: "unban",
+        reason, details: { ip_bans_removed: true },
       });
-      if (logError) return json({ error: "Ban removed, but audit logging failed: " + logError.message }, 500);
-      return json({ success: true });
+      if (logError) return json({ error: "Unban history could not be saved: " + logError.message }, 500);
+      const { data: updated, error } = await adminClient.auth.admin.updateUserById(targetUserId, { ban_duration: "none" });
+      if (error) return json({ error: error.message }, 400);
+      return json({ success: true, banned_until: updated.user?.banned_until || null });
     }
 
     if (action === "delete") {
