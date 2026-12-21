@@ -53,6 +53,7 @@ Deno.serve(async (req) => {
     if (ban.status === "banned") return json({ status: "banned", reason: ban.reason, banned_until: ban.bannedUntil });
     const access = await checkAccountEntitlement(url, data.user.id);
     if (access.status === "unavailable") return json({ status: "unavailable" }, 503);
+    if (access.status === "paused") return json({ status: "paused" });
     if (access.status === "expired" || access.status === "revoked") return json({ status: access.status });
     return json({ status: access.status });
   } catch {
