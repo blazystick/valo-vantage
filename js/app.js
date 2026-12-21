@@ -1320,7 +1320,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   $("#maintenanceScreen").hidden=true;
   const ipBan=ban.type==="ip",membershipBan=ban.type==="membership",kicked=ban.type==="kicked";
   const keyPaused=ban.type==="key-paused",keyResumed=ban.type==="key-resumed";
-  const loginButton=$("#accountBanLogin");loginButton.hidden=!kicked;loginButton.textContent=lang==="tr"?"Giriş yap":"Sign in";
+  const loginButton=$("#accountBanLogin");loginButton.hidden=!(kicked||ban.type==="banned");loginButton.textContent=lang==="tr"?"Giriş yap":"Sign in";
   $("#keyResumeBar").hidden=!keyResumed||keyResumePromptActive;
   $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi · Hesabına bağlan":"KEY reactivated · Connect your account";
   $("#keyResumeModal").hidden=!keyResumed||!keyResumePromptActive;
@@ -1383,12 +1383,11 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    if(access?.status==="kicked"){
-    if(!accountBanActive||activeAccountBanData?.type!=="kicked"){
-     renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:"",userId:checkUser.id});
-     pendingAuthUser=null;lastAccessToken="";lastKnownAuthUser=null;
-     try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
-     await supabaseClient.auth.signOut().catch(()=>{});
-    }
+    if(!accountBanActive||activeAccountBanData?.type!=="kicked")renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:"",userId:checkUser.id});
+    const hadSession=!!(pendingAuthUser||lastAccessToken);
+    pendingAuthUser=null;lastAccessToken="";lastKnownAuthUser=null;
+    try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
+    if(hadSession)await supabaseClient.auth.signOut().catch(()=>{});
     return;
    }
    if(access?.status==="paused"){
@@ -1903,7 +1902,7 @@ async function vantageAdminKeyModal(){
    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"access",username,accessKey:pendingAccessKey,deviceId:getVantageDeviceId()}});
    if(error){
     let details=null;try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
-    if(details?.code==="ACCOUNT_BANNED"){accountBanLoginBlocked=true;renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});closeUsernameSetup();}
+    if(details?.code==="ACCOUNT_BANNED"){accountBanLoginBlocked=true;renderAccountBanScreen({type:"banned",bannedUntil:details?.banned_until||"",reason:details?.reason||""});closeUsernameSetup();}
     else if(details?.code==="IP_BANNED"){renderAccountBanScreen({type:"ip",bannedUntil:details.banned_until||"",reason:details.reason||""});closeUsernameSetup();refreshSiteStatus();}
     else if(details?.code==="USERNAME_TAKEN")showUsernameSetupMessage(lang==="tr"?"Bu kullanıcı adı mevcut. Lütfen başka bir kullanıcı adı seç.":"This username is already taken. Please choose another one.",true);
     else showUsernameSetupMessage(details?.error||readableAuthError(error),true);
