@@ -58,12 +58,30 @@ Deno.serve(async (req) => {
 
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    const username = String(body.username || "");\n    const accessKey = String(body.accessKey || "").trim();\n    const deviceId = String(body.deviceId || "");\n    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";\n    const accessKey = String(body.accessKey || "").trim();\n    const deviceId = String(body.deviceId || "");\n    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
+    const username = String(body.username || "");
+    const accessKey = String(body.accessKey || "").trim();
+    const deviceId = String(body.deviceId || "");
+    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
+    const accessKey = String(body.accessKey || "").trim();
+    const deviceId = String(body.deviceId || "");
+    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
+    const accessKey = String(body.accessKey || "").trim();
+    const deviceId = String(body.deviceId || "");
+    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
 
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
     }
-    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {\n      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);\n    }\n    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {\n      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);\n    }\n    if (action === "register" && username.toLowerCase() === password.toLowerCase()) {
+    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
+      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
+    }
+    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
+      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
+    }
+    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {
+      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);
+    }
+    if (action === "register" && username.toLowerCase() === password.toLowerCase()) {
       return json({ code: "USERNAME_PASSWORD_MATCH", error: "Kullanıcı adı ve şifre aynı olamaz." }, 400);
     }
     if (action === "register") {
@@ -129,6 +147,15 @@ Deno.serve(async (req) => {
       if (ban) return ipBanResponse(ban);
     }
 
+    let keyDigest = "";
+    if (action === "register") {
+      keyDigest = await hmacHex(accessKey.toUpperCase(), accessKeySecret);
+      const { data: matchingKey, error: keyCheckError } = await admin.from("access_keys")
+        .select("id").eq("key_hash", keyDigest).is("redeemed_by", null).is("revoked_at", null).maybeSingle();
+      if (keyCheckError) return json({ error: "KEY doğrulanamadı. Daha sonra tekrar dene." }, 503);
+      if (!matchingKey) return json({ code: "KEY_INVALID", error: "KEY geçersiz, kullanılmış veya iptal edilmiş." }, 400);
+    }
+
     const endpoint = action === "register"
       ? url + "/auth/v1/signup"
       : url + "/auth/v1/token?grant_type=password";
@@ -177,6 +204,31 @@ Deno.serve(async (req) => {
 
     const userId = authData.user?.id || authData.id;
     if (action === "login" && userId) {
+      const { data: membership, error: membershipError } = await admin.from("account_memberships").select("access_key_id,expires_at").eq("user_id", userId).maybeSingle();
+      if (membershipError) return json({ code: "MEMBERSHIP_UNAVAILABLE", error: "Üyelik durumu doğrulanamadı." }, 503);
+      if (membership) {
+        if (Date.parse(membership.expires_at) <= Date.now()) return json({ code: "MEMBERSHIP_EXPIRED", error: "Üyelik süren dolmuş. Admin ile iletişime geç." }, 403);
+        if (membership.access_key_id) {
+          const { data: keyStatus, error: keyStatusError } = await admin.from("access_keys").select("revoked_at").eq("id", membership.access_key_id).maybeSingle();
+          if (keyStatusError || !keyStatus) return json({ code: "MEMBERSHIP_UNAVAILABLE", error: "Üyelik durumu doğrulanamadı." }, 503);
+          if (keyStatus.revoked_at) return json({ code: "MEMBERSHIP_REVOKED", error: "Erişim KEY'i iptal edilmiş. Admin ile iletişime geç." }, 403);
+        }
+        if (!deviceId || deviceId.length < 24 || deviceId.length > 160 || !accessKeySecret) return json({ code: "DEVICE_REQUIRED", error: "Bu hesap kayıtlı cihaz doğrulaması gerektiriyor." }, 400);
+        const deviceHash = await hmacHex(deviceId, accessKeySecret);
+        const { data: device, error: deviceError } = await admin.from("account_device_sessions").select("device_hash").eq("user_id", userId).maybeSingle();
+        if (deviceError) return json({ code: "DEVICE_UNAVAILABLE", error: "Cihaz kaydı doğrulanamadı." }, 503);
+        if (device?.device_hash && device.device_hash !== deviceHash) return json({ code: "DEVICE_LOCKED", error: "Bu hesap başka bir cihaza bağlı. Cihaz değişikliği için admin ile iletişime geç." }, 403);
+        if (!device) {
+          const { error: bindError } = await admin.from("account_device_sessions").insert({ user_id: userId, device_hash: deviceHash });
+          if (bindError) return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesaba bağlanamadı." }, 503);
+        } else if (!device.device_hash) {
+          const { error: bindError } = await admin.from("account_device_sessions").update({ device_hash: deviceHash, bound_at: new Date().toISOString() }).eq("user_id", userId).is("device_hash", null);
+          if (bindError) return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesaba bağlanamadı." }, 503);
+        }
+      }
+    }
+
+    if (action === "login" && userId) {
       const banCheck = await readAccountBan(url, String(userId));
       if (banCheck.status === "unavailable") {
         return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Account access could not be verified." }, 503);
@@ -198,6 +250,13 @@ Deno.serve(async (req) => {
       if (!adminRecord) {
         const ban = await findActiveIpBan();
         if (ban) return ipBanResponse(ban);
+      }
+    }
+    if (action === "register" && userId) {
+      const { data: redeemed, error: redeemError } = await admin.rpc("redeem_vantage_access_key", { p_key_hash: keyDigest, p_user_id: userId });
+      if (redeemError || !redeemed?.ok) {
+        await admin.auth.admin.deleteUser(userId);
+        return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı. Hesap kaydı tamamlanmadı; KEY'i kontrol edip yeniden dene." }, 400);
       }
     }
     if (ipHash && userId) {
