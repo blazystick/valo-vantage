@@ -1245,7 +1245,12 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    let session=data?.session||null;
    if(!session){
     const refreshed=await supabaseClient.auth.refreshSession();
-    if(refreshed.error)throw refreshed.error;
+    if(refreshed.error){
+     keyResumePromptActive=false;
+     renderAccountBanScreen({type:"kicked",userId:activeAccountBanData?.userId||""});
+     openAuth();
+     return;
+    }
     session=refreshed.data?.session||null;
    }
    if(!session?.access_token){
