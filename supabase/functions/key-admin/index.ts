@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     if (action === "reset-device") {
       const userId = String(body.userId || "");
       if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Invalid account ID." }, 400);
-      const { error } = await admin.from("account_device_sessions").update({ device_hash: crypto.randomUUID(), reset_by: authData.user.id, reset_at: new Date().toISOString() }).eq("user_id", userId);
+      const { error } = await admin.from("account_device_sessions").upsert({ user_id: userId, device_hash: crypto.randomUUID(), reset_by: authData.user.id, reset_at: new Date().toISOString(), bound_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) return json({ error: "Device reset failed." }, 503);
       return json({ success: true });
     }
