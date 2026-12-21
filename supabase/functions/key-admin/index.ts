@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
         id: inserted[index].id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds,
       }));
       try {
-        for (const row of inserted) await logKey(row.id, "created", null, { duration_seconds: durationSeconds, note: String(body.note || "").slice(0, 200) });
+        for (const row of inserted) await logKey(row.id, "created", null, { duration_seconds: durationSeconds });
       } catch {
         await admin.from("access_keys").delete().in("id", inserted.map((row: any) => row.id));
         return json({ error: "KEY audit history could not be saved. No KEYs were kept." }, 503);
