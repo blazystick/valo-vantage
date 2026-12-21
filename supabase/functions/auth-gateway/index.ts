@@ -52,10 +52,22 @@ Deno.serve(async (req) => {
       const accessKey = String(body.accessKey || "").trim().toUpperCase();
       if (!/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(accessKey)) return json({ code: "KEY_INVALID", error: "Geçerli bir VANTAGE KEY gir." }, 400);
       const keyHash = await hmacHex(accessKey, keySecret);
-      const { data: key, error: keyError } = await admin.from("access_keys").select("id,redeemed_by,revoked_at,is_paused,expires_at").eq("key_hash", keyHash).maybeSingle();
+      const { data: key, error: keyError } = await admin.from("access_keys")
+        .select("id,redeemed_by,revoked_at,is_paused,expires_at").eq("key_hash", keyHash).maybeSingle();
       if (keyError) return json({ error: "KEY doğrulanamadı. Daha sonra tekrar dene." }, 503);
-      if (!key || key.revoked_at || key.is_paused || (key.expires_at && Date.parse(key.expires_at) <= Date.now())) return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya süresi dolmuş." }, 403);
-      if (key.redeemed_by) return json({ code: "KEY_ALREADY_USED", error: "Bu KEY daha önce kullanılmış. Her KEY yalnızca bir kez yeni hesap oluşturabilir." }, 403);
+      if (!key || key.revoked_at || key.is_paused || (key.expires_at && Date.parse(key.expires_at) <= Date.now())) {
+        return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya süresi dolmuş." }, 403);
+      }
+      if (key.redeemed_by) {
+        const { data: profile, error: profileError } = await admin.from("profiles").select("username").eq("id", key.redeemed_by).maybeSingle();
+        if (profileError || !profile?.username) return json({ error: "KEY hesabı doğrulanamadı." }, 503);
+        const { data: membership, error: membershipError } = await admin.from("account_memberships").select("access_key_id,expires_at").eq("user_id", key.redeemed_by).maybeSingle();
+        if (membershipError) return json({ error: "KEY üyeliği doğrulanamadı." }, 503);
+        if (!membership || membership.access_key_id !== key.id || !membership.expires_at || Date.parse(membership.expires_at) <= Date.now()) {
+          return json({ code: "KEY_INVALID", error: "Bu KEY artık hesap için geçerli değil." }, 403);
+        }
+        return json({ valid: true, used: true, username: profile.username });
+      }
       return json({ valid: true, used: false, username: "" });
     }
 
@@ -91,27 +103,28 @@ Deno.serve(async (req) => {
       if (error) throw new Error("IP ban status could not be checked.");
       return data?.[0] || null;
     };
-    const profileResult = await admin.from("profiles").select("id").ilike("username", username).limit(1);
-    if (profileResult.error) return json({ error: "Account could not be checked." }, 503);
-    if (profileResult.data?.length) return json({ code: "USERNAME_TAKEN", error: "Bu kullanıcı adı mevcut. Lütfen başka bir kullanıcı adı seç." }, 409);
-    let userId: string | undefined;
-    const isNewAccount = true;
 
     const keyHash = await hmacHex(accessKey, keySecret);
     const { data: key, error: keyError } = await admin.from("access_keys")
-      .select("id,redeemed_by,revoked_at,is_paused,expires_at")
+      .select("id,redeemed_by,revoked_at,is_paused,expires_at,duration_seconds")
       .eq("key_hash", keyHash).maybeSingle();
     if (keyError) return json({ error: "KEY doğrulanamadı. Daha sonra tekrar dene." }, 503);
-    if (!key || key.revoked_at || key.is_paused) return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya iptal edilmiş." }, 403);
+    if (!key || key.revoked_at || key.is_paused || (key.expires_at && Date.parse(key.expires_at) <= Date.now())) {
+      return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya süresi dolmuş." }, 403);
+    }
 
-    if (!userId) {
+    let userId: string | undefined = key.redeemed_by || undefined;
+    const isNewAccount = !userId;
+    if (isNewAccount) {
+      const profileResult = await admin.from("profiles").select("id").ilike("username", username).limit(1);
+      if (profileResult.error) return json({ error: "Account could not be checked." }, 503);
+      if (profileResult.data?.length) return json({ code: "USERNAME_TAKEN", error: "Bu kullanıcı adı mevcut. Lütfen başka bir kullanıcı adı seç." }, 409);
       const registrationLimit = await rate("register:" + username.toLowerCase(), 3600, 3);
       if (!registrationLimit?.allowed) return json({ code: "AUTH_RATE_LIMITED", error: "Bu kullanıcı adı için çok fazla hesap oluşturma denemesi yapıldı. Daha sonra tekrar dene.", retry_after_seconds: Math.max(1, Number(registrationLimit?.retry_after_seconds) || 60) }, 429);
       if (trustedIp) {
         const registrationIpLimit = await rate("register-ip:" + trustedIp, 3600, 5);
         if (!registrationIpLimit?.allowed) return json({ code: "AUTH_RATE_LIMITED", error: "Bu bağlantıdan çok fazla hesap oluşturma denemesi yapıldı. Daha sonra tekrar dene.", retry_after_seconds: Math.max(1, Number(registrationIpLimit?.retry_after_seconds) || 60) }, 429);
       }
-      if (key.redeemed_by) return json({ code: "KEY_ALREADY_USED", error: "Bu KEY başka bir hesaba bağlı." }, 403);
       const maintenanceEnabled = await readMaintenanceEnabled(url);
       if (maintenanceEnabled !== false) return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda. Yeni hesap oluşturulamıyor." }, 503);
       if (ipHash) {
@@ -126,6 +139,18 @@ Deno.serve(async (req) => {
       });
       if (createError || !created.user) return json({ error: createError?.message || "Hesap oluşturulamadı." }, 400);
       userId = created.user.id;
+    } else {
+      const { data: profile, error: profileError } = await admin.from("profiles").select("username").eq("id", userId).maybeSingle();
+      if (profileError) return json({ error: "Account could not be checked." }, 503);
+      if (!profile?.username || String(profile.username).toLowerCase() !== username.toLowerCase()) {
+        return json({ code: "KEY_USERNAME_MISMATCH", error: "Bu KEY farklı bir kullanıcı adına bağlı." }, 403);
+      }
+      const { data: membership, error: membershipError } = await admin.from("account_memberships")
+        .select("access_key_id,expires_at").eq("user_id", userId).maybeSingle();
+      if (membershipError) return json({ error: "KEY membership could not be checked." }, 503);
+      if (!membership || membership.access_key_id !== key.id || !membership.expires_at || Date.parse(membership.expires_at) <= Date.now()) {
+        return json({ code: "KEY_INVALID", error: "Bu KEY artık bu hesap için geçerli değil." }, 403);
+      }
     }
 
     const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users").select("user_id").eq("user_id", userId).eq("role", "admin").maybeSingle();
@@ -152,6 +177,11 @@ Deno.serve(async (req) => {
       if (error) return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesaba bağlanamadı." }, 503);
     }
 
+    // Keep exactly one live Auth session for this account. The device binding
+    // below prevents a second physical device from taking over the account.
+    const { error: oldSessionError } = await admin.rpc("kick_vantage_user_sessions", { p_user_id: userId });
+    if (oldSessionError) return json({ error: "Existing account sessions could not be cleared." }, 503);
+
     const { data: account, error: accountError } = await admin.auth.admin.getUserById(userId);
     if (accountError || !account.user?.email) return json({ error: "Account authentication could not be prepared." }, 503);
     const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: account.user.email });
@@ -163,16 +193,17 @@ Deno.serve(async (req) => {
     });
     const session = await verifyResponse.json().catch(() => ({}));
     if (!verifyResponse.ok || !session.access_token || !session.refresh_token) {
-      await admin.auth.admin.deleteUser(userId);
-      return json({ error: "Yeni hesap oluşturuldu ancak oturum doğrulanamadı. KEY kullanılmadan bırakıldı; lütfen tekrar dene.", auth_error: session?.msg || session?.message || session?.error_description || session?.error || "verification_failed" }, 503);
+      if (isNewAccount) await admin.auth.admin.deleteUser(userId);
+      return json({ error: isNewAccount ? "Yeni hesap oluşturuldu ancak oturum doğrulanamadı. KEY kullanılmadan bırakıldı; lütfen tekrar dene." : "Hesap oturumu oluşturulamadı. Tekrar dene.", auth_error: session?.msg || session?.message || session?.error_description || session?.error || "verification_failed" }, 503);
     }
-    const { data: redeemed, error: redeemError } = await admin.rpc("redeem_vantage_access_key", { p_key_hash: keyHash, p_user_id: userId });
-    if (redeemError || !redeemed?.ok) {
-      await admin.auth.admin.deleteUser(userId);
-      return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı; hesap oluşturulmadı. KEY'i kontrol edip yeniden dene." }, 400);
+    if (isNewAccount) {
+      const { data: redeemed, error: redeemError } = await admin.rpc("redeem_vantage_access_key", { p_key_hash: keyHash, p_user_id: userId });
+      if (redeemError || !redeemed?.ok) {
+        await admin.auth.admin.deleteUser(userId);
+        return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı; hesap oluşturulmadı. KEY'i kontrol edip yeniden dene." }, 400);
+      }
+      await admin.from("access_key_logs").insert({ access_key_id: key.id, actor_user_id: userId, target_user_id: userId, action: "account_created", details: { new_account: true } });
     }
-
-    await admin.from("access_key_logs").insert({ access_key_id: key.id, actor_user_id: userId, target_user_id: userId, action: "account_created", details: { new_account: true } });
     if (ipHash) {
       const { error } = await admin.from("account_ip_history").upsert({ user_id: userId, ip_hash: ipHash, last_seen_at: new Date().toISOString() }, { onConflict: "user_id,ip_hash", ignoreDuplicates: false });
       if (error) console.error("IP history write failed:", error.message);
