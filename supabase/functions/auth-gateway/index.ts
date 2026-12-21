@@ -177,16 +177,36 @@ Deno.serve(async (req) => {
       if (error) return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesaba bağlanamadı." }, 503);
     }
 
-    // Keep exactly one live Auth session for this account. The device binding
-    // below prevents a second physical device from taking over the account.
-    const { error: oldSessionError } = await admin.rpc("kick_vantage_user_sessions", { p_user_id: userId });
-    if (oldSessionError) return json({ error: "Existing account sessions could not be cleared." }, 503);
+    // Reserve the account only when it has no active Auth session.
+    // Unlike the previous behavior, a new login must never kick an existing user.
+    const loginClaimToken = crypto.randomUUID();
+    const { data: loginClaimed, error: loginClaimError } = await admin.rpc("claim_vantage_account_login", {
+      p_user_id: userId,
+      p_claim_token: loginClaimToken,
+    });
+    if (loginClaimError) return json({ error: "Account session status could not be checked." }, 503);
+    if (!loginClaimed) {
+      return json({ code: "ACCOUNT_IN_USE", error: "Bu hesap şu anda başka biri tarafından kullanılıyor. Aynı anda yalnızca bir kişi giriş yapabilir." }, 409);
+    }
+    const releaseLoginClaim = async () => {
+      const { error } = await admin.rpc("release_vantage_account_login", {
+        p_user_id: userId,
+        p_claim_token: loginClaimToken,
+      });
+      if (error) console.error("Account login claim release failed:", error.message);
+    };
 
     const { data: account, error: accountError } = await admin.auth.admin.getUserById(userId);
-    if (accountError || !account.user?.email) return json({ error: "Account authentication could not be prepared." }, 503);
+    if (accountError || !account.user?.email) {
+      await releaseLoginClaim();
+      return json({ error: "Account authentication could not be prepared." }, 503);
+    }
     const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: account.user.email });
     const tokenHash = linkData?.properties?.hashed_token;
-    if (linkError || !tokenHash) return json({ error: "KEY login session could not be created." }, 503);
+    if (linkError || !tokenHash) {
+      await releaseLoginClaim();
+      return json({ error: "KEY login session could not be created." }, 503);
+    }
     const verifyResponse = await fetch(url + "/auth/v1/verify", {
       method: "POST", headers: { "Content-Type": "application/json", apikey: anonKey },
       body: JSON.stringify({ token_hash: tokenHash, type: "magiclink" }),
@@ -194,12 +214,14 @@ Deno.serve(async (req) => {
     const session = await verifyResponse.json().catch(() => ({}));
     if (!verifyResponse.ok || !session.access_token || !session.refresh_token) {
       if (isNewAccount) await admin.auth.admin.deleteUser(userId);
+      await releaseLoginClaim();
       return json({ error: isNewAccount ? "Yeni hesap oluşturuldu ancak oturum doğrulanamadı. KEY kullanılmadan bırakıldı; lütfen tekrar dene." : "Hesap oturumu oluşturulamadı. Tekrar dene.", auth_error: session?.msg || session?.message || session?.error_description || session?.error || "verification_failed" }, 503);
     }
     if (isNewAccount) {
       const { data: redeemed, error: redeemError } = await admin.rpc("redeem_vantage_access_key", { p_key_hash: keyHash, p_user_id: userId });
       if (redeemError || !redeemed?.ok) {
         await admin.auth.admin.deleteUser(userId);
+        await releaseLoginClaim();
         return json({ code: redeemed?.code || "KEY_REDEMPTION_FAILED", error: "KEY kullanılamadı; hesap oluşturulmadı. KEY'i kontrol edip yeniden dene." }, 400);
       }
       await admin.from("access_key_logs").insert({ access_key_id: key.id, actor_user_id: userId, target_user_id: userId, action: "account_created", details: { new_account: true } });
@@ -208,6 +230,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("account_ip_history").upsert({ user_id: userId, ip_hash: ipHash, last_seen_at: new Date().toISOString() }, { onConflict: "user_id,ip_hash", ignoreDuplicates: false });
       if (error) console.error("IP history write failed:", error.message);
     }
+    await releaseLoginClaim();
     return json({ user: session.user || account.user, created: isNewAccount, session: { access_token: session.access_token, refresh_token: session.refresh_token } });
   } catch (error) {
     console.error("auth-gateway error:", error instanceof Error ? error.message : "Unexpected error");
