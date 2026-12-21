@@ -1669,7 +1669,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(error){
     let details=null;
     try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
-    if(["MEMBERSHIP_EXPIRED","MEMBERSHIP_REVOKED","DEVICE_LOCKED"].includes(details?.code)){\n     showAuthMessage(details?.error||"Access denied.",true);
+    if(["MEMBERSHIP_EXPIRED","MEMBERSHIP_REVOKED","DEVICE_LOCKED"].includes(details?.code)){
+     showAuthMessage(details?.error||"Access denied.",true);
     }else if(details?.code==="ACCOUNT_BANNED"){
      accountBanLoginBlocked=true;
      renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
