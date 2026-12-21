@@ -166,11 +166,11 @@ Deno.serve(async (req) => {
         const raw = randomKey();
         return { raw, digest: await hashKey(raw, hashSecret) };
       }));
-      const rows = generated.map(({ raw, digest }) => ({
+      const rows = await Promise.all(generated.map(async ({ raw, digest }) => ({
         key_hash: digest, key_encrypted: await encryptKey(raw, hashSecret), key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
         duration_seconds: durationSeconds, created_by: authData.user.id,
         note: String(body.note || "").slice(0, 200) || null,
-      }));
+      })));
       const { data: inserted, error: insertError } = await admin.from("access_keys").insert(rows).select("id");
       if (insertError || !inserted || inserted.length !== count) return json({ error: "KEY creation failed. No partial batch was returned." }, 503);
       const created = generated.map(({ raw }, index) => ({
