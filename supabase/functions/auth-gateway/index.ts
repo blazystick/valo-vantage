@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("account_ip_history").upsert({ user_id: userId, ip_hash: ipHash, last_seen_at: new Date().toISOString() }, { onConflict: "user_id,ip_hash", ignoreDuplicates: false });
       if (error) console.error("IP history write failed:", error.message);
     }
-    return json({ user: session.user || account.user, session: { access_token: session.access_token, refresh_token: session.refresh_token } });
+    return json({ user: session.user || account.user, created: isNewAccount, session: { access_token: session.access_token, refresh_token: session.refresh_token } });
   } catch (error) {
     console.error("auth-gateway error:", error instanceof Error ? error.message : "Unexpected error");
     return json({ error: error instanceof Error ? error.message : "Unexpected server error." }, 500);
