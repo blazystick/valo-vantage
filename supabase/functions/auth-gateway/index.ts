@@ -46,6 +46,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     if (String(body.action || "") === "validate-key") {
       const accessKey = String(body.accessKey || "").trim().toUpperCase();
       if (!/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(accessKey)) return json({ code: "KEY_INVALID", error: "Geçerli bir VANTAGE KEY gir." }, 400);
@@ -72,7 +73,6 @@ Deno.serve(async (req) => {
       return json({ code: "INVALID_ACCESS_REQUEST", error: "Kullanıcı adı ve geçerli VANTAGE KEY girmelisin." }, 400);
     }
 
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const ip = requestIp(req);
     const ipHash = ip ? await hmacHex(ip, hashSecret) : "";
     const rate = async (value: string, seconds: number, limit: number) => {
