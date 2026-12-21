@@ -35,6 +35,7 @@ Deno.serve(async (req) => {
     if (banCheck.status === "banned") return json({ code: "ACCOUNT_BANNED", error: "Bu hesap banlı.", banned_until: banCheck.bannedUntil, reason: banCheck.reason }, 403);
     const entitlement = await checkAccountEntitlement(supabaseUrl, String(user.id || ""));
     if (entitlement.status === "unavailable") return json({ code: "ENTITLEMENT_UNAVAILABLE", error: "VANTAGE üyelik durumunu doğrulayamıyor." }, 503);
+    if (entitlement.status === "paused") return json({ code: "KEY_PAUSED", error: "KEY yönetici tarafından geçici olarak durduruldu." }, 403);
     if (entitlement.status === "expired") return json({ code: "MEMBERSHIP_EXPIRED", error: "Üyelik süren dolmuş. Admin ile iletişime geç." }, 403);
     if (entitlement.status === "revoked") return json({ code: "MEMBERSHIP_REVOKED", error: "Erişim KEY'i iptal edilmiş." }, 403);
     const maintenanceAccess = await checkMaintenanceAccess(supabaseUrl, String(user.id || ""));
