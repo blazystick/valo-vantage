@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const { data, error } = await admin.from("access_keys")
-        .select("id,key_prefix,key_suffix,key_encrypted,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,is_paused,paused_at,note")
+        .select("id,key_prefix,key_suffix,key_encrypted,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,is_paused,resume_pending,paused_at,note")
         .order("created_at", { ascending: false }).limit(500);
       if (error) return json({ error: "KEY list could not be loaded." }, 503);
       const userIds = [...new Set((data || []).map((x: any) => x.redeemed_by).filter(Boolean))];
@@ -211,7 +211,7 @@ Deno.serve(async (req) => {
           key: await decryptKey(key_encrypted, hashSecret),
           linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
           unlimited: Number(x.duration_seconds) > 315360000,
-          status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
+          status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.resume_pending ? "resume_required" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
         };
       })) });
     }
@@ -252,21 +252,22 @@ Deno.serve(async (req) => {
       const id = String(body.keyId || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
       const paused = action === "pause";
-      const { data: currentKey, error: currentKeyError } = await admin.from("access_keys").select("redeemed_by").eq("id", id).maybeSingle();
+      const { data: currentKey, error: currentKeyError } = await admin.from("access_keys").select("redeemed_by,is_paused,resume_pending,paused_at,paused_by").eq("id", id).maybeSingle();
       if (currentKeyError || !currentKey) return json({ error: "KEY not found." }, 404);
       if (paused && currentKey.redeemed_by) {
         const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", currentKey.redeemed_by).eq("role", "admin").maybeSingle();
         if (targetAdmin) return json({ error: "The permanent administrator KEY cannot be paused." }, 403);
       }
       const { data, error } = await admin.from("access_keys").update({
-        is_paused: paused, paused_at: paused ? new Date().toISOString() : null,
+        is_paused: paused, resume_pending: !paused,
+        paused_at: paused ? new Date().toISOString() : null,
         paused_by: paused ? authData.user.id : null,
       }).eq("id", id).is("revoked_at", null).select("id,redeemed_by").maybeSingle();
       if (error) return json({ error: "KEY status could not be changed." }, 503);
       if (!data) return json({ error: "KEY not found or revoked." }, 404);
       try { await logKey(id, paused ? "paused" : "resumed", data.redeemed_by, {}); }
       catch {
-        await admin.from("access_keys").update({ is_paused: !paused, paused_at: paused ? null : new Date().toISOString(), paused_by: paused ? null : authData.user.id }).eq("id", id);
+        await admin.from("access_keys").update({ is_paused: currentKey.is_paused, resume_pending: currentKey.resume_pending === true, paused_at: currentKey.paused_at, paused_by: currentKey.paused_by }).eq("id", id);
         return json({ error: "KEY status history could not be saved; the previous status was restored." }, 503);
       }
       return json({ success: true, paused });
