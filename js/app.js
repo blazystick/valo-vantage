@@ -1369,7 +1369,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(data?.error)throw new Error(data.error);return data||{};
  }
  function parseKeyDuration(value){
-  const match=String(value||"").trim().match(/^([0-9]+)(m|h|d|mo)$/i);
+  const match=String(value||"").trim().match(/^([0-9]+)(mo|m|h|d)$/i);
   if(!match)return 0;const n=Number(match[1]),unit=match[2].toLowerCase();
   const seconds=n*(unit==="mo"?30*86400:unit==="d"?86400:unit==="h"?3600:60);
   return Number.isSafeInteger(seconds)&&seconds>=60&&seconds<=315360000?seconds:0;
@@ -1568,7 +1568,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    showPersonalitySetupIfNeeded();
    setTimeout(()=>askToResumePendingAnalysis(user),350);
   }
-  $("#logoutButton").hidden=!loggedIn;
+  $("#logoutButton").hidden=true;
   if(!loggedIn){$("#personalitySetupModal").hidden=true;document.body.classList.remove("personality-setup-open");}
  }
 
