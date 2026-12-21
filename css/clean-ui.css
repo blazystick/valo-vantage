@@ -566,3 +566,9 @@ body{min-width:0;overflow-x:hidden}
 .admin-modal .admin-quiet{background:#20282b;color:#e0e7e9}
 .admin-modal .admin-primary:hover,.admin-modal .admin-quiet:hover{filter:brightness(1.12)}
 @media(max-width:420px){.admin-primary-categories{gap:7px}.admin-primary-categories button{padding:10px 6px;font-size:12px}}
+
+
+/* Keep every admin category in one shared horizontal tab row. */
+.admin-view-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 12px}
+.admin-view-tabs button{flex:0 1 auto;white-space:nowrap;min-height:40px;padding:10px 14px}
+@media(max-width:700px){.admin-view-tabs{gap:6px}.admin-view-tabs button{flex:1 1 auto;padding:9px 10px}}
