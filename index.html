@@ -88,7 +88,7 @@
 <section class="admin-panel" id="adminPanel" hidden>
 <div class="admin-head"><div><small>VANTAGE / CONTROL</small><h1 data-i18n="adminTitle">Yönetim paneli</h1><p data-i18n="adminSubtitle">Hesapları ve erişimleri yönet.</p></div><div><button id="adminBackButton" class="admin-quiet">Siteye dön</button> <button id="adminRefreshButton" class="admin-primary" data-i18n="adminRefresh">Yenile</button></div></div>
 <div class="admin-stats"><div><span data-i18n="adminTotal">Toplam hesap</span><strong id="adminTotalCount">—</strong></div><div><span data-i18n="adminBanned">Banlı hesap</span><strong id="adminBannedCount">—</strong></div><div><span data-i18n="adminAdmins">Yönetici</span><strong id="adminCount">—</strong></div></div>
-<div class="admin-view-tabs"><button type="button" class="is-active" data-admin-view="users" data-i18n="adminUsers">Kullanıcılar</button><button type="button" data-admin-view="logs" data-i18n="adminAnalysisLogs">Analiz logları</button><button type="button" data-admin-view="usage" data-i18n="adminGeminiUsage">Gemini kotaları</button><button type="button" data-admin-view="announcements" data-i18n="adminAnnouncements">Duyurular</button><button type="button" data-admin-view="maintenance">Bakım</button></div>
+<div class="admin-view-tabs"><button type="button" class="is-active" data-admin-view="users" data-i18n="adminUsers">Kullanıcılar</button><button type="button" data-admin-view="logs" data-i18n="adminAnalysisLogs">Analiz logları</button><button type="button" data-admin-view="usage" data-i18n="adminGeminiUsage">Gemini kotaları</button><button type="button" data-admin-view="announcements" data-i18n="adminAnnouncements">Duyurular</button><button type="button" data-admin-view="maintenance">Bakım</button><button type="button" data-admin-view="keys">KEY sistemi</button></div>
 <div class="admin-table-card" id="adminUsersView"><div class="admin-table-head"><h2 data-i18n="adminUsers">Kullanıcılar</h2><input id="adminSearchInput" type="search" data-i18n-placeholder="adminSearch" placeholder="Kullanıcı ara..."></div><div class="admin-table-scroll"><table><thead><tr><th data-i18n="adminUsername">Kullanıcı adı</th><th data-i18n="adminCreated">Kayıt tarihi</th><th data-i18n="adminLastSeen">Son giriş</th><th data-i18n="adminStatus">Durum</th><th data-i18n="adminActions">İşlemler</th></tr></thead><tbody id="adminUsersBody"></tbody></table></div><p id="adminEmpty" hidden data-i18n="adminNoUsers">Kullanıcı bulunamadı.</p></div>
 <div class="admin-table-card" id="adminLogsView" hidden><div class="admin-table-head"><h2 data-i18n="adminAnalysisLogs">Analiz logları</h2><button type="button" class="admin-quiet" id="adminLogsRefresh" data-i18n="adminRefresh">Yenile</button></div><div class="admin-table-scroll"><table><thead><tr><th data-i18n="adminLogDate">Tarih</th><th data-i18n="adminLogUser">Kullanıcı</th><th data-i18n="adminLogFile">Video</th><th data-i18n="adminLogStatus">Durum</th><th data-i18n="adminLogDuration">Süre</th><th data-i18n="adminLogDetails">Detay</th></tr></thead><tbody id="adminLogsBody"></tbody></table></div><p id="adminLogsEmpty" hidden data-i18n="adminLogsEmpty">Henüz analiz kaydı yok.</p></div>
 <div class="admin-table-card" id="adminUsageView" hidden>
@@ -106,6 +106,17 @@
   <section class="announcement-changelog" id="announcementChangelogSection"><div class="announcement-editor-head"><div><h4>Son güncellemeler</h4><small>Son 24 saatteki dosya değişiklikleri incelenir. Bulunan maddeleri yayınlamadan önce kontrol et.</small></div><button type="button" class="admin-quiet" id="announcementDetectButton">Dosya değişikliklerini tara</button></div><div id="announcementChangelogRows"></div><button type="button" class="admin-quiet" id="announcementAddChangeButton">+ Güncelleme maddesi ekle</button></section>
   <div class="announcement-form-actions"><button type="button" class="admin-quiet" id="announcementCancelBottom">Vazgeç</button><button type="submit" class="admin-primary" id="announcementSaveButton">Kaydet</button></div>
  </form></div><div id="announcementAdminList" class="announcement-admin-list"><p>Duyurular yükleniyor...</p></div>
+</div>
+<div class="admin-table-card" id="adminKeysView" hidden>
+ <div class="admin-table-head"><div><h2>KEY / Üyelik yönetimi</h2><small>KEY düz metin olarak saklanmaz; oluşturulduğunda bir kez gösterilir.</small></div><button type="button" class="admin-quiet" id="adminKeysRefresh">Yenile</button></div>
+ <form id="adminKeyCreateForm" class="announcement-editor" style="display:grid;gap:12px">
+  <label>KEY süresi (örn. 30d, 1mo, 90d, 1h, 15m) <input id="adminKeyDuration" type="text" value="30d" required pattern="[0-9]+(m|h|d|mo)"></label>
+  <label>Adet (1-50) <input id="adminKeyCount" type="number" value="1" min="1" max="50" required></label>
+  <label>Admin notu / satış referansı <input id="adminKeyNote" type="text" maxlength="200" placeholder="İsteğe bağlı"></label>
+  <button class="admin-primary" id="adminKeyCreateButton" type="submit">KEY oluştur</button>
+ </form>
+ <div id="adminKeyCreated" hidden style="margin-top:16px"><p>Bu KEY'leri şimdi kopyala ve güvenli şekilde alıcıya ilet. Sonradan tam KEY tekrar gösterilemez.</p><textarea id="adminKeyCreatedText" rows="6" readonly style="width:100%"></textarea><button type="button" class="admin-primary" id="adminKeyCopyButton">KEY'leri kopyala</button></div>
+ <div class="admin-table-scroll" style="margin-top:18px"><table><thead><tr><th>KEY ID / sonu</th><th>Durum</th><th>Hesap</th><th>Süre / bitiş</th><th>Oluşturma</th><th>İşlem</th></tr></thead><tbody id="adminKeysBody"></tbody></table></div><p id="adminKeysEmpty" hidden>KEY bulunamadı.</p>
 </div>
 <div class="admin-table-card admin-maintenance-card" id="adminMaintenanceView" hidden>
   <div class="admin-table-head"><div><h2 id="adminMaintenanceTitle">Sunucu bakımı</h2><small id="adminMaintenanceHint">Bakım açıkken adminler hariç siteye erişim kapatılır.</small></div><span id="adminMaintenanceBadge" class="admin-pill">DURUM KONTROL EDİLMEDİ</span></div>
@@ -245,7 +256,7 @@
     <form id="authForm">
       <label for="authUsername" data-i18n="username">Kullanıcı adı</label>
       <input id="authUsername" type="text" autocomplete="username" data-i18n-placeholder="usernamePlaceholder" placeholder="Kullanıcı adını gir" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="3-20 karakter; harf, rakam ve alt çizgi kullanabilirsin.">
-      <label for="authPassword" data-i18n="password">Şifre</label>
+      <label for="authAccessKey" id="authAccessKeyLabel">VANTAGE KEY</label><input id="authAccessKey" type="text" autocomplete="off" spellcheck="false" placeholder="VNT-..." required hidden><label for="authPassword" data-i18n="password">Şifre</label>
       <input id="authPassword" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Şifreni gir" required minlength="6">
       <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
     </form>
