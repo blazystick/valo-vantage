@@ -1706,6 +1706,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
     let details=null;try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
     if(details?.code==="ACCOUNT_BANNED"){accountBanLoginBlocked=true;renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});closeUsernameSetup();}
     else if(details?.code==="IP_BANNED"){renderAccountBanScreen({type:"ip",bannedUntil:details.banned_until||"",reason:details.reason||""});closeUsernameSetup();refreshSiteStatus();}
+    else if(details?.code==="USERNAME_TAKEN")showUsernameSetupMessage(lang==="tr"?"Bu kullanıcı adı mevcut. Lütfen başka bir kullanıcı adı seç.":"This username is already taken. Please choose another one.",true);
     else showUsernameSetupMessage(details?.error||readableAuthError(error),true);
     return;
    }
