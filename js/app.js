@@ -42,6 +42,15 @@ function debugLog(level,event,details){
   const maintenanceLanguageSelect=$("#maintenanceLanguageSelect");if(maintenanceLanguageSelect)maintenanceLanguageSelect.value=lang;
   const accountBanLanguageSelect=$("#accountBanLanguageSelect");if(accountBanLanguageSelect)accountBanLanguageSelect.value=lang;
   const authGateLanguageSelect=$("#authGateLanguageSelect");if(authGateLanguageSelect)authGateLanguageSelect.value=lang;
+  const gateTitle=$("#authGateTitle"),gateMessage=$("#authGateMessage"),gateLogin=$("#authGateLogin");
+  if(gateTitle)gateTitle.textContent=lang==="tr"?"VANTAGE'a giriş yap":"Sign in to VANTAGE";
+  if(gateMessage)gateMessage.textContent=lang==="tr"?"Site içeriğine erişmek için hesabınla giriş yapmalısın. Hesabın yoksa geçerli bir KEY ile hesap oluşturabilirsin.":"Sign in to access the site. If you do not have an account yet, you can create one with a valid KEY.";
+  if(gateLogin)gateLogin.textContent=lang==="tr"?"Giriş yap":"Sign in";
+  const resumeTitle=$("#keyResumePromptTitle"),resumeMessage=$("#keyResumePromptMessage"),resumeYes=$("#keyResumeYes"),resumeNo=$("#keyResumeNo");
+  if(resumeTitle)resumeTitle.textContent=lang==="tr"?"KEY yeniden etkinleştirildi":"Your KEY has been reactivated";
+  if(resumeMessage)resumeMessage.textContent=lang==="tr"?"Hesabına yeniden bağlanmak ister misin?":"Would you like to reconnect your account?";
+  if(resumeYes)resumeYes.textContent=lang==="tr"?"Evet":"Yes";
+  if(resumeNo)resumeNo.textContent=lang==="tr"?"Hayır":"No";
   if(accountBanActive)renderAccountBanScreen(activeAccountBanData);
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
