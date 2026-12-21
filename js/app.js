@@ -47,6 +47,11 @@ function debugLog(level,event,details){
   if(input.files[0]){$("#uploadTitle").textContent=lang==="tr"?"Video seçildi":"Video selected";$("#uploadSubtitle").textContent=t("chooseAgain")}
   if(analysisBusy&&analysisInferenceStarted){$("#momentsStatus").textContent=t("analysisProcessing");$("#momentsStatus").hidden=false;}
   if($("#usernameSetupModal").hidden)setAuthMode(authMode);
+  else{
+   $("#usernameSetupTitle").textContent=lang==="tr"?"Kullanıcı adını belirle":"Choose your username";
+   $("#usernameSetupDescription").textContent=pendingKeyUsed?(lang==="tr"?"Bu KEY daha önce bir hesaba bağlanmış. O hesaba ait kullanıcı adıyla devam et.":"This KEY is already linked to an account. Continue with its username."):(lang==="tr"?"KEY doğrulandı. Hesap oluşturmak için bir kullanıcı adı seç.":"KEY verified. Choose a username to create your account.");
+   $("#usernameSetupSubmit").textContent=lang==="tr"?"Devam et":"Continue";
+  }
   if(window.__vantageBanLocked)return;
   if(typeof renderChatHistory==="function"){renderChatHistory();renderActiveChat();}
   const maintenanceTab=document.querySelector('[data-admin-view="maintenance"]');
