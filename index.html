@@ -250,8 +250,8 @@
     <h2 id="authTitle" data-i18n="loginTitle">Giriş yap</h2>
     <p class="auth-description" id="authDescription">Kullanıcı adını ve VANTAGE KEY'ini yaz.</p>
     <form id="authForm">
-      <label for="authUsername" data-i18n="username">Kullanıcı adı</label>
-      <input id="authUsername" type="text" autocomplete="username" data-i18n-placeholder="usernamePlaceholder" placeholder="Kullanıcı adını gir" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="3-20 karakter; harf, rakam ve alt çizgi kullanabilirsin.">
+      <label for="authUsername" id="authUsernameLabel" hidden data-i18n="username">Kullanıcı adı</label>
+      <input id="authUsername" hidden type="text" autocomplete="username" data-i18n-placeholder="usernamePlaceholder" placeholder="Kullanıcı adını gir" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="3-20 karakter; harf, rakam ve alt çizgi kullanabilirsin.">
       <label for="authAccessKey" id="authAccessKeyLabel">VANTAGE KEY</label>
       <input id="authAccessKey" type="text" autocomplete="off" spellcheck="false" placeholder="VNT-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required maxlength="39" pattern="VNT-(?:[A-Fa-f0-9]{8}-){3}[A-Fa-f0-9]{8}">
       <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
