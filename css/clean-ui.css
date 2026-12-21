@@ -603,3 +603,7 @@ body{min-width:0;overflow-x:hidden}
 .admin-key-copy-icon:hover{filter:brightness(1.15)}
 .admin-key-copy-icon:active{transform:scale(.96)}
 .admin-key-copy-icon:focus-visible{outline:2px solid #ff6879;outline-offset:3px}
+
+.admin-key-value{display:flex;align-items:center;gap:8px;min-width:150px}
+.admin-key-row-copy{width:30px;height:30px;min-width:30px;margin:0;border-radius:4px}
+.admin-key-row-copy svg{width:15px;height:15px}
