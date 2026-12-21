@@ -444,10 +444,11 @@ Deno.serve(async (req) => {
         ? await adminClient.from("access_keys").select("id,key_prefix,key_suffix,redeemed_by,is_paused,revoked_at,expires_at").in("redeemed_by", ids)
         : { data: [], error: null };
       if (keysError) return json({ error: "Account KEYs could not be loaded." }, 500);
-      const keyByUser = new Map((accountKeys || []).map((key) => [key.redeemed_by, {
+      const keyByUser = new Map<string, any>();
+      for (const key of accountKeys || []) keyByUser.set(key.redeemed_by, {
         id: key.id, display: String(key.key_prefix || "VNT") + "…" + String(key.key_suffix || ""),
         paused: key.is_paused === true, revoked: Boolean(key.revoked_at), expires_at: key.expires_at,
-      }]));
+      });
 
       const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile]));
       const adminIds = new Set((adminRows || []).map((row) => row.user_id));
