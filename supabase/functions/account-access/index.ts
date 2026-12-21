@@ -22,12 +22,10 @@ Deno.serve(async (req) => {
   try {
     const tokenPart = authorization.slice(7).split(".")[1] || "";
     let tokenUserId = "";
-    let issuedAt = 0;
     try {
       const normalized = tokenPart.replace(/-/g, "+").replace(/_/g, "/");
       const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
       tokenUserId = String(claims.sub || "");
-      issuedAt = Number(claims.iat || 0) * 1000;
     } catch { return json({ error: "Session token is invalid." }, 401); }
     if (!/^[0-9a-f-]{36}$/i.test(tokenUserId)) return json({ error: "Session token is invalid." }, 401);
     const sessionActive = await checkAuthSessionActive(url, authorization, tokenUserId);
