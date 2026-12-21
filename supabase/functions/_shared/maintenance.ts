@@ -143,7 +143,9 @@ export async function readAccountBan(supabaseUrl: string, userId: string): Promi
     if (latestAction === "ban" && Number.isFinite(auditExpiry) && auditExpiry > Date.now()) {
       return { status: "banned", bannedUntil: auditBanUntil, reason };
     }
-    if (!authResponse.ok && !auditResponse.ok) return { status: "unavailable" };
+    // Never treat a failed Auth admin lookup as an unban. The audit log may be
+    // readable while Auth is still banned or temporarily unavailable.
+    if (!authResponse.ok) return { status: "unavailable" };
     return { status: "clear" };
   } catch {
     return { status: "unavailable" };
