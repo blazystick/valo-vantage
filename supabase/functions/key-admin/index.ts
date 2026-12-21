@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     if (action === "delete") {
       const id = String(body.keyId || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid KEY ID." }, 400);
-      const { data: key, error: readError } = await admin.from("access_keys").select("redeemed_by").eq("id", id).maybeSingle();
+      const { data: key, error: readError } = await admin.from("access_keys").select("redeemed_by,key_prefix,key_suffix").eq("id", id).maybeSingle();
       if (readError || !key) return json({ error: "KEY not found." }, 404);
       if (key.redeemed_by) {
         const { data: targetAdmin } = await admin.from("admin_users").select("user_id").eq("user_id", key.redeemed_by).eq("role", "admin").maybeSingle();
@@ -249,6 +249,7 @@ Deno.serve(async (req) => {
       }
       const { error } = await admin.from("access_keys").delete().eq("id", id);
       if (error) return json({ error: "KEY could not be deleted." }, 503);
+      await audit("key_delete", key.redeemed_by || null, "KEY deleted", { key_id: id, key_prefix: key.key_prefix, key_suffix: key.key_suffix, key_logs_deleted: true });
       return json({ success: true, logsDeleted: true });
     }
 
