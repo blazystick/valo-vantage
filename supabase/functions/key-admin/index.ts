@@ -20,6 +20,30 @@ async function hashKey(value: string, secret: string): Promise<string> {
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value.trim().toUpperCase()));
   return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+async function encryptionKey(secret: string): Promise<CryptoKey> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+  return await crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function encryptKey(value: string, secret: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(secret), new TextEncoder().encode(value)));
+  const packed = new Uint8Array(iv.length + encrypted.length);
+  packed.set(iv); packed.set(encrypted, iv.length);
+  let binary = ""; for (const byte of packed) binary += String.fromCharCode(byte);
+  return "v1:" + btoa(binary);
+}
+async function decryptKey(value: string | null, secret: string): Promise<string | null> {
+  if (!value || !value.startsWith("v1:")) return null;
+  try {
+    const binary = atob(value.slice(3));
+    const packed = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const iv = packed.slice(0, 12), ciphertext = packed.slice(12);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await encryptionKey(secret), ciphertext);
+    return new TextDecoder().decode(plain);
+  } catch { return null; }
+}
+
 async function hmacExact(value: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
@@ -80,7 +104,7 @@ Deno.serve(async (req) => {
       const durationSeconds = 253402300799;
       const digest = await hashKey(raw, hashSecret);
       const { data: inserted, error: insertError } = await admin.from("access_keys").insert({
-        key_hash: digest, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
+        key_hash: digest, key_encrypted: await encryptKey(raw, hashSecret), key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
         duration_seconds: durationSeconds, created_by: authData.user.id, note: "Admin unlimited access",
         redeemed_by: authData.user.id, redeemed_at: startsAt, starts_at: startsAt, expires_at: expiresAt,
       }).select("id").single();
@@ -125,7 +149,7 @@ Deno.serve(async (req) => {
       const raw = randomKey();
       const digest = await hashKey(raw, hashSecret);
       const { data: keyId, error } = await admin.rpc("replace_vantage_user_key", {
-        p_user_id: userId, p_key_hash: digest, p_key_prefix: raw.slice(0, 8),
+        p_user_id: userId, p_key_hash: digest, p_key_encrypted: await encryptKey(raw, hashSecret), p_key_prefix: raw.slice(0, 8),
         p_key_suffix: raw.slice(-5), p_duration_seconds: durationSeconds,
         p_admin_id: authData.user.id, p_note: "Admin KEY replacement",
       });
@@ -143,7 +167,7 @@ Deno.serve(async (req) => {
         return { raw, digest: await hashKey(raw, hashSecret) };
       }));
       const rows = generated.map(({ raw, digest }) => ({
-        key_hash: digest, key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
+        key_hash: digest, key_encrypted: await encryptKey(raw, hashSecret), key_prefix: raw.slice(0, 8), key_suffix: raw.slice(-5),
         duration_seconds: durationSeconds, created_by: authData.user.id,
         note: String(body.note || "").slice(0, 200) || null,
       }));
@@ -165,7 +189,7 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const { data, error } = await admin.from("access_keys")
-        .select("id,key_prefix,key_suffix,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,is_paused,paused_at,note")
+        .select("id,key_prefix,key_suffix,key_encrypted,duration_seconds,created_at,redeemed_by,redeemed_at,starts_at,expires_at,revoked_at,is_paused,paused_at,note")
         .order("created_at", { ascending: false }).limit(500);
       if (error) return json({ error: "KEY list could not be loaded." }, 503);
       const userIds = [...new Set((data || []).map((x: any) => x.redeemed_by).filter(Boolean))];
@@ -175,11 +199,11 @@ Deno.serve(async (req) => {
         if (profileError) return json({ error: "Linked accounts could not be loaded." }, 503);
         for (const profile of profiles || []) usernames.set(profile.id, profile.username || "Unknown");
       }
-      return json({ keys: (data || []).map((x: any) => ({
-        ...x, linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
+      return json({ keys: await Promise.all((data || []).map(async (x: any) => ({
+        ...x, key: await decryptKey(x.key_encrypted, hashSecret), linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
         unlimited: Number(x.duration_seconds) > 315360000,
         status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
-      })) });
+      }))) });
     }
 
     if (action === "all-logs") {
