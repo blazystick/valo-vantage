@@ -1268,7 +1268,30 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const registerTab=document.querySelector('[data-auth-tab="register"]');if(registerTab)registerTab.hidden=blocked;
   const nextAuthUserId=pendingAuthUser?.id||null;if(!accessUiInitialized||renderedAuthUserId!==nextAuthUserId){accessUiInitialized=true;renderedAuthUserId=nextAuthUserId;updateAuthUI(pendingAuthUser);}
  }
- async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);if(pendingAuthUser&&!accountBanActive){const {data:access,error:accessError}=await supabaseClient.functions.invoke("account-access",{body:{action:"check"}});if(!accessError&&access?.status==="banned"){renderAccountBanScreen({reason:access.reason||"",bannedUntil:access.banned_until||""});pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});}else if(!accessError&&access?.status==="kicked"){renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:""});pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});}else if(!accessError&&["expired","revoked"].includes(access?.status)){renderAccountBanScreen({type:"membership",reason:"",bannedUntil:""});pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});}}}catch{}}
+ async function refreshAccountBanStatus(){
+  if(!supabaseClient||!pendingAuthUser)return;
+  try{
+   const {data:access,error}=await supabaseClient.functions.invoke("account-access",{body:{action:"check"}});
+   if(error){debugLog("warn","account-access:check-failed",{message:error.message,status:error.context?.status||error.status||null});return;}
+   if(access?.status==="banned"){
+    renderAccountBanScreen({reason:access.reason||"",bannedUntil:access.banned_until||""});
+    debugLog("warn","account-access:banned",{userId:pendingAuthUser.id,bannedUntil:access.banned_until||null});
+    return;
+   }
+   if(accountBanActive&&activeAccountBanData?.type!=="kicked"&&["active","legacy","admin","clear"].includes(access?.status)){
+    renderAccountBanScreen(null);
+    debugLog("info","account-access:ban-cleared",{userId:pendingAuthUser.id});
+   }
+   if(!accountBanActive&&access?.status==="kicked"){
+    renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:""});
+    pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});
+   }else if(!accountBanActive&&["expired","revoked"].includes(access?.status)){
+    renderAccountBanScreen({type:"membership",reason:"",bannedUntil:""});
+    pendingAuthUser=null;await supabaseClient.auth.signOut().catch(()=>{});
+   }
+  }catch(error){debugLog("warn","account-access:check-exception",{message:String(error?.message||error)});}
+ }
+ async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);await refreshAccountBanStatus();}catch(error){debugLog("warn","site-status:refresh-failed",{message:String(error?.message||error)});}}
  function startMaintenanceRealtime(){if(!supabaseClient||window.__vantageMaintenanceChannel)return;window.__vantageMaintenanceChannel=supabaseClient.channel("vantage-global-maintenance").on("postgres_changes",{event:"UPDATE",schema:"public",table:"site_settings",filter:"id=eq.global"},payload=>{const enabled=payload.new?.maintenance_enabled;if(typeof enabled==="boolean")applyMaintenanceStatus(enabled);}).subscribe();}
  async function refreshAdminMaintenance(){
   if(!adminVerified||adminMaintenanceBusy)return;
@@ -1767,6 +1790,7 @@ async function vantageAdminAdjustDurationModal(){
   supabaseClient.auth.getSession().then(({data})=>{pendingAuthUser=data.session?.user||null;refreshSiteStatus();});
   supabaseClient.auth.onAuthStateChange((_event,session)=>{pendingAuthUser=session?.user||null;refreshSiteStatus();});
   startMaintenanceRealtime();
+  setInterval(()=>{if(pendingAuthUser)refreshAccountBanStatus();},3000);
   setInterval(()=>{if(pendingAuthUser&&!accountBanActive)refreshSiteStatus();},60000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
