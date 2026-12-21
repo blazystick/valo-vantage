@@ -1197,7 +1197,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   $("#authTitle").textContent=t(registering?"registerTitle":"loginTitle");
   $("#authDescription").textContent=t(registering?"registerDescription":"loginDescription");
   $("#authSubmit").textContent=t(registering?"register":"login");
-  $("#authPassword").autocomplete=registering?"new-password":"current-password";\n  $("#authAccessKey").hidden=!registering;$("#authAccessKey").required=registering;$("#authAccessKeyLabel").hidden=!registering;$("#authAccessKey").autocomplete="off";
+  $("#authPassword").autocomplete=registering?"new-password":"current-password";
+  $("#authAccessKey").hidden=!registering;$("#authAccessKey").required=registering;$("#authAccessKeyLabel").hidden=!registering;$("#authAccessKey").autocomplete="off";
   document.querySelectorAll("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
  }
  function openAuth(mode){setAuthMode(mode);const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
@@ -1636,7 +1637,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(authMode==="register"&&username.toLowerCase()===password.toLowerCase()){showAuthMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return}
   setAuthBusy(true);
   try{
-   const action=authMode==="register"?"register":"login";\n   const accessKey=$("#authAccessKey").value.trim();\n   if(action==="register"&&!accessKey){showAuthMessage(lang==="tr"?"Kayıt için KEY girmelisin.":"Enter a KEY to create an account.",true);setAuthBusy(false);return;}
+   const action=authMode==="register"?"register":"login";
+   const accessKey=$("#authAccessKey").value.trim();
+   if(action==="register"&&!accessKey){showAuthMessage(lang==="tr"?"Kayıt için KEY girmelisin.":"Enter a KEY to create an account.",true);setAuthBusy(false);return;}
   if(action==="register"&&document.body.classList.contains("maintenance-active")){showAuthMessage(lang==="tr"?"Bakım sırasında yeni hesap açılamaz.":"New accounts cannot be created during maintenance.",true);setAuthBusy(false);return;}
    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{
     body:{action,username,email:internalAuthEmail(username),password,accessKey,deviceId:getVantageDeviceId()}
@@ -1645,7 +1648,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(error){
     let details=null;
     try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
-    if(["MEMBERSHIP_EXPIRED","MEMBERSHIP_REVOKED","DEVICE_LOCKED"].includes(details?.code)){\n     showAuthMessage(details?.error||"Access denied.",true);\n    }else if(details?.code==="ACCOUNT_BANNED"){
+    if(["MEMBERSHIP_EXPIRED","MEMBERSHIP_REVOKED","DEVICE_LOCKED"].includes(details?.code)){\n     showAuthMessage(details?.error||"Access denied.",true);
+    }else if(details?.code==="ACCOUNT_BANNED"){
      accountBanLoginBlocked=true;
      renderAccountBanScreen({bannedUntil:details?.banned_until||"",reason:details?.reason||""});
      closeAuth();
