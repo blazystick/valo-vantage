@@ -26,7 +26,8 @@ function internalEmail(username: string) {
   return username.toLowerCase() + "@users.vantage.invalid";
 }
 function randomInternalPassword() {
-  return "VNT-internal-" + crypto.randomUUID() + "-" + crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req) => {
