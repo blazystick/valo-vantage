@@ -58,8 +58,8 @@ function debugLog(level,event,details){
   if($("#adminKeyCountLabel"))$("#adminKeyCountLabel").firstChild.textContent=lang==="tr"?"Adet (1-50) ":"Quantity (1-50) ";
   if($("#adminKeyNoteLabel"))$("#adminKeyNoteLabel").firstChild.textContent=lang==="tr"?"Admin notu / satış referansı ":"Admin note / sales reference ";
   if($("#adminKeyCreateButton"))$("#adminKeyCreateButton").textContent=lang==="tr"?"KEY oluştur":"Create KEYs";
-  if($("#adminKeyCopyButton"))$("#adminKeyCopyButton").textContent=lang==="tr"?"KEY'leri kopyala":"Copy KEYs";
-  if($("#adminKeyCreatedHint"))$("#adminKeyCreatedHint").textContent=lang==="tr"?"Bu KEY'leri şimdi kopyala ve güvenli şekilde alıcıya ilet. Sonradan tam KEY tekrar gösterilemez.":"Copy these KEYs now and deliver them securely. Full values cannot be shown again.";
+  if($("#adminKeyCopyButton"))$("#adminKeyCopyButton").textContent=lang==="tr"?"KEY'i kopyala":"Copy KEY";
+  if($("#adminCreateUnlimitedKey"))$("#adminCreateUnlimitedKey").textContent=lang==="tr"?"Hesabım için sınırsız KEY oluştur":"Create permanent admin KEY";
 
   $("#adminMaintenanceTitle").textContent=lang==="tr"?"Sunucu bakımı":"Server maintenance";
   $("#adminMaintenanceHint").textContent=lang==="tr"?"Bakım açıkken adminler hariç siteye erişim kapatılır.":"Only admins can access the site while maintenance is on.";
