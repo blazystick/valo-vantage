@@ -595,8 +595,10 @@ Deno.serve(async (req) => {
       const { error: updateLogError } = await adminClient.from("admin_audit_logs").update({
         details: { sessions_revoked: Number(removed) || 0, pending_revocation: false },
       }).eq("id", kickLog.id);
-      if (updateLogError) return json({ error: "Sessions were revoked but the kick result could not be recorded: " + updateLogError.message }, 503);
-      return json({ success: true, sessions_revoked: Number(removed) || 0, kicked_at: new Date().toISOString() });
+      if (updateLogError) {
+        console.error("Kick succeeded but the audit details could not be updated:", updateLogError.message);
+      }
+      return json({ success: true, sessions_revoked: Number(removed) || 0, kicked_at: new Date().toISOString(), auditUpdated: !updateLogError });
     }
 
     if (action === "ban") {
