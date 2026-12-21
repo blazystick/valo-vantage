@@ -20,6 +20,11 @@ async function hashKey(value: string, secret: string): Promise<string> {
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value.trim().toUpperCase()));
   return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+async function hmacExact(value: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -88,7 +93,7 @@ Deno.serve(async (req) => {
         await admin.from("access_keys").delete().eq("id", inserted.id);
         return json({ error: "Admin KEY membership could not be created." }, 503);
       }
-      const deviceHash = await hashKey(String(body.deviceId), hashSecret);
+      const deviceHash = await hmacExact(String(body.deviceId), hashSecret);
       const { error: deviceError } = await admin.from("account_device_sessions").upsert({
         user_id: authData.user.id, device_hash: deviceHash, bound_at: startsAt,
         reset_by: authData.user.id, reset_at: startsAt,
