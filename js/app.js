@@ -1380,11 +1380,11 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   try{
    const data=await keyAdminCall({action:"list"}),keys=data.keys||[];
    $("#adminKeysBody").innerHTML=keys.map(k=>{
-    const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":"İptal";
+    const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
     const end=k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
-    const action=k.revoked_at?"—":'<button class="danger" data-key-revoke="'+adminEsc(k.id)+'">İptal et</button>';
-    return '<tr><td><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b><small>'+adminEsc(k.id)+'</small></td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td>'+action+'</td></tr>';
+    const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button data-key-logs="'+adminEsc(k.id)+'">Loglar</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
+    return '<tr><td><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b></td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td><div class="admin-actions">'+actions+'</div></td></tr>';
    }).join("");
    $("#adminKeysEmpty").hidden=keys.length>0;
   }catch(error){$("#adminKeysBody").innerHTML='<tr><td colspan="6">'+adminEsc(error.message)+'</td></tr>';notify(error.message);}
@@ -1396,17 +1396,40 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const button=$("#adminKeyCreateButton");button.disabled=true;
   try{
    const data=await keyAdminCall({action:"create",durationSeconds,count,note:$("#adminKeyNote").value});
-   const text=data.keys.map(k=>k.key).join("\n");
-   $("#adminKeyCreatedText").value=text;$("#adminKeyCreated").hidden=false;
-   await refreshAdminKeys();notify(lang==="tr"?"KEY'ler oluşturuldu. Tam değerleri şimdi kaydet.":"KEYs created. Save their full values now.");
+   $("#adminKeyCreatedText").value=data.keys.map(k=>k.key).join("\n");$("#adminKeyCreated").hidden=false;
+   await refreshAdminKeys();notify(lang==="tr"?"KEY'ler oluşturuldu. Kopyalama düğmesini kullan.":"KEYs created. Use the copy button.");
   }catch(error){notify(error.message);}finally{button.disabled=false;}
  });
- $("#adminKeyCopyButton").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#adminKeyCreatedText").value);notify(lang==="tr"?"Kopyalandı":"Copied");}catch{ $("#adminKeyCreatedText").select();notify(lang==="tr"?"Metni seçip kopyala":"Select and copy the text");}});
+ $("#adminKeyCopyButton").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#adminKeyCreatedText").value);notify(lang==="tr"?"KEY kopyalandı":"KEY copied");}catch{$("#adminKeyCreatedText").select();notify(lang==="tr"?"Metni seçip kopyala":"Select and copy the text");}});
+ $("#adminCreateUnlimitedKey").addEventListener("click",async()=>{
+  if(!adminVerified)return;const button=$("#adminCreateUnlimitedKey");if(!confirm(lang==="tr"?"Admin hesabına süresiz KEY oluşturulsun mu? Mevcut admin erişimin korunur.":"Create a permanent KEY for your admin account?"))return;
+  button.disabled=true;try{
+   const data=await keyAdminCall({action:"create-admin-key",deviceId:getVantageDeviceId()});
+   $("#adminKeyCreatedText").value=data.keys.map(k=>k.key).join("\n");$("#adminKeyCreated").hidden=false;
+   await refreshAdminKeys();notify(lang==="tr"?"Sınırsız admin KEY'i oluşturuldu. Hemen kopyala.":"Permanent admin KEY created. Copy it now.");
+  }catch(error){notify(error.message);}finally{button.disabled=false;}
+ });
  $("#adminKeysRefresh").addEventListener("click",refreshAdminKeys);
  $("#adminKeysBody").addEventListener("click",async e=>{
-  const button=e.target.closest("[data-key-revoke]");if(!button)return;
-  if(!confirm(lang==="tr"?"Bu KEY'i iptal etmek istediğine emin misin? Kullanılmış KEY'e bağlı üyeliği de erişimden düşürür.":"Revoke this KEY? Its linked membership will lose access."))return;
-  button.disabled=true;try{await keyAdminCall({action:"revoke",keyId:button.dataset.keyRevoke});await refreshAdminKeys();notify(lang==="tr"?"KEY iptal edildi":"KEY revoked");}catch(error){notify(error.message);}finally{button.disabled=false;}
+  const button=e.target.closest("[data-key-toggle],[data-key-duration],[data-key-delete],[data-key-logs]");if(!button)return;
+  const id=button.dataset.keyToggle||button.dataset.keyDuration||button.dataset.keyDelete||button.dataset.keyLogs;
+  try{
+   if(button.dataset.keyToggle){
+    const pause=button.dataset.paused!=="true";await keyAdminCall({action:pause?"pause":"resume",keyId:id});
+    notify(lang==="tr"?(pause?"KEY geçici olarak durduruldu.":"KEY yeniden etkinleştirildi."):(pause?"KEY paused.":"KEY resumed."));await refreshAdminKeys();
+   }else if(button.dataset.keyDuration){
+    const value=prompt(lang==="tr"?"Yeni toplam KEY süresi (örn. 14d, 1mo, 6h):":"New total KEY duration (e.g. 14d, 1mo, 6h):","30d");
+    if(value===null)return;const durationSeconds=parseKeyDuration(value);if(!durationSeconds)throw new Error(lang==="tr"?"Geçerli süre gir.":"Enter a valid duration.");
+    await keyAdminCall({action:"change-duration",keyId:id,durationSeconds});await refreshAdminKeys();notify(lang==="tr"?"KEY süresi güncellendi.":"KEY duration updated.");
+   }else if(button.dataset.keyDelete){
+    if(!confirm(lang==="tr"?"KEY kalıcı olarak silinsin mi? Bağlı hesabın erişimi durur ve bu KEY'in logları da silinir.":"Permanently delete this KEY? Its linked account will lose access and its KEY logs will also be deleted."))return;
+    await keyAdminCall({action:"delete",keyId:id});await refreshAdminKeys();$("#adminKeyLogs").hidden=true;notify(lang==="tr"?"KEY ve ilişkili logları silindi.":"KEY and its logs deleted.");
+   }else if(button.dataset.keyLogs){
+    const result=await keyAdminCall({action:"logs",keyId:id}),logs=result.logs||[];
+    $("#adminKeyLogsBody").innerHTML=logs.map(log=>'<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.action)+'</td><td><small>'+adminEsc(JSON.stringify(log.details||{}))+'</small></td></tr>').join("");
+    $("#adminKeyLogs").hidden=false;$("#adminKeyLogs").scrollIntoView({behavior:"smooth",block:"nearest"});
+   }
+  }catch(error){notify(error.message);}
  });
  function renderAdminUsers(){
   const q=$("#adminSearchInput").value.trim().toLowerCase(),rows=adminUsers.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
