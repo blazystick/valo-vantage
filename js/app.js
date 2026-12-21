@@ -1412,7 +1412,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
      return;
     }
     if(lock?.type==="key-resumed"&&!acceptKeyResume){
-     keyResumePromptActive=false;
+     if(activeAccountBanData?.type!=="key-resumed")keyResumePromptActive=false;
      renderAccountBanScreen(lock);
      return;
     }
