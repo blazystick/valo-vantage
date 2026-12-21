@@ -1595,7 +1595,7 @@ async function vantageAdminKeyModal(){
   try{
    const data=await keyAdminCall({action:"list"}),keys=data.keys||[];
    $("#adminKeysBody").innerHTML=keys.filter(k=>!k.revoked_at).map(k=>{
-    const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="resume_required"?"Onay bekleniyor":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
+    const status=k.status==="unused"?(lang==="tr"?"Kullanılmadı":"Unused"):k.status==="used"?(lang==="tr"?"Kullanıldı":"Used"):k.status==="resume_required"?(lang==="tr"?"Onay bekleniyor":"Awaiting consent"):k.status==="expired"?(lang==="tr"?"Süresi doldu":"Expired"):k.status==="paused"?(lang==="tr"?"Durduruldu":"Paused"):(lang==="tr"?"İptal":"Revoked");
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
     const end=k.unlimited?"Sınırsız":k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
     const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
