@@ -62,13 +62,13 @@
     <label class="language-label" for="languageSelect" data-i18n="language">Dil</label>
     <select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select>
     <button class="header-button login-trigger" type="button" data-open-auth="login" data-i18n="login">Giriş yap</button>
-    <button class="header-button register-trigger" type="button" data-open-auth="register" data-i18n="register">Kayıt ol</button>
+    <button class="header-button login-trigger" type="button" data-open-auth="login" data-i18n="login">Giriş yap</button>
     <div class="account-wrap" id="accountWrap" hidden>
       <button id="signedInLabel" class="header-button account-name" type="button" aria-expanded="false"></button>
       <section class="account-dropdown" id="accountDropdown" hidden>
         <div class="account-section" id="usernameSection"><div class="account-value"><span class="account-field-label" data-i18n="username">Kullanıcı adı</span><strong id="accountUsernameValue"></strong></div><button class="edit-link" id="editUsernameButton" type="button" data-i18n="edit">Düzenle</button></div>
-        <form class="account-edit-form" id="usernameEditForm" hidden><label for="editUsernameInput" data-i18n="newUsername">Yeni kullanıcı adı</label><input id="editUsernameInput" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required><label for="usernameChangePassword" data-i18n="oldPassword">Eski şifre</label><input id="usernameChangePassword" type="password" autocomplete="current-password" required><div class="account-form-actions"><button type="button" class="edit-cancel" data-cancel-edit data-i18n="cancel">İptal</button><button type="submit" class="edit-save" data-i18n="save">Kaydet</button></div></form>
-        <div class="account-section" id="passwordSection"><div class="account-value"><span class="account-field-label" data-i18n="password">Şifre</span><strong class="masked-password">••••••••</strong></div><button class="edit-link" id="editPasswordButton" type="button" data-i18n="edit">Düzenle</button></div>
+        <form class="account-edit-form" id="usernameEditForm" hidden><label for="editUsernameInput" data-i18n="newUsername">Yeni kullanıcı adı</label><input id="editUsernameInput" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required><input id="usernameChangePassword" type="hidden"><div class="account-form-actions"><button type="button" class="edit-cancel" data-cancel-edit data-i18n="cancel">İptal</button><button type="submit" class="edit-save" data-i18n="save">Kaydet</button></div></form>
+        <div class="account-section" id="passwordSection" hidden><div class="account-value"><span class="account-field-label" data-i18n="password">Şifre</span><strong class="masked-password">••••••••</strong></div><button class="edit-link" id="editPasswordButton" type="button" data-i18n="edit">Düzenle</button></div>
         <form class="account-edit-form" id="passwordEditForm" hidden><label for="oldPasswordInput" data-i18n="oldPassword">Eski şifre</label><input id="oldPasswordInput" type="password" autocomplete="current-password" required><label for="newPasswordInput" data-i18n="newPassword">Yeni şifre</label><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="6" required><label for="repeatPasswordInput" data-i18n="repeatPassword">Yeni şifre tekrarı</label><input id="repeatPasswordInput" type="password" autocomplete="new-password" minlength="6" required><div class="account-form-actions"><button type="button" class="edit-cancel" data-cancel-edit data-i18n="cancel">İptal</button><button type="submit" class="edit-save" data-i18n="save">Kaydet</button></div></form>
         <p class="account-message" id="accountMessage" role="status"></p>
       </section>
@@ -115,7 +115,9 @@
   <label id="adminKeyNoteLabel">Admin notu / satış referansı <input id="adminKeyNote" type="text" maxlength="200" placeholder="İsteğe bağlı"></label>
   <button class="admin-primary" id="adminKeyCreateButton" type="submit">KEY oluştur</button>
  </form>
- <div id="adminKeyCreated" hidden style="margin-top:16px"><p>Bu KEY'leri şimdi kopyala ve güvenli şekilde alıcıya ilet. Sonradan tam KEY tekrar gösterilemez.</p><textarea id="adminKeyCreatedText" rows="6" readonly style="width:100%"></textarea><button type="button" class="admin-primary" id="adminKeyCopyButton">KEY'leri kopyala</button></div>
+ <div id="adminKeyCreated" hidden style="margin-top:16px"><textarea id="adminKeyCreatedText" rows="2" readonly style="width:100%"></textarea><button type="button" class="admin-primary" id="adminKeyCopyButton">KEY'i kopyala</button></div>
+ <div class="admin-table-head" style="margin-top:14px"><h3>Yönetici KEY'i</h3><button type="button" class="admin-primary" id="adminCreateUnlimitedKey">Hesabım için sınırsız KEY oluştur</button></div>
+ <div id="adminKeyLogs" class="admin-key-logs" hidden><h3>KEY hareketleri</h3><div class="admin-table-scroll"><table><thead><tr><th>Tarih</th><th>İşlem</th><th>Detay</th></tr></thead><tbody id="adminKeyLogsBody"></tbody></table></div></div>
  <div class="admin-table-scroll" style="margin-top:18px"><table><thead><tr><th>KEY ID / sonu</th><th>Durum</th><th>Hesap</th><th>Süre / bitiş</th><th>Oluşturma</th><th>İşlem</th></tr></thead><tbody id="adminKeysBody"></tbody></table></div><p id="adminKeysEmpty" hidden>KEY bulunamadı.</p>
 </div>
 <div class="admin-table-card admin-maintenance-card" id="adminMaintenanceView" hidden>
@@ -248,16 +250,12 @@
     <button class="modal-close icon-close" id="closeAuth" type="button" aria-label="Close"></button>
     <div class="auth-brand">VANTAGE<span class="red">.</span></div>
     <h2 id="authTitle" data-i18n="loginTitle">Giriş yap</h2>
-    <p class="auth-description" id="authDescription" data-i18n="loginDescription">Kullanıcı adını ve şifreni yaz.</p>
-    <div class="auth-tabs">
-      <button type="button" class="auth-tab active" data-auth-tab="login" data-i18n="login">Giriş yap</button>
-      <button type="button" class="auth-tab" data-auth-tab="register" data-i18n="register">Kayıt ol</button>
-    </div>
+    <p class="auth-description" id="authDescription">Kullanıcı adını ve VANTAGE KEY'ini yaz.</p>
     <form id="authForm">
       <label for="authUsername" data-i18n="username">Kullanıcı adı</label>
       <input id="authUsername" type="text" autocomplete="username" data-i18n-placeholder="usernamePlaceholder" placeholder="Kullanıcı adını gir" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="3-20 karakter; harf, rakam ve alt çizgi kullanabilirsin.">
-      <label for="authAccessKey" id="authAccessKeyLabel">VANTAGE KEY</label><input id="authAccessKey" type="text" autocomplete="off" spellcheck="false" placeholder="VNT-..." required hidden><label for="authPassword" data-i18n="password">Şifre</label>
-      <input id="authPassword" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Şifreni gir" required minlength="6">
+      <label for="authAccessKey" id="authAccessKeyLabel">VANTAGE KEY</label>
+      <input id="authAccessKey" type="text" autocomplete="off" spellcheck="false" placeholder="VNT-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required maxlength="39" pattern="VNT-(?:[A-Fa-f0-9]{8}-){3}[A-Fa-f0-9]{8}">
       <button class="auth-submit" id="authSubmit" type="submit" data-i18n="login">Giriş yap</button>
     </form>
     <p class="auth-note" id="authMessage" aria-live="polite"></p>
