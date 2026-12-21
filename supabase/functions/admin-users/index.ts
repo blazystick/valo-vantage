@@ -48,6 +48,26 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+    if (action === "username-change") {
+      const newUsername = String(body.username || "").trim();
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(newUsername)) return json({ error: "Kullanıcı adı 3-20 karakter olmalı; yalnızca harf, rakam ve alt çizgi kullanılabilir." }, 400);
+      const { data: duplicate, error: duplicateError } = await adminClient.from("profiles").select("id").ilike("username", newUsername).neq("id", authData.user.id).maybeSingle();
+      if (duplicateError) return json({ error: "Kullanıcı adı kontrol edilemedi." }, 503);
+      if (duplicate) return json({ error: "Bu kullanıcı adı zaten kullanılıyor." }, 409);
+      const oldUsername = String(authData.user.user_metadata?.username || "");
+      const { data: profile, error: profileError } = await adminClient.from("profiles").update({ username: newUsername }).eq("id", authData.user.id).select("id").maybeSingle();
+      if (profileError || !profile) return json({ error: "Kullanıcı adı güncellenemedi." }, 503);
+      const { data: updated, error: authUpdateError } = await adminClient.auth.admin.updateUserById(authData.user.id, {
+        email: newUsername.toLowerCase() + "@users.vantage.invalid",
+        email_confirm: true,
+        user_metadata: { ...(authData.user.user_metadata || {}), username: newUsername },
+      });
+      if (authUpdateError || !updated.user) {
+        await adminClient.from("profiles").update({ username: oldUsername }).eq("id", authData.user.id);
+        return json({ error: authUpdateError?.message || "Kullanıcı adı değiştirilemedi." }, 400);
+      }
+      return json({ success: true, user: updated.user });
+    }
     const { data: adminRecord, error: roleError } = await adminClient
       .from("admin_users")
       .select("user_id, role")
