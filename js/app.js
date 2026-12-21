@@ -1411,7 +1411,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
     const end=k.unlimited?"Sınırsız":k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
     const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
-    return '<tr><td><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b></td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td><div class="admin-actions">'+actions+'</div></td></tr>';
+    const keyCell=k.key?'<div class="admin-key-value"><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b><button type="button" class="admin-key-copy-icon admin-key-row-copy" data-key-copy="'+adminEsc(k.id)+'" aria-label="'+(lang==="tr"?"KEY'i kopyala":"Copy KEY")+'" title="'+(lang==="tr"?"KEY'i kopyala":"Copy KEY")+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button><textarea hidden data-key-copy-value="'+adminEsc(k.id)+'">'+adminEsc(k.key)+'</textarea></div>':'<b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b>';\n    return '<tr><td>'+keyCell+'</td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td><div class="admin-actions">'+actions+'</div></td></tr>';
    }).join("");
    $("#adminKeysEmpty").hidden=keys.length>0;
   }catch(error){$("#adminKeysBody").innerHTML='<tr><td colspan="6">'+adminEsc(error.message)+'</td></tr>';notify(error.message);}
@@ -1437,6 +1437,13 @@ async function vantageAdminInputModal(title,message,initial="30d"){
   }catch(error){notify(error.message);}finally{button.disabled=false;}
  });
  $("#adminKeysRefresh").addEventListener("click",refreshAdminKeys);
+ $("#adminKeysBody").addEventListener("click",async e=>{
+  const button=e.target.closest("[data-key-copy]");if(!button)return;
+  const value=$("#adminKeysBody [data-key-copy-value='"+button.dataset.keyCopy+"']")?.value||"";
+  if(!value){notify(lang==="tr"?"Bu KEY eski kayıtlardan; tam değeri saklanmamış.":"This is a legacy KEY; its full value was not stored.");return;}
+  try{await navigator.clipboard.writeText(value);notify(lang==="tr"?"KEY kopyalandı":"KEY copied");}
+  catch{const field=$("#adminKeysBody [data-key-copy-value='"+button.dataset.keyCopy+"']");field.hidden=false;field.select();notify(lang==="tr"?"KEY seçildi; Ctrl+C ile kopyala.":"KEY selected; press Ctrl+C to copy.");}
+ });
  $("#adminKeysBody").addEventListener("click",async e=>{
   const button=e.target.closest("[data-key-toggle],[data-key-duration],[data-key-delete]");if(!button)return;
   const id=button.dataset.keyToggle||button.dataset.keyDuration||button.dataset.keyDelete;
