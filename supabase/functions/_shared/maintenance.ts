@@ -153,7 +153,7 @@ export async function readAccountBan(supabaseUrl: string, userId: string): Promi
 }
 
 export type AccountEntitlementCheck =
-  | { status: "legacy" | "admin" | "active" }
+  | { status: "legacy" | "admin" | "active" | "paused" }
   | { status: "expired" | "revoked" | "unavailable" };
 
 export async function checkAccountEntitlement(supabaseUrl: string, userId: string): Promise<AccountEntitlementCheck> {
@@ -176,7 +176,7 @@ export async function checkAccountEntitlement(supabaseUrl: string, userId: strin
       if (!keyResponse.ok) return { status: "unavailable" };
       const keys = await keyResponse.json();
       if (!Array.isArray(keys) || !keys.length || keys[0].revoked_at) return { status: "revoked" };
-      if (keys[0].is_paused) return { status: "revoked" };
+      if (keys[0].is_paused) return { status: "paused" };
     }
     return { status: "active" };
   } catch {
