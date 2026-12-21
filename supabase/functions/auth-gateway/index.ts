@@ -92,6 +92,12 @@ Deno.serve(async (req) => {
     if (!key || key.revoked_at || key.is_paused) return json({ code: "KEY_INVALID", error: "KEY geçersiz, durdurulmuş veya iptal edilmiş." }, 403);
 
     if (!userId) {
+      const registrationLimit = await rate("register:" + username.toLowerCase(), 3600, 3);
+      if (!registrationLimit?.allowed) return json({ code: "AUTH_RATE_LIMITED", error: "Bu kullanıcı adı için çok fazla hesap oluşturma denemesi yapıldı. Daha sonra tekrar dene.", retry_after_seconds: Math.max(1, Number(registrationLimit?.retry_after_seconds) || 60) }, 429);
+      if (trustedIp) {
+        const registrationIpLimit = await rate("register-ip:" + trustedIp, 3600, 5);
+        if (!registrationIpLimit?.allowed) return json({ code: "AUTH_RATE_LIMITED", error: "Bu bağlantıdan çok fazla hesap oluşturma denemesi yapıldı. Daha sonra tekrar dene.", retry_after_seconds: Math.max(1, Number(registrationIpLimit?.retry_after_seconds) || 60) }, 429);
+      }
       if (key.redeemed_by) return json({ code: "KEY_ALREADY_USED", error: "Bu KEY başka bir hesaba bağlı." }, 403);
       const maintenanceEnabled = await readMaintenanceEnabled(url);
       if (maintenanceEnabled !== false) return json({ code: "SITE_MAINTENANCE", error: "VANTAGE bakımda. Yeni hesap oluşturulamıyor." }, 503);
