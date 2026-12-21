@@ -56,7 +56,7 @@ function debugLog(level,event,details){
   if($("#adminKeysIntro"))$("#adminKeysIntro").textContent=lang==="tr"?"KEY düz metin olarak saklanmaz; oluşturulduğunda bir kez gösterilir.":"KEYs are stored as hashes and shown only once when created.";
   if($("#adminKeyDurationLabel"))$("#adminKeyDurationLabel").firstChild.textContent=lang==="tr"?"KEY süresi (örn. 30d, 1mo, 90d, 1h, 15m) ":"KEY duration (e.g. 30d, 1mo, 90d, 1h, 15m) ";
   if($("#adminKeyCountLabel"))$("#adminKeyCountLabel").firstChild.textContent=lang==="tr"?"Adet (1-50) ":"Quantity (1-50) ";
-  if($("#adminKeyNoteLabel"))$("#adminKeyNoteLabel").firstChild.textContent=lang==="tr"?"Admin notu / satış referansı ":"Admin note / sales reference ";
+  
   if($("#adminKeyCreateButton"))$("#adminKeyCreateButton").textContent=lang==="tr"?"KEY oluştur":"Create KEYs";
   if($("#adminKeyCopyButton"))$("#adminKeyCopyButton").textContent=lang==="tr"?"KEY'i kopyala":"Copy KEY";
   if($("#adminCreateUnlimitedKey"))$("#adminCreateUnlimitedKey").textContent=lang==="tr"?"Hesabım için sınırsız KEY oluştur":"Create permanent admin KEY";
@@ -1383,7 +1383,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
     const end=k.unlimited?"Sınırsız":k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
-    const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button data-key-logs="'+adminEsc(k.id)+'">Loglar</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
+    const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
     return '<tr><td><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b></td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td><div class="admin-actions">'+actions+'</div></td></tr>';
    }).join("");
    $("#adminKeysEmpty").hidden=keys.length>0;
@@ -1395,7 +1395,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(!durationSeconds){notify(lang==="tr"?"Geçerli süre yaz. Örn: 30d, 1mo, 90d":"Enter a valid duration, e.g. 30d or 1mo");return;}
   const button=$("#adminKeyCreateButton");button.disabled=true;
   try{
-   const data=await keyAdminCall({action:"create",durationSeconds,count,note:$("#adminKeyNote").value});
+   const data=await keyAdminCall({action:"create",durationSeconds,count});
    $("#adminKeyCreatedText").value=data.keys.map(k=>k.key).join("\n");$("#adminKeyCreated").hidden=false;
    await refreshAdminKeys();notify(lang==="tr"?"KEY'ler oluşturuldu. Kopyalama düğmesini kullan.":"KEYs created. Use the copy button.");
   }catch(error){notify(error.message);}finally{button.disabled=false;}
@@ -1411,8 +1411,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  });
  $("#adminKeysRefresh").addEventListener("click",refreshAdminKeys);
  $("#adminKeysBody").addEventListener("click",async e=>{
-  const button=e.target.closest("[data-key-toggle],[data-key-duration],[data-key-delete],[data-key-logs]");if(!button)return;
-  const id=button.dataset.keyToggle||button.dataset.keyDuration||button.dataset.keyDelete||button.dataset.keyLogs;
+  const button=e.target.closest("[data-key-toggle],[data-key-duration],[data-key-delete]");if(!button)return;
+  const id=button.dataset.keyToggle||button.dataset.keyDuration||button.dataset.keyDelete;
   try{
    if(button.dataset.keyToggle){
     const pause=button.dataset.paused!=="true";await keyAdminCall({action:pause?"pause":"resume",keyId:id});
