@@ -18,3 +18,6 @@ verify_jwt = false
 
 [functions.key-admin]
 verify_jwt = false
+
+[functions.account-access]
+verify_jwt = false
