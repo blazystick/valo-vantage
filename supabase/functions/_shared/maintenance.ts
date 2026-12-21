@@ -65,6 +65,35 @@ export async function checkMaintenanceAccess(supabaseUrl: string, userId: string
 }
 
 
+export async function checkAuthSessionActive(supabaseUrl: string, authorization: string, userId: string): Promise<boolean | null> {
+  const tokenPart = authorization.replace(/^Bearer\\s+/i, "").split(".")[1] || "";
+  let sessionId = "";
+  try {
+    const normalized = tokenPart.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+    sessionId = String(claims.session_id || "");
+    if (String(claims.sub || "") !== userId) return false;
+  } catch {
+    return false;
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !/^[0-9a-f-]{36}$/i.test(userId)) return null;
+  const credentials = serviceCredentials();
+  if (!credentials) return null;
+  try {
+    const response = await fetch(supabaseUrl + "/rest/v1/rpc/vantage_auth_session_is_active", {
+      method: "POST",
+      headers: { ...credentials.headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_session_id: sessionId, p_user_id: userId }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    const result = await response.json();
+    return result === true;
+  } catch {
+    return null;
+  }
+}
+
 export type AccountBanCheck =
   | { status: "clear" }
   | { status: "banned"; bannedUntil: string; reason: string }
