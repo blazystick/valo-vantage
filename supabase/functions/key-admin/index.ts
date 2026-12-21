@@ -350,17 +350,17 @@ Deno.serve(async (req) => {
       if (targetAdmin) return json({ error: "Administrator membership cannot be adjusted here." }, 403);
       const { data: membership, error: readError } = await admin.from("account_memberships").select("access_key_id,starts_at,expires_at").eq("user_id", userId).maybeSingle();
       if (readError) return json({ error: "Membership could not be checked." }, 503);
-      if (!membership) return json({ error: "This account has no membership to adjust." }, 409);
+      if (!membership && seconds < 0) return json({ error: "This account has no membership duration to decrease." }, 409);
       const now = Date.now();
-      const currentExpiry = membership.expires_at ? Date.parse(membership.expires_at) : NaN;
+      const currentExpiry = membership?.expires_at ? Date.parse(membership.expires_at) : now;
       if (!Number.isFinite(currentExpiry)) return json({ error: "Current membership expiry is invalid." }, 409);
-      const base = seconds > 0 ? Math.max(now, currentExpiry) : currentExpiry;
+      const base = membership ? (seconds > 0 ? Math.max(now, currentExpiry) : currentExpiry) : now;
       const expiresAt = new Date(base + seconds * 1000).toISOString();
-      const startsAt = Date.parse(membership.starts_at);
-      if (!Number.isFinite(startsAt) || Date.parse(expiresAt) <= startsAt) {
-        return json({ error: "Azaltmak istediğin süre üyeliğin başlangıcından daha geriye gidiyor. Daha küçük bir süre gir." }, 409);
-      }
       if (membership) {
+        const startsAt = Date.parse(membership.starts_at);
+        if (!Number.isFinite(startsAt) || Date.parse(expiresAt) <= startsAt) {
+          return json({ error: "Azaltmak istediğin süre üyeliğin başlangıcından daha geriye gidiyor. Daha küçük bir süre gir." }, 409);
+        }
         if (membership.access_key_id) {
           const { error: keyUpdateError } = await admin.from("access_keys").update({ expires_at: expiresAt }).eq("id", membership.access_key_id);
           if (keyUpdateError) return json({ error: "KEY expiry could not be updated." }, 503);
@@ -370,10 +370,17 @@ Deno.serve(async (req) => {
           if (membership.access_key_id) await admin.from("access_keys").update({ expires_at: membership.expires_at }).eq("id", membership.access_key_id);
           return json({ error: "Membership expiry could not be updated." }, 503);
         }
+      } else {
+        const nowIso = new Date(now).toISOString();
+        const { error: insertError } = await admin.from("account_memberships").insert({
+          user_id: userId, access_key_id: null, starts_at: nowIso, expires_at: expiresAt,
+          extended_by: authData.user.id, updated_at: nowIso,
+        });
+        if (insertError) return json({ error: "Membership could not be created." }, 503);
       }
       try {
         if (membership?.access_key_id) await logKey(membership.access_key_id, seconds > 0 ? "extended" : "duration_decreased", userId, { adjustment_seconds: seconds, expires_at: expiresAt });
-        await audit("membership_adjust", userId, seconds > 0 ? "Membership increased" : "Membership decreased", { adjustment_seconds: seconds, expires_at: expiresAt });
+        await audit("membership_adjust", userId, seconds > 0 ? "Membership increased" : "Membership decreased", { adjustment_seconds: seconds, expires_at: expiresAt, created_membership: !membership });
       } catch { return json({ error: "Duration was updated, but its activity log could not be saved. Refresh and verify the new expiry." }, 503); }
       return json({ success: true, expiresAt, adjustmentSeconds: seconds });
     }
