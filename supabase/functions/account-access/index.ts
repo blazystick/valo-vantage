@@ -26,6 +26,24 @@ Deno.serve(async (req) => {
     const ban = await readAccountBan(url, data.user.id);
     if (ban.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (ban.status === "banned") return json({ status: "banned", reason: ban.reason, banned_until: ban.bannedUntil }, 403);
+    const tokenPart = authorization.slice(7).split(".")[1] || "";
+    let issuedAt = 0;
+    try {
+      const normalized = tokenPart.replace(/-/g, "+").replace(/_/g, "/");
+      const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+      issuedAt = Number(claims.iat || 0) * 1000;
+    } catch { return json({ status: "unavailable" }, 503); }
+    let serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    try {
+      const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+      if (typeof secretKeys.default === "string" && secretKeys.default) serviceKey = secretKeys.default;
+    } catch { /* use the legacy service-role key when present */ }
+    if (!serviceKey) return json({ status: "unavailable" }, 503);
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: latestKick, error: kickError } = await admin.from("admin_audit_logs").select("created_at")
+      .eq("target_user_id", data.user.id).eq("action", "kick").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (kickError) return json({ status: "unavailable" }, 503);
+    if (latestKick?.created_at && Date.parse(latestKick.created_at) > issuedAt) return json({ status: "kicked" }, 403);
     const access = await checkAccountEntitlement(url, data.user.id);
     if (access.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (access.status === "expired" || access.status === "revoked") return json({ status: access.status }, 403);
