@@ -1297,7 +1297,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const question=enabled
    ?(lang==="tr"?"Bakımı başlatmak istiyor musun? Admin olmayan herkes bakım ekranını görecek. Hiç kimsenin oturumu kapatılmayacak; adminler erişmeye devam edecek.":"Start maintenance? Everyone except admins will see the maintenance screen. No one will be signed out; admins keep access.")
    :(lang==="tr"?"Bakımı bitirip siteyi herkese açmak istiyor musun?":"End maintenance and reopen the site to everyone?");
-  if(!window.confirm(question))return;
+  if(!await vantageAdminConfirm(question,lang==="tr"?"Bakım ayarı":"Maintenance setting"))return;
   const button=$("#adminMaintenanceToggle");button.disabled=true;
   try{
    const result=await adminCall({action:"maintenance-set",enabled});
@@ -1384,6 +1384,18 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const seconds=n*(unit==="mo"?30*86400:unit==="d"?86400:unit==="h"?3600:60);
   return Number.isSafeInteger(seconds)&&seconds>=60&&seconds<=315360000?seconds:0;
  }
+async function vantageAdminConfirm(message,title){
+ const layer=document.createElement("div");layer.className="admin-modal-bg";
+ const dialog=document.createElement("section");dialog.className="admin-modal";dialog.setAttribute("role","alertdialog");dialog.setAttribute("aria-modal","true");
+ const eyebrow=document.createElement("small");eyebrow.textContent="VANTAGE ADMIN";
+ const heading=document.createElement("h2");heading.textContent=title||(lang==="tr"?"İşlemi onayla":"Confirm action");
+ const description=document.createElement("p");description.textContent=message;
+ const actions=document.createElement("div");
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="admin-quiet";cancel.textContent=lang==="tr"?"Vazgeç":"Cancel";
+ const approve=document.createElement("button");approve.type="button";approve.className="admin-primary";approve.textContent=lang==="tr"?"Onayla":"Confirm";
+ actions.append(cancel,approve);dialog.append(eyebrow,heading,description,actions);layer.append(dialog);document.body.append(layer);
+ return await new Promise(resolve=>{let settled=false;const done=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);layer.remove();resolve(value);};const onKey=e=>{if(e.key==="Escape"){e.preventDefault();done(false);}};cancel.addEventListener("click",()=>done(false));approve.addEventListener("click",()=>done(true));layer.addEventListener("click",e=>{if(e.target===layer)done(false);});document.addEventListener("keydown",onKey);cancel.focus();});
+}
 async function vantageAdminInputModal(title,message,initial="30d"){
  const layer=document.createElement("div");layer.className="admin-modal-bg";layer.innerHTML='<form class="admin-modal" role="dialog" aria-modal="true"><small>VANTAGE ADMIN</small><h2></h2><p></p><label>Yeni süre <input type="text" autocomplete="off"></label><div><button type="button" class="admin-quiet">Vazgeç</button><button type="submit" class="admin-primary">Kaydet</button></div></form>';
  layer.querySelector("h2").textContent=title;layer.querySelector("p").textContent=message;const input=layer.querySelector("input");input.value=initial;document.body.appendChild(layer);input.focus();
@@ -1417,7 +1429,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
  });
  $("#adminKeyCopyButton").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#adminKeyCreatedText").value);notify(lang==="tr"?"KEY kopyalandı":"KEY copied");}catch{$("#adminKeyCreatedText").select();notify(lang==="tr"?"Metni seçip kopyala":"Select and copy the text");}});
  $("#adminCreateUnlimitedKey").addEventListener("click",async()=>{
-  if(!adminVerified)return;const button=$("#adminCreateUnlimitedKey");if(!confirm(lang==="tr"?"Admin hesabına süresiz KEY oluşturulsun mu? Mevcut admin erişimin korunur.":"Create a permanent KEY for your admin account?"))return;
+  if(!adminVerified)return;const button=$("#adminCreateUnlimitedKey");if(!await vantageAdminConfirm(lang==="tr"?"Admin hesabına süresiz KEY oluşturulsun mu? Mevcut admin erişimin korunur.":"Create a permanent KEY for your admin account?"))return;
   button.disabled=true;try{
    const data=await keyAdminCall({action:"create-admin-key",deviceId:getVantageDeviceId()});
    $("#adminKeyCreatedText").value=data.keys.map(k=>k.key).join("\n");$("#adminKeyCreated").hidden=false;
@@ -1437,7 +1449,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
     if(value===null)return;const durationSeconds=parseKeyDuration(value);if(!durationSeconds)throw new Error(lang==="tr"?"Geçerli süre gir.":"Enter a valid duration.");
     await keyAdminCall({action:"change-duration",keyId:id,durationSeconds});await refreshAdminKeys();notify(lang==="tr"?"KEY süresi güncellendi.":"KEY duration updated.");
    }else if(button.dataset.keyDelete){
-    if(!confirm(lang==="tr"?"KEY kalıcı olarak silinsin mi? Bağlı hesabın erişimi durur ve bu KEY'in logları da silinir.":"Permanently delete this KEY? Its linked account will lose access and its KEY logs will also be deleted."))return;
+    if(!await vantageAdminConfirm(lang==="tr"?"KEY kalıcı olarak silinsin mi? Bağlı hesabın erişimi durur ve bu KEY'in logları da silinir.":"Permanently delete this KEY? Its linked account will lose access and its KEY logs will also be deleted."))return;
     await keyAdminCall({action:"delete",keyId:id});await refreshAdminKeys();$("#adminKeyLogs").hidden=true;notify(lang==="tr"?"KEY ve ilişkili logları silindi.":"KEY and its logs deleted.");
    }else if(button.dataset.keyLogs){
     const result=await keyAdminCall({action:"logs",keyId:id}),logs=result.logs||[];
@@ -1544,7 +1556,7 @@ async function vantageAdminInputModal(title,message,initial="30d"){
    const host=$("#announcementAdminList");if(!adminAnnouncements.length){host.textContent=lang==="tr"?"Henüz duyuru yok.":"No announcements yet.";return;}
    host.innerHTML=adminAnnouncements.map(item=>'<article class="announcement-admin-item"><div><span class="announcement-kind-pill kind-'+adminEsc(item.kind)+'">'+adminEsc(announcementKindLabel(item.kind))+'</span><strong>'+adminEsc(announcementText(item,"title"))+'</strong><small>'+adminEsc(item.is_published?(lang==="tr"?"Yayında":"Published"):(lang==="tr"?"Taslak":"Draft"))+' · '+adminEsc(adminDateTime(item.updated_at))+'</small></div><div class="announcement-admin-actions"><button type="button" data-announcement-edit="'+adminEsc(item.id)+'">'+(lang==="tr"?"Düzenle":"Edit")+'</button><button type="button" class="danger" data-announcement-delete="'+adminEsc(item.id)+'">'+(lang==="tr"?"Sil":"Delete")+'</button></div></article>').join("");
    host.querySelectorAll("[data-announcement-edit]").forEach(b=>b.addEventListener("click",()=>editAnnouncement(adminAnnouncements.find(x=>x.id===b.dataset.announcementEdit))));
-   host.querySelectorAll("[data-announcement-delete]").forEach(b=>b.addEventListener("click",async()=>{const item=adminAnnouncements.find(x=>x.id===b.dataset.announcementDelete);if(!item||!confirm(lang==="tr"?"Bu duyuru kalıcı olarak silinsin mi?":"Permanently delete this announcement?"))return;try{await adminCall({action:"announcements-delete",id:item.id});await refreshAdminAnnouncements();await loadPublicAnnouncements();}catch(e){notify(e.message);}}));
+   host.querySelectorAll("[data-announcement-delete]").forEach(b=>b.addEventListener("click",async()=>{const item=adminAnnouncements.find(x=>x.id===b.dataset.announcementDelete);if(!item||!await vantageAdminConfirm(lang==="tr"?"Bu duyuru kalıcı olarak silinsin mi?":"Permanently delete this announcement?"))return;try{await adminCall({action:"announcements-delete",id:item.id});await refreshAdminAnnouncements();await loadPublicAnnouncements();}catch(e){notify(e.message);}}));
   }
   async function refreshAdminAnnouncements(){if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementAdminList").textContent=lang==="tr"?"Duyurular yükleniyor...":"Loading announcements...";try{const d=await adminCall({action:"announcements-list"});adminAnnouncements=d.announcements||[];renderAdminAnnouncements();}catch(e){$("#announcementAdminList").textContent=e.message;}finally{announcementBusy=false;}}
   async function loadPublicAnnouncements(){
@@ -1582,12 +1594,12 @@ async function vantageAdminInputModal(title,message,initial="30d"){
    }catch(error){notify(error.message);}finally{changeKey.disabled=false;}return;
   }
   const grant=e.target.closest("[data-membership]");if(grant){
-   const duration=prompt("Üyelik süresi (örn. 30d, 1mo, 90d):","30d");if(duration===null)return;
+   const duration=await vantageAdminInputModal(lang==="tr"?"Üyelik süresi":"Membership duration",lang==="tr"?"Üyelik için eklenecek süreyi gir. Örnek: 30d, 1mo, 90d":"Enter the membership extension. Example: 30d, 1mo, 90d","30d");if(duration===null)return;
    const seconds=parseKeyDuration(duration);if(!seconds){notify("Süre geçersiz. Örn: 30d, 1mo, 90d");return;}
    grant.disabled=true;try{const result=await keyAdminCall({action:"grant-membership",userId:grant.dataset.membership,seconds});notify("Üyelik süresi eklendi. Bitiş: "+adminDateTime(result.expiresAt));await refreshAdminKeys();}catch(error){notify(error.message);}finally{grant.disabled=false;}return;
   }
   const reset=e.target.closest("[data-device-reset]");if(reset){
-   if(!confirm("Bu hesabın kayıtlı cihazını sıfırlayıp sonraki girişte yeni cihazı bağlamasına izin verilsin mi?"))return;
+   if(!await vantageAdminConfirm("Bu hesabın kayıtlı cihazını sıfırlayıp sonraki girişte yeni cihazı bağlamasına izin verilsin mi?"))return;
    reset.disabled=true;try{await keyAdminCall({action:"reset-device",userId:reset.dataset.deviceReset});notify("Cihaz sıfırlandı. Kullanıcı bir sonraki girişte yeniden bağlanabilir.");}catch(error){notify(error.message);}finally{reset.disabled=false;}
   }
  });
