@@ -182,6 +182,20 @@ Deno.serve(async (req) => {
       })) });
     }
 
+    if (action === "all-logs") {
+      const limit = Math.min(500, Math.max(1, Number(body.limit) || 200));
+      const { data: logs, error } = await admin.from("access_key_logs").select("id,access_key_id,action,actor_user_id,target_user_id,details,created_at").order("created_at", { ascending: false }).limit(limit);
+      if (error) return json({ error: "KEY activity could not be loaded." }, 503);
+      const ids = [...new Set((logs || []).flatMap((x: any) => [x.actor_user_id, x.target_user_id]).filter(Boolean))];
+      const names = new Map<string, string>();
+      if (ids.length) {
+        const { data: profiles, error: profileError } = await admin.from("profiles").select("id,username").in("id", ids);
+        if (profileError) return json({ error: "KEY log usernames could not be loaded." }, 503);
+        for (const profile of profiles || []) names.set(profile.id, profile.username || "Unknown");
+      }
+      return json({ logs: (logs || []).map((x: any) => ({ ...x, actor_username: names.get(x.actor_user_id) || "Admin/system", target_username: names.get(x.target_user_id) || "—" })) });
+    }
+
     if (action === "logs") {
       const keyId = String(body.keyId || "");
       if (!/^[0-9a-f-]{36}$/i.test(keyId)) return json({ error: "Invalid KEY ID." }, 400);
