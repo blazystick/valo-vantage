@@ -77,10 +77,10 @@ begin
   end if;
   update public.access_keys
      set redeemed_by = p_user_id, redeemed_at = now_at,
-         starts_at = now_at, expires_at = now_at + make_interval(secs => duration_seconds)
+         starts_at = now_at, expires_at = now_at + make_interval(secs => duration_seconds::double precision)
    where id = k.id;
   insert into public.account_memberships(user_id, access_key_id, starts_at, expires_at)
-   values (p_user_id, k.id, now_at, now_at + make_interval(secs => k.duration_seconds));
+   values (p_user_id, k.id, now_at, now_at + make_interval(secs => k.duration_seconds::double precision));
   return jsonb_build_object('ok', true, 'expires_at', now_at + make_interval(secs => k.duration_seconds));
 end;
 $$;
