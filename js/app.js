@@ -1611,20 +1611,16 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  function closeAccountDropdown(){ $("#accountDropdown").hidden=true;$("#signedInLabel").setAttribute("aria-expanded","false");resetAccountEditor(); }
  function resetAccountEditor(){
-  $("#usernameSection").hidden=false;$("#passwordSection").hidden=true;
-  $("#usernameEditForm").hidden=true;$("#passwordEditForm").hidden=true;
+  $("#usernameSection").hidden=false;
+  $("#usernameEditForm").hidden=true;
   $("#accountMessage").textContent="";
   $("#editUsernameInput").value=currentAuthUser?.user_metadata?.username||"";
-  $("#oldPasswordInput").value="";$("#newPasswordInput").value="";$("#repeatPasswordInput").value="";$("#usernameChangePassword").value="";
+
  }
  $("#signedInLabel").addEventListener("click",openAccountDropdown);
  $("#editUsernameButton").addEventListener("click",()=>{
-  $("#usernameSection").hidden=true;$("#passwordSection").hidden=true;
+  $("#usernameSection").hidden=true;
   $("#usernameEditForm").hidden=false;$("#editUsernameInput").focus();
- });
- $("#editPasswordButton").addEventListener("click",()=>{
-  $("#usernameSection").hidden=true;$("#passwordSection").hidden=true;
-  $("#passwordEditForm").hidden=false;$("#oldPasswordInput").focus();
  });
  document.querySelectorAll("[data-cancel-edit]").forEach(button=>button.addEventListener("click",resetAccountEditor));
  $("#usernameEditForm").addEventListener("submit",async e=>{
@@ -1640,22 +1636,6 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(refreshError)throw refreshError;
    currentAuthUser=refreshData.user||data.user||currentAuthUser;updateAuthUI(currentAuthUser);closeAccountDropdown();notify(t("settingsSaved"));
   }catch(error){showAccountMessage(error.message||readableAuthError(error),true);}
-  finally{setAccountBusy(false);}
- });
- $("#passwordEditForm").addEventListener("submit",async e=>{
-  e.preventDefault();if(!currentAuthUser||authBusy)return;
-  const oldPassword=$("#oldPasswordInput").value,newPassword=$("#newPasswordInput").value,repeat=$("#repeatPasswordInput").value;
-  if(newPassword.length<6){showAccountMessage(lang==="tr"?"Yeni şifre en az 6 karakter olmalı.":"New password must be at least 6 characters.",true);return;}
-  if(newPassword.toLowerCase()===(currentAuthUser.user_metadata?.username||"").toLowerCase()){showAccountMessage(lang==="tr"?"Kullanıcı adı ve şifre aynı olamaz.":"Username and password cannot be the same.",true);return;}
-  if(newPassword!==repeat){showAccountMessage(lang==="tr"?"Yeni şifreler eşleşmiyor.":"The new passwords do not match.",true);return;}
-  setAccountBusy(true);
-  try{
-   const {error:verifyError}=await supabaseClient.auth.signInWithPassword({email:currentAuthUser.email,password:oldPassword});
-   if(verifyError){showAccountMessage(lang==="tr"?"Eski şifre hatalı.":"Current password is incorrect.",true);return;}
-   const {data,error}=await supabaseClient.auth.updateUser({password:newPassword});
-   if(error)throw error;
-   currentAuthUser=data.user||currentAuthUser;closeAccountDropdown();notify(t("settingsSaved"));
-  }catch(error){showAccountMessage(readableAuthError(error),true);}
   finally{setAccountBusy(false);}
  });
  function showAccountMessage(message,isError=false){const el=$("#accountMessage");el.textContent=message;el.style.color=isError?"#ff7777":"";}
