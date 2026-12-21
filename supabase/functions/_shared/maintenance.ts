@@ -72,28 +72,47 @@ export async function readAccountBan(supabaseUrl: string, userId: string): Promi
   const credentials = serviceCredentials();
   if (!credentials || !supabaseUrl || !userId) return { status: "unavailable" };
   try {
-    const response = await fetch(
+    let authBannedUntil = "";
+    const authResponse = await fetch(
       supabaseUrl + "/auth/v1/admin/users/" + encodeURIComponent(userId),
       { headers: credentials.headers, signal: AbortSignal.timeout(8000) },
     );
-    if (!response.ok) return { status: "unavailable" };
-    const payload = await response.json();
-    const user = payload?.user || payload;
-    const bannedUntil = typeof user?.banned_until === "string" ? user.banned_until : "";
-    const expiry = bannedUntil ? Date.parse(bannedUntil) : NaN;
-    if (!Number.isFinite(expiry) || expiry <= Date.now()) return { status: "clear" };
+    if (authResponse.ok) {
+      const payload = await authResponse.json();
+      const user = payload?.user || payload;
+      authBannedUntil = typeof user?.banned_until === "string" ? user.banned_until : "";
+    }
 
-    let reason = "";
+    // Auth's admin endpoint is the primary source. The audit log is a fallback
+    // because the current Auth session can be invalidated as soon as a ban is applied.
     const auditResponse = await fetch(
-      supabaseUrl + "/rest/v1/admin_audit_logs?select=reason&target_user_id=eq." +
-        encodeURIComponent(userId) + "&action=eq.ban&order=created_at.desc&limit=1",
-      { headers: credentials.headers, signal: AbortSignal.timeout(5000) },
+      supabaseUrl + "/rest/v1/admin_audit_logs?select=action,reason,details,created_at&target_user_id=eq." +
+        encodeURIComponent(userId) + "&action=in.(ban,unban)&order=created_at.desc&limit=1",
+      { headers: credentials.headers, signal: AbortSignal.timeout(6000) },
     );
+    let auditBanUntil = "";
+    let reason = "";
+    let latestAction = "";
     if (auditResponse.ok) {
       const rows = await auditResponse.json();
-      if (Array.isArray(rows) && rows[0]?.reason) reason = String(rows[0].reason).slice(0, 500);
+      if (Array.isArray(rows) && rows.length) {
+        latestAction = String(rows[0]?.action || "");
+        reason = String(rows[0]?.reason || "").slice(0, 500);
+        const loggedUntil = rows[0]?.details?.banned_until;
+        auditBanUntil = typeof loggedUntil === "string" ? loggedUntil : "";
+      }
     }
-    return { status: "banned", bannedUntil, reason };
+
+    const authExpiry = authBannedUntil ? Date.parse(authBannedUntil) : NaN;
+    if (Number.isFinite(authExpiry) && authExpiry > Date.now()) {
+      return { status: "banned", bannedUntil: authBannedUntil, reason };
+    }
+    const auditExpiry = auditBanUntil ? Date.parse(auditBanUntil) : NaN;
+    if (latestAction === "ban" && Number.isFinite(auditExpiry) && auditExpiry > Date.now()) {
+      return { status: "banned", bannedUntil: auditBanUntil, reason };
+    }
+    if (!authResponse.ok && !auditResponse.ok) return { status: "unavailable" };
+    return { status: "clear" };
   } catch {
     return { status: "unavailable" };
   }
