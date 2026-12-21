@@ -7,7 +7,7 @@ create table if not exists public.access_keys (
   duration_seconds bigint not null check (duration_seconds > 0),
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
-  redeemed_by uuid unique references auth.users(id) on delete set null,
+  redeemed_by uuid unique,
   redeemed_at timestamptz,
   starts_at timestamptz,
   expires_at timestamptz,
