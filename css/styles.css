@@ -1341,3 +1341,6 @@ body.account-banned > :not(#accountBanScreen){
 #adminCancelButton.admin-quiet:hover{background:#303b40!important;color:#fff!important;}
 .admin-key-logs{margin-top:18px;padding-top:12px;border-top:1px solid #303a3e}
 .admin-key-logs h3{font-size:13px;color:#dce3e5}
+
+
+.admin-modal select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #3b464a;border-radius:5px;background:#101617;color:#f1f4f5;color-scheme:dark;font:12px var(--font);outline:none}.admin-modal select:focus,.admin-modal input:focus{border-color:#b84b59;box-shadow:0 0 0 2px #ff465e22}.admin-modal select option{background:#101617;color:#f1f4f5}#accountBanLogin{margin-top:18px}#accountBanLogin[hidden]{display:none!important}
