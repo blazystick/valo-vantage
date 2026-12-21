@@ -47,6 +47,13 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+    const audit = async (auditAction: string, targetUserId: string | null, reason: string, details: Record<string, unknown>) => {
+      const { error } = await admin.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, target_user_id: targetUserId,
+        action: auditAction, reason: reason.slice(0, 500), details,
+      });
+      if (error) console.error("KEY audit logging failed:", error.message);
+    };
 
     if (action === "create") {
       const durationSeconds = Number(body.durationSeconds);
@@ -66,6 +73,7 @@ Deno.serve(async (req) => {
       const created = generated.map(({ raw }, index) => ({
         id: inserted[index].id, key: raw, prefix: raw.slice(0, 8), suffix: raw.slice(-5), durationSeconds,
       }));
+      await audit("key_create", null, String(body.note || ""), { count, duration_seconds: durationSeconds });
       // Plaintext is returned once in this response only; it is never written to DB or logs.
       return json({ success: true, keys: created, warning: "Save these keys now. Full KEY values cannot be retrieved again." });
     }
