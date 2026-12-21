@@ -572,3 +572,26 @@ body{min-width:0;overflow-x:hidden}
 .admin-view-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 12px}
 .admin-view-tabs button{flex:0 1 auto;white-space:nowrap;min-height:40px;padding:10px 14px}
 @media(max-width:700px){.admin-view-tabs{gap:6px}.admin-view-tabs button{flex:1 1 auto;padding:9px 10px}}
+
+
+/* Admin user list: accounts without a redeemed KEY must stand out immediately. */
+.admin-table-scroll #adminUsersBody tr.admin-no-key-row{
+  background:linear-gradient(90deg,rgba(255,55,76,.17),rgba(255,55,76,.055) 72%,rgba(255,55,76,.025));
+  box-shadow:inset 4px 0 0 #ff465e;
+}
+.admin-table-scroll #adminUsersBody tr.admin-no-key-row td{
+  border-top:1px solid rgba(255,70,94,.34);
+  border-bottom:1px solid rgba(255,70,94,.34);
+}
+.admin-key-missing{
+  display:inline-flex;align-items:center;gap:6px;width:max-content;margin-top:7px;
+  padding:5px 9px;border:1px solid rgba(255,75,96,.8);border-radius:4px;
+  background:#651e2a;color:#fff;font:800 11px/1.2 var(--font);
+  letter-spacing:.055em;box-shadow:0 0 12px rgba(255,55,76,.2);
+}
+.admin-key-missing>span{
+  display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;
+  background:#ff5269;color:#25080d;font-size:11px;font-weight:900;
+}
+.admin-key-linked{display:block;margin-top:5px;color:#829096;font-size:10px}
+@media(max-width:700px){.admin-key-missing{font-size:10px;padding:5px 7px}}
