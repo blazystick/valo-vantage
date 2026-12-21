@@ -1207,7 +1207,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  $("#chatForm").addEventListener("submit",sendCoachMessage);
 
  function setAuthMode(){authMode="login";authKeyValidated=false;$("#authTitle").textContent=lang==="tr"?"Giriş yap":"Sign in";$("#authDescription").textContent=lang==="tr"?"Önce VANTAGE KEY'ini gir.":"Enter your VANTAGE KEY first.";$("#authSubmit").textContent=lang==="tr"?"KEY doğrula":"Verify KEY";$("#authAccessKey").hidden=false;$("#authAccessKey").required=true;$("#authAccessKeyLabel").hidden=false;$("#authUsername").hidden=true;$("#authUsernameLabel").hidden=true;$("#authUsername").required=false;}
- function resetPendingAccess(){pendingAccessKey="";pendingKeyUsed=false;pendingKeyUsername="";authKeyValidated=false;}
+ function resetPendingAccess(){pendingAccessKey="";pendingKeyUsed=false;pendingKeyUsername="";authKeyValidated=false;const setupInput=$("#usernameSetupInput");if(setupInput)setupInput.readOnly=false;}
  function openAuth(){closeUsernameSetup();resetPendingAccess();setAuthMode();const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authAccessKey").focus()}
  function closeAuth(){modal.hidden=true;$("#authAccessKey").value="";resetPendingAccess();if($("#usernameSetupModal").hidden)document.body.classList.remove("modal-open");}
  function closeUsernameSetup(){const setup=$("#usernameSetupModal");if(setup)setup.hidden=true;resetPendingAccess();if(modal.hidden)document.body.classList.remove("modal-open");}
@@ -1215,6 +1215,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  function setUsernameSetupBusy(busy){authBusy=busy;const button=$("#usernameSetupSubmit");button.disabled=busy;button.textContent=busy?(lang==="tr"?"Bekle...":"Please wait..."):(lang==="tr"?"Devam et":"Continue");}
  document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth()));
  $("#closeAuth").addEventListener("click",closeAuth);
+ $("#accountBanLogin").addEventListener("click",()=>{renderAccountBanScreen(null);openAuth();});
  $("#closeUsernameSetup").addEventListener("click",closeUsernameSetup);
   document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#usernameSetupModal").hidden)closeUsernameSetup();else if(!modal.hidden)closeAuth();else closeAccountDropdown();}});
  function internalAuthEmail(username){return username.toLowerCase()+"@users.vantage.invalid"}
@@ -1301,7 +1302,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(access?.status==="kicked"){
     if(!accountBanActive||activeAccountBanData?.type!=="kicked"){
      renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:""});
-     pendingAuthUser=null;
+     pendingAuthUser=null;lastAccessToken="";lastKnownAuthUser=null;
+     try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
      await supabaseClient.auth.signOut().catch(()=>{});
     }
     return;
@@ -1459,6 +1461,12 @@ async function vantageAdminAdjustDurationModal(){
  layer.querySelector(".admin-adjust-mode-label").textContent=tr?"İşlem":"Action";layer.querySelector('option[value="add"]').textContent=tr?"Arttırma":"Increase";layer.querySelector('option[value="subtract"]').textContent=tr?"Azaltma":"Decrease";layer.querySelector(".admin-adjust-value-label").textContent=tr?"Değiştirilecek süre":"Duration";layer.querySelector(".admin-quiet").textContent=tr?"Vazgeç":"Cancel";layer.querySelector(".admin-primary").textContent=tr?"Uygula":"Apply";
  const input=layer.querySelector("input");document.body.appendChild(layer);input.focus();
  return await new Promise(resolve=>{const done=v=>{layer.remove();resolve(v);};layer.querySelector(".admin-quiet").onclick=()=>done(null);layer.onclick=e=>{if(e.target===layer)done(null);};layer.querySelector("form").onsubmit=e=>{e.preventDefault();done({mode:layer.querySelector("select").value,duration:input.value});};});
+}
+async function vantageAdminKeyModal(){
+ const layer=document.createElement("div");layer.className="admin-modal-bg";layer.innerHTML='<form class="admin-modal" role="dialog" aria-modal="true"><small>VANTAGE ADMIN</small><h2></h2><p></p><label></label><input type="text" maxlength="39" autocomplete="off" spellcheck="false" placeholder="VNT-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required><div><button type="button" class="admin-quiet"></button><button type="submit" class="admin-primary"></button></div></form>';
+ const tr=lang==="tr";layer.querySelector("h2").textContent=tr?"Kullanıcının KEY'ini değiştir":"Replace user KEY";layer.querySelector("p").textContent=tr?"Kullanıcıya atanacak kullanılmamış KEY'i gir. İşlemden sonra mevcut oturumu sonlandırılacak.":"Enter an unused KEY to assign. The user's current session will be ended.";layer.querySelector("label").textContent=tr?"Yeni VANTAGE KEY":"New VANTAGE KEY";layer.querySelector(".admin-quiet").textContent=tr?"Vazgeç":"Cancel";layer.querySelector(".admin-primary").textContent=tr?"KEY'i değiştir":"Replace KEY";
+ const input=layer.querySelector("input");document.body.appendChild(layer);input.focus();
+ return await new Promise(resolve=>{const done=v=>{layer.remove();resolve(v);};layer.querySelector(".admin-quiet").onclick=()=>done(null);layer.onclick=e=>{if(e.target===layer)done(null);};layer.querySelector("form").onsubmit=e=>{e.preventDefault();const value=input.value.trim().toUpperCase();if(!/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(value)){input.setCustomValidity(tr?"Geçerli bir KEY gir.":"Enter a valid KEY.");input.reportValidity();return;}done(value);};});
 }
  async function refreshAdminKeys(){
   if(!adminVerified)return;
@@ -1655,10 +1663,11 @@ async function vantageAdminAdjustDurationModal(){
  $("#adminUsersBody").addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]");if(b){askAdminAction(b.dataset.act,b.dataset.id);return;}
   const changeKey=e.target.closest("[data-user-key]");if(changeKey){
+   const newKey=await vantageAdminKeyModal();if(!newKey)return;
    changeKey.disabled=true;try{
-    const result=await keyAdminCall({action:"replace-user-key",userId:changeKey.dataset.userKey});
-    $("#adminKeyCreatedText").value=(result.keys||[]).map(k=>k.key).join("\n");$("#adminKeyCreated").hidden=false;
-    setAdminView("keys");await refreshAdmin();notify("Yeni KEY oluşturuldu. Şimdi kopyala.");
+    const result=await keyAdminCall({action:"replace-user-key",userId:changeKey.dataset.userKey,newKey});
+    $("#adminKeyCreatedText").value=(result.keys||[]).map(k=>k.key).join("\n")||newKey;$("#adminKeyCreated").hidden=false;
+    setAdminView("keys");await refreshAdmin();notify(lang==="tr"?"KEY değiştirildi. Kullanıcının oturumu sonlandırıldı; yeniden giriş için yeni KEY gerekli.":"KEY replaced. The user's session was ended; the new KEY is required to sign in.");
    }catch(error){notify(error.message);}finally{changeKey.disabled=false;}return;
   }
   const grant=e.target.closest("[data-membership]");if(grant){
@@ -1759,13 +1768,13 @@ async function vantageAdminAdjustDurationModal(){
    const result=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"validate-key",accessKey}});
    if(result.error){let details=null;try{if(result.error.context?.clone)details=await result.error.context.clone().json();else if(result.error.context?.json)details=await result.error.context.json();}catch{}throw new Error(details?.error||readableAuthError(result.error));}
    if(!result.data?.valid)throw new Error(lang==="tr"?"KEY doğrulanamadı.":"KEY could not be verified.");
-   pendingAccessKey=accessKey;pendingKeyUsed=false;pendingKeyUsername="";
+   pendingAccessKey=accessKey;pendingKeyUsed=result.data.used===true;pendingKeyUsername=String(result.data.username||"");
    authKeyValidated=true;
    $("#authModal").hidden=true;
-   $("#usernameSetupTitle").textContent=lang==="tr"?"Kullanıcı adını belirle":"Choose your username";
-   $("#usernameSetupDescription").textContent=lang==="tr"?"KEY doğrulandı. Yalnızca yeni bir hesap oluşturabilirsin; mevcut hesaplara giriş yapılamaz.":"KEY verified. You can only create a new account; existing accounts cannot be accessed.";
-   $("#usernameSetupInput").value="";
-   $("#usernameSetupInput").readOnly=false;
+   $("#usernameSetupTitle").textContent=lang==="tr"?"Devam et":"Continue";
+   $("#usernameSetupDescription").textContent=pendingKeyUsed?(lang==="tr"?"Bu KEY mevcut hesabına bağlı. Aynı kullanıcı adıyla giriş yap.":"This KEY is linked to an existing account. Continue with its username."):(lang==="tr"?"KEY doğrulandı. Yeni bir hesap oluşturmak için kullanıcı adı seç.":"KEY verified. Choose a username for your new account.");
+   $("#usernameSetupInput").value=pendingKeyUsed?pendingKeyUsername:"";
+   $("#usernameSetupInput").readOnly=pendingKeyUsed;
    $("#usernameSetupMessage").textContent="";
    $("#usernameSetupModal").hidden=false;
    document.body.classList.add("modal-open");
