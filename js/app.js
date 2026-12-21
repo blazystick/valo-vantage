@@ -1212,7 +1212,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   document.querySelectorAll("[data-auth-tab]").forEach(tab=>tab.classList.toggle("active",tab.dataset.authTab===authMode));
  }
  function openAuth(mode){setAuthMode(mode);const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authUsername").focus()}
- function closeAuth(){modal.hidden=true;document.body.classList.remove("modal-open")}
+ function closeAuth(){modal.hidden=true;document.body.classList.remove("modal-open");$("#authAccessKey").value=""}
  document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth(button.dataset.openAuth)));
  document.querySelectorAll("[data-auth-tab]").forEach(button=>button.addEventListener("click",()=>setAuthMode(button.dataset.authTab)));
  $("#closeAuth").addEventListener("click",closeAuth);
