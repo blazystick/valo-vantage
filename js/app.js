@@ -41,6 +41,7 @@ function debugLog(level,event,details){
   $("#languageSelect").value=lang;
   const maintenanceLanguageSelect=$("#maintenanceLanguageSelect");if(maintenanceLanguageSelect)maintenanceLanguageSelect.value=lang;
   const accountBanLanguageSelect=$("#accountBanLanguageSelect");if(accountBanLanguageSelect)accountBanLanguageSelect.value=lang;
+  const authGateLanguageSelect=$("#authGateLanguageSelect");if(authGateLanguageSelect)authGateLanguageSelect.value=lang;
   if(accountBanActive)renderAccountBanScreen(activeAccountBanData);
   const sendButton=$("#sendChatButton");if(sendButton)sendButton.setAttribute("aria-label",lang==="tr"?"Mesajı gönder":"Send message");
   const profileLabel=$("#signedInLabel .profile-copy small");if(profileLabel)profileLabel.textContent=lang==="tr"?"PROFİL":"PROFILE";
@@ -1215,7 +1216,41 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  function setUsernameSetupBusy(busy){authBusy=busy;const button=$("#usernameSetupSubmit");button.disabled=busy;button.textContent=busy?(lang==="tr"?"Bekle...":"Please wait..."):(lang==="tr"?"Devam et":"Continue");}
  document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth()));
  $("#closeAuth").addEventListener("click",closeAuth);
- $("#accountBanLogin").addEventListener("click",()=>{renderAccountBanScreen(null);openAuth();});
+ $("#accountBanLogin").addEventListener("click",()=>openAuth());
+ $("#authGateLogin").addEventListener("click",()=>openAuth());
+ $("#authGateLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
+ $("#keyResumeNo").addEventListener("click",()=>{
+  keyResumePromptActive=false;
+  renderAccountBanScreen({type:"key-resumed",userId:activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||""});
+ });
+ $("#keyResumeBarButton").addEventListener("click",()=>{
+  keyResumePromptActive=true;
+  renderAccountBanScreen({type:"key-resumed",userId:activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||""});
+ });
+ async function acceptKeyResume(){
+  if(keyResumeBusy)return;
+  keyResumeBusy=true;
+  const yes=$("#keyResumeYes"),no=$("#keyResumeNo");yes.disabled=true;no.disabled=true;
+  try{
+   let {data,error}=await supabaseClient.auth.getSession();
+   let session=data?.session||null;
+   if(!session){
+    const refreshed=await supabaseClient.auth.refreshSession();
+    if(refreshed.error)throw refreshed.error;
+    session=refreshed.data?.session||null;
+   }
+   if(!session?.access_token){
+    keyResumePromptActive=false;
+    renderAccountBanScreen({type:"kicked",userId:activeAccountBanData?.userId||""});
+    openAuth();
+    return;
+   }
+   rememberAccessSession(session);pendingAuthUser=session.user;
+   await refreshAccountBanStatus(true);
+  }catch(error){notify(lang==="tr"?"Hesaba bağlanılamadı. Tekrar dene.":"Could not reconnect. Please try again.");}
+  finally{keyResumeBusy=false;yes.disabled=false;no.disabled=false;}
+ }
+ $("#keyResumeYes").addEventListener("click",acceptKeyResume);
  $("#closeUsernameSetup").addEventListener("click",closeUsernameSetup);
   document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#usernameSetupModal").hidden)closeUsernameSetup();else if(!modal.hidden)closeAuth();else closeAccountDropdown();}});
  function internalAuthEmail(username){return username.toLowerCase()+"@users.vantage.invalid"}
@@ -1234,7 +1269,29 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   return (lang==="tr"?"Supabase hatası: ":"Supabase error: ")+raw;
  }
 
- let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,lastKnownAuthUser=null,lastAccessToken="",accessUiInitialized=false,renderedAuthUserId=null;
+ let adminUsers=[],adminVerified=false,adminBusy=false,adminTarget=null,adminAction=null,adminLogs=[],adminMaintenanceEnabled=false,adminMaintenanceBusy=false,maintenanceStatusKnown=false,accountBanActive=false,accountBanLoginBlocked=false,activeAccountBanData=null,maintenanceStatusBusy=false,maintenanceStatusPending=false,maintenanceAdminCodeBuffer="",pendingAuthUser=null,lastKnownAuthUser=null,lastAccessToken="",accessUiInitialized=false,renderedAuthUserId=null,keyResumePromptActive=false,keyResumeBusy=false;
+ const ACCESS_LOCK_STORAGE_KEY="vantage_access_lock";
+ function readPersistedAccessLock(){
+  try{
+   const raw=localStorage.getItem(ACCESS_LOCK_STORAGE_KEY)||sessionStorage.getItem(ACCESS_LOCK_STORAGE_KEY);
+   if(!raw)return null;
+   const value=JSON.parse(raw);
+   return value&&["banned","ip","kicked","membership","key-paused","key-resumed"].includes(value.type)?value:null;
+  }catch{return null;}
+ }
+ function persistAccessLock(value,userId){
+  if(!value){clearPersistedAccessLock();return;}
+  const lock={type:value.type||"banned",reason:String(value.reason||"").slice(0,500),bannedUntil:String(value.bannedUntil||""),userId:userId||value.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||currentAuthUser?.id||""};
+  try{localStorage.setItem(ACCESS_LOCK_STORAGE_KEY,JSON.stringify(lock));}catch{try{sessionStorage.setItem(ACCESS_LOCK_STORAGE_KEY,JSON.stringify(lock));}catch{}}
+ }
+ function clearPersistedAccessLock(){
+  try{localStorage.removeItem(ACCESS_LOCK_STORAGE_KEY);}catch{}
+  try{sessionStorage.removeItem(ACCESS_LOCK_STORAGE_KEY);}catch{}
+ }
+ function setAuthGateRequired(required){
+  document.body.classList.toggle("auth-required",!!required);
+  const gate=$("#authGateScreen");if(gate)gate.hidden=!required;
+ }
  window.__vantageAccessVerified=false;window.__vantageBanLocked=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1248,16 +1305,22 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   window.__vantageBanLocked=accountBanActive;
   document.body.classList.toggle("account-banned",accountBanActive);
   $("#accountBanScreen").hidden=!accountBanActive;
-  if(!accountBanActive)return;
+  if(!accountBanActive){clearPersistedAccessLock();keyResumePromptActive=false;return;}
+  persistAccessLock(ban);
   document.body.classList.remove("maintenance-checking","maintenance-active");
   $("#maintenanceScreen").hidden=true;
   const ipBan=ban.type==="ip",membershipBan=ban.type==="membership",kicked=ban.type==="kicked";
+  const keyPaused=ban.type==="key-paused",keyResumed=ban.type==="key-resumed";
   const loginButton=$("#accountBanLogin");loginButton.hidden=!kicked;loginButton.textContent=lang==="tr"?"Giriş yap":"Sign in";
-  $("#accountBanStatus").textContent=membershipBan?(lang==="tr"?"ÜYELİK SÜRESİ DOLDU":"MEMBERSHIP EXPIRED"):ipBan?(lang==="tr"?"AĞ ERİŞİMİ ENGELLENDİ":"NETWORK ACCESS BLOCKED"):kicked?(lang==="tr"?"OTURUM SONLANDIRILDI":"SESSION REVOKED"):(lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED");
-  $("#accountBanTitle").textContent=membershipBan?(lang==="tr"?"Üyelik süren doldu":"Your membership has expired"):ipBan?(lang==="tr"?"Bu IP adresi banlandı":"This IP address is banned"):kicked?(lang==="tr"?"Hesabından çıkarıldın":"You were signed out"):(lang==="tr"?"Hesabın banlandı":"Your account is banned");
-  $("#accountBanMessage").textContent=membershipBan?(lang==="tr"?"VANTAGE üyelik süren doldu. Erişim için admin ile iletişime geç.":"Your VANTAGE membership expired. Contact an admin to restore access."):ipBan?(lang==="tr"?"Bu internet bağlantısından VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar erişim kapalı kalır.":"This network connection cannot access VANTAGE until the ban is lifted or expires."):kicked?(lang==="tr"?"Yönetici aktif oturumunu sonlandırdı. Yeniden giriş yapabilirsin.":"An administrator ended your active session. You can sign in again."):(lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.");
+  $("#keyResumeBar").hidden=!keyResumed||keyResumePromptActive;
+  $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi · Hesabına bağlan":"KEY reactivated · Connect your account";
+  $("#keyResumeModal").hidden=!keyResumed||!keyResumePromptActive;
+  $(".account-ban-details",$("#accountBanScreen")).hidden=keyPaused||keyResumed;
+  $("#accountBanStatus").textContent=keyPaused?(lang==="tr"?"KEY YÖNETİCİ TARAFINDAN DURDURULDU":"KEY PAUSED BY ADMIN"):keyResumed?(lang==="tr"?"KEY YENİDEN ETKİNLEŞTİRİLDİ":"KEY REACTIVATED"):membershipBan?(lang==="tr"?"ÜYELİK SÜRESİ DOLDU":"MEMBERSHIP EXPIRED"):ipBan?(lang==="tr"?"AĞ ERİŞİMİ ENGELLENDİ":"NETWORK ACCESS BLOCKED"):kicked?(lang==="tr"?"OTURUM SONLANDIRILDI":"SESSION REVOKED"):(lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED");
+  $("#accountBanTitle").textContent=keyPaused?(lang==="tr"?"KEY'in admin tarafından durduruldu":"Your KEY was paused by an admin"):keyResumed?(lang==="tr"?"KEY'in yeniden etkinleştirildi":"Your KEY has been reactivated"):membershipBan?(lang==="tr"?"Üyelik süren doldu":"Your membership has expired"):ipBan?(lang==="tr"?"Bu IP adresi banlandı":"This IP address is banned"):kicked?(lang==="tr"?"Hesabından çıkarıldın":"You were signed out"):(lang==="tr"?"Hesabın banlandı":"Your account is banned");
+  $("#accountBanMessage").textContent=keyPaused?(lang==="tr"?"Yönetici KEY'ini yeniden etkinleştirene kadar hesabına erişemezsin.":"Your account stays locked until an administrator reactivates your KEY."):keyResumed?(lang==="tr"?"KEY'in yeniden kullanıma açıldı. Hesabına bağlanmak için üstteki düğmeyi kullan.":"Your KEY is active again. Use the button above to reconnect your account."):membershipBan?(lang==="tr"?"VANTAGE üyelik süren doldu. Erişim için admin ile iletişime geç.":"Your VANTAGE membership expired. Contact an admin to restore access."):ipBan?(lang==="tr"?"Bu internet bağlantısından VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar erişim kapalı kalır.":"This network connection cannot access VANTAGE until the ban is lifted or expires."):kicked?(lang==="tr"?"Yönetici aktif oturumunu sonlandırdı. Siteye yeniden erişmek için giriş yap.":"An administrator ended your active session. Sign in to access the site again."):(lang==="tr"?"Bu hesapla VANTAGE'a erişemezsin. Ban kaldırılana veya süresi dolana kadar siteye giriş yapamazsın.":"This account cannot access VANTAGE until the ban is lifted or expires.");
   $("#accountBanReasonLabel").textContent=lang==="tr"?"Sebep":"Reason";
-  $("#accountBanReason").textContent=ban.reason|| (lang==="tr"?"Belirtilmedi":"Not specified");
+  $("#accountBanReason").textContent=ban.reason||(keyPaused?(lang==="tr"?"KEY yönetici tarafından geçici olarak durduruldu":"KEY temporarily paused by an administrator"):(lang==="tr"?"Belirtilmedi":"Not specified"));
   $("#accountBanUntilLabel").textContent=lang==="tr"?"Bitiş":"Ends";
   $("#accountBanUntil").textContent=ban.bannedUntil?new Date(ban.bannedUntil).toLocaleString(lang==="tr"?"tr-TR":"en-US"):(lang==="tr"?"Süresiz":"Indefinite");
  }
@@ -1284,44 +1347,80 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(!lastKnownAuthUser&&/^[0-9a-f-]{36}$/i.test(userId))lastKnownAuthUser={id:userId,user_metadata:{username:sessionStorage.getItem("vantage_last_username")||""}};
   }catch{}
  }
- async function refreshAccountBanStatus(){
+ async function refreshAccountBanStatus(acceptKeyResume=false){
   if(!supabaseClient)return;
   rememberAccessSession(null);
   const checkUser=pendingAuthUser||lastKnownAuthUser;
-  if(!lastAccessToken||!checkUser?.id)return;
+  if(!lastAccessToken||!checkUser?.id){
+   const storedLock=readPersistedAccessLock();
+   if(storedLock)renderAccountBanScreen(storedLock);else setAuthGateRequired(true);
+   return;
+  }
   try{
    const {data:access,error}=await supabaseClient.functions.invoke("account-access",{
     body:{action:"check"},
     headers:{Authorization:"Bearer "+lastAccessToken}
    });
-   if(error){debugLog("warn","account-access:check-failed",{userId:checkUser.id,message:error.message,status:error.context?.status||error.status||null});return;}
+   if(error){
+    debugLog("warn","account-access:check-failed",{userId:checkUser.id,message:error.message,status:error.context?.status||error.status||null});
+    if(accountBanActive)renderAccountBanScreen(activeAccountBanData);else setAuthGateRequired(true);
+    return;
+   }
+   const storedLock=readPersistedAccessLock();
+   if(storedLock?.userId&&storedLock.userId!==checkUser.id)clearPersistedAccessLock();
    if(access?.status==="banned"){
-    renderAccountBanScreen({reason:access.reason||"",bannedUntil:access.banned_until||""});
+    renderAccountBanScreen({type:"banned",reason:access.reason||"",bannedUntil:access.banned_until||"",userId:checkUser.id});
     debugLog("warn","account-access:banned",{userId:checkUser.id,bannedUntil:access.banned_until||null});
     return;
    }
    if(access?.status==="kicked"){
     if(!accountBanActive||activeAccountBanData?.type!=="kicked"){
-     renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:""});
+     renderAccountBanScreen({type:"kicked",reason:"",bannedUntil:"",userId:checkUser.id});
      pendingAuthUser=null;lastAccessToken="";lastKnownAuthUser=null;
      try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
      await supabaseClient.auth.signOut().catch(()=>{});
     }
     return;
    }
+   if(access?.status==="paused"){
+    if(activeAccountBanData?.type!=="key-paused")renderAccountBanScreen({type:"key-paused",reason:"",bannedUntil:"",userId:checkUser.id});
+    else persistAccessLock({type:"key-paused",userId:checkUser.id},checkUser.id);
+    return;
+   }
    if(access?.status==="expired"||access?.status==="revoked"){
-    if(!accountBanActive){
-     renderAccountBanScreen({type:"membership",reason:"",bannedUntil:""});
+    if(!accountBanActive||activeAccountBanData?.type!=="membership"){
+     renderAccountBanScreen({type:"membership",reason:"",bannedUntil:"",userId:checkUser.id});
      pendingAuthUser=null;
      await supabaseClient.auth.signOut().catch(()=>{});
     }
     return;
    }
-   if(accountBanActive&&activeAccountBanData?.type!=="kicked"&&["active","legacy","admin","clear"].includes(access?.status)){
-    renderAccountBanScreen(null);
-    debugLog("info","account-access:ban-cleared",{userId:checkUser.id});
+   if(["active","legacy","admin","clear"].includes(access?.status)){
+    const lock=readPersistedAccessLock();
+    if(lock?.type==="key-paused"){
+     const resumed={type:"key-resumed",reason:"",bannedUntil:"",userId:checkUser.id};
+     keyResumePromptActive=true;
+     renderAccountBanScreen(resumed);
+     return;
+    }
+    if(lock?.type==="key-resumed"&&!acceptKeyResume){
+     keyResumePromptActive=false;
+     renderAccountBanScreen(lock);
+     return;
+    }
+    if(lock&&lock.userId&&lock.userId!==checkUser.id)clearPersistedAccessLock();
+    if(accountBanActive||readPersistedAccessLock())renderAccountBanScreen(null);
+    setAuthGateRequired(false);
+    const verifiedUser=pendingAuthUser||lastKnownAuthUser||checkUser;
+    if(!accessUiInitialized||renderedAuthUserId!==verifiedUser?.id){
+     accessUiInitialized=true;renderedAuthUserId=verifiedUser?.id||null;updateAuthUI(verifiedUser);
+    }
+    if(acceptKeyResume)notify(lang==="tr"?"Hesabına yeniden bağlandın.":"Your account is connected again.");
    }
-  }catch(error){debugLog("warn","account-access:check-exception",{userId:checkUser.id,message:String(error?.message||error)});}
+  }catch(error){
+   debugLog("warn","account-access:check-exception",{userId:checkUser.id,message:String(error?.message||error)});
+   if(accountBanActive)renderAccountBanScreen(activeAccountBanData);else setAuthGateRequired(true);
+  }
  }
  async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);await refreshAccountBanStatus();}catch(error){debugLog("warn","site-status:refresh-failed",{message:String(error?.message||error)});}}
  function startMaintenanceRealtime(){if(!supabaseClient||window.__vantageMaintenanceChannel)return;window.__vantageMaintenanceChannel=supabaseClient.channel("vantage-global-maintenance").on("postgres_changes",{event:"UPDATE",schema:"public",table:"site_settings",filter:"id=eq.global"},payload=>{const enabled=payload.new?.maintenance_enabled;if(typeof enabled==="boolean")applyMaintenanceStatus(enabled);}).subscribe();}
@@ -1843,5 +1942,7 @@ async function vantageAdminKeyModal(){
   setInterval(()=>{if(pendingAuthUser&&!accountBanActive)refreshSiteStatus();},60000);
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
+ const restoredAccessLock=readPersistedAccessLock();
+ if(restoredAccessLock)renderAccountBanScreen(restoredAccessLock);else setAuthGateRequired(true);
 
 })();
