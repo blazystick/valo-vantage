@@ -1382,7 +1382,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    $("#adminKeysBody").innerHTML=keys.map(k=>{
     const status=k.status==="unused"?"Kullanılmadı":k.status==="used"?"Kullanıldı":k.status==="expired"?"Süresi doldu":k.status==="paused"?"Durduruldu":"İptal";
     const linked=k.linkedUsername?adminEsc(k.linkedUsername):"—";
-    const end=k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
+    const end=k.unlimited?"Sınırsız":k.expires_at?adminEsc(adminDateTime(k.expires_at)):"İlk kullanımda başlar";
     const actions=k.revoked_at?"<span>—</span>":'<button data-key-toggle="'+adminEsc(k.id)+'" data-paused="'+String(k.is_paused===true)+'">'+(k.is_paused?"Devam ettir":"Durdur")+'</button><button data-key-duration="'+adminEsc(k.id)+'">Süre</button><button data-key-logs="'+adminEsc(k.id)+'">Loglar</button><button class="danger" data-key-delete="'+adminEsc(k.id)+'">Sil</button>';
     return '<tr><td><b>'+adminEsc(k.key_prefix)+'…'+adminEsc(k.key_suffix)+'</b></td><td>'+status+'</td><td>'+linked+'</td><td>'+adminEsc(adminRemaining(k.expires_at))+'<small>'+end+'</small></td><td>'+adminDateTime(k.created_at)+'</td><td><div class="admin-actions">'+actions+'</div></td></tr>';
    }).join("");
