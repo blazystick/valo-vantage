@@ -356,6 +356,10 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(currentExpiry)) return json({ error: "Current membership expiry is invalid." }, 409);
       const base = seconds > 0 ? Math.max(now, currentExpiry) : currentExpiry;
       const expiresAt = new Date(base + seconds * 1000).toISOString();
+      const startsAt = Date.parse(membership.starts_at);
+      if (!Number.isFinite(startsAt) || Date.parse(expiresAt) <= startsAt) {
+        return json({ error: "Azaltmak istediğin süre üyeliğin başlangıcından daha geriye gidiyor. Daha küçük bir süre gir." }, 409);
+      }
       if (membership) {
         if (membership.access_key_id) {
           const { error: keyUpdateError } = await admin.from("access_keys").update({ expires_at: expiresAt }).eq("id", membership.access_key_id);
