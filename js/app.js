@@ -1436,7 +1436,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   $("#adminTotalCount").textContent=adminUsers.length;$("#adminBannedCount").textContent=adminUsers.filter(u=>u.banned_until&&new Date(u.banned_until)>new Date()).length;$("#adminCount").textContent=adminUsers.filter(u=>u.is_admin).length;
   $("#adminUsersBody").innerHTML=rows.map(u=>{
    const banned=u.banned_until&&new Date(u.banned_until)>new Date(),status=u.is_admin?t("adminAdminStatus"):banned?t("adminBannedStatus"):t("adminActive");
-   const action=u.is_admin?"<span>—</span>":(banned?'<button data-act="ban" data-id="'+adminEsc(u.id)+'">'+t("adminChangeDuration")+'</button><button data-act="unban" data-id="'+adminEsc(u.id)+'">'+t("adminUnban")+'</button>':'<button data-act="ban" data-id="'+adminEsc(u.id)+'">'+t("adminBan")+'</button>')+'<button data-membership="'+adminEsc(u.id)+'">Üyelik süresi ekle</button><button data-device-reset="'+adminEsc(u.id)+'">Cihazı sıfırla</button><button class="danger" data-act="delete" data-id="'+adminEsc(u.id)+'">'+t("adminDelete")+'</button>';
+   const action=u.is_admin?"<span>—</span>":(banned?'<button data-act="ban" data-id="'+adminEsc(u.id)+'">'+t("adminChangeDuration")+'</button><button data-act="unban" data-id="'+adminEsc(u.id)+'">'+t("adminUnban")+'</button>':'<button data-act="ban" data-id="'+adminEsc(u.id)+'">'+t("adminBan")+'</button>')+'<button data-user-key="'+adminEsc(u.id)+'">KEY değiştir</button><button data-membership="'+adminEsc(u.id)+'">Üyelik süresi ekle</button><button data-device-reset="'+adminEsc(u.id)+'">Cihazı sıfırla</button><button class="danger" data-act="delete" data-id="'+adminEsc(u.id)+'">'+t("adminDelete")+'</button>';
    const expiry=banned?'<small class="admin-ban-meta">'+t("adminEndsAt")+': '+adminEsc(adminRemaining(u.banned_until))+'</small>':"";
    const reason=banned&&u.ban_reason?'<small class="admin-ban-meta">'+t("adminReasonLabel")+': '+adminEsc(u.ban_reason)+'</small>':"";
    const multi=u.is_multi_account?'<small class="admin-ban-meta">'+t("adminMultiAccount")+'</small>':"";
@@ -1546,6 +1546,15 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  adminButton.addEventListener("click",showAdmin);document.querySelectorAll("[data-admin-view]").forEach(b=>b.addEventListener("click",()=>setAdminView(b.dataset.adminView)));document.querySelector("#adminLogsRefresh").addEventListener("click",refreshAdminLogs);document.querySelector("#adminUsageRefresh").addEventListener("click",refreshAdminUsage);document.querySelector("#adminBackButton").addEventListener("click",hideAdmin);document.querySelector("#adminRefreshButton").addEventListener("click",refreshAdmin);document.querySelector("#adminMaintenanceToggle").addEventListener("click",toggleAdminMaintenance);document.querySelector("#adminMaintenanceRefresh").addEventListener("click",refreshAdminMaintenance);document.querySelector("#adminSearchInput").addEventListener("input",renderAdminUsers);
  $("#adminUsersBody").addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]");if(b){askAdminAction(b.dataset.act,b.dataset.id);return;}
+  const changeKey=e.target.closest("[data-user-key]");if(changeKey){
+   const duration=prompt("Yeni KEY süresi (örn. 30d, 1mo, 90d):","30d");if(duration===null)return;
+   const durationSeconds=parseKeyDuration(duration);if(!durationSeconds){notify("Süre geçersiz. Örn: 30d, 1mo, 90d");return;}
+   changeKey.disabled=true;try{
+    const result=await keyAdminCall({action:"replace-user-key",userId:changeKey.dataset.userKey,durationSeconds});
+    $("#adminKeyCreatedText").value=(result.keys||[]).map(k=>k.key).join("\n");$("#adminKeyCreated").hidden=false;
+    setAdminView("keys");await refreshAdmin();notify("Yeni KEY oluşturuldu. Şimdi kopyala.");
+   }catch(error){notify(error.message);}finally{changeKey.disabled=false;}return;
+  }
   const grant=e.target.closest("[data-membership]");if(grant){
    const duration=prompt("Üyelik süresi (örn. 30d, 1mo, 90d):","30d");if(duration===null)return;
    const seconds=parseKeyDuration(duration);if(!seconds){notify("Süre geçersiz. Örn: 30d, 1mo, 90d");return;}
