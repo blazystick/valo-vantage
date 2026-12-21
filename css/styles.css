@@ -1344,3 +1344,41 @@ body.account-banned > :not(#accountBanScreen){
 
 
 .admin-modal select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #3b464a;border-radius:5px;background:#101617;color:#f1f4f5;color-scheme:dark;font:12px var(--font);outline:none}.admin-modal select:focus,.admin-modal input:focus{border-color:#b84b59;box-shadow:0 0 0 2px #ff465e22}.admin-modal select option{background:#101617;color:#f1f4f5}#accountBanLogin{margin-top:18px}#accountBanLogin[hidden]{display:none!important}
+
+
+/* Entry gate: the application remains inaccessible until server-side access is verified. */
+body.auth-required{overflow:hidden}
+body.auth-required>:not(#authGateScreen):not(#authModal):not(#usernameSetupModal):not(#accountBanScreen):not(#maintenanceScreen){display:none!important;visibility:hidden!important;pointer-events:none!important}
+#authGateScreen{position:fixed;inset:0;z-index:100010;display:grid;place-items:center;padding:24px;background:#101112;color:#f1f1ee}
+#authGateScreen[hidden]{display:none!important}
+.auth-gate-language-wrap{position:fixed;top:20px;right:22px;z-index:100012}
+#authGateLanguageSelect{min-height:34px;padding:0 10px;border:1px solid #343b3e;border-radius:5px;background:#171a1c;color:#d9dedd;font:500 12px "DM Sans",sans-serif;cursor:pointer}
+.auth-gate-card{width:min(100%,470px);padding:40px 34px;text-align:center;border:1px solid #303638;border-radius:8px;background:#171a1c}
+.auth-gate-mark{height:38px;display:flex;align-items:center;justify-content:center;gap:6px;margin:30px 0 20px}
+.auth-gate-mark span{display:block;width:5px;height:22px;background:#ff4655;border-radius:2px}
+.auth-gate-mark span:nth-child(2){height:34px}
+.auth-gate-mark span:nth-child(3){height:15px}
+#authGateTitle{margin:0 0 10px;font-size:24px;letter-spacing:-.5px}
+#authGateMessage{max-width:355px;margin:0 auto;color:#a3aaad;font-size:13px;line-height:1.7}
+.auth-gate-submit{min-height:43px;margin-top:24px;padding:0 26px;border:1px solid #d94350;border-radius:4px;background:#d94350;color:#fff;font:600 12px "DM Sans",sans-serif;cursor:pointer}
+.auth-gate-submit:hover{background:#c83b47}
+body.auth-required>#authModal:not([hidden]),body.auth-required>#usernameSetupModal:not([hidden]){display:grid!important;visibility:visible!important;pointer-events:auto!important;z-index:100030!important}
+
+/* A locked account never exposes the application behind its access screen. */
+body.account-banned>:not(#accountBanScreen):not(#authModal):not(#usernameSetupModal){display:none!important;visibility:hidden!important;pointer-events:none!important}
+body.account-banned>#authModal:not([hidden]),body.account-banned>#usernameSetupModal:not([hidden]){display:grid!important;visibility:visible!important;pointer-events:auto!important;z-index:100040!important}
+#accountBanScreen{z-index:100020}
+.key-resume-bar{position:fixed;top:14px;left:50%;z-index:100023;width:min(620px,calc(100% - 150px));transform:translateX(-50%);text-align:center}
+.key-resume-bar[hidden],#keyResumeModal[hidden]{display:none!important}
+#keyResumeBarButton{width:100%;min-height:40px;padding:8px 18px;border:1px solid rgba(255,70,85,.55);border-radius:5px;background:#1b2022;color:#f0eeee;font:600 12px "DM Sans",sans-serif;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+#keyResumeBarButton:hover{border-color:#ff4655;background:#24292b}
+.key-resume-modal{position:fixed;inset:0;z-index:100030;display:grid;place-items:center;padding:22px;background:rgba(0,0,0,.78)}
+.key-resume-dialog{width:min(100%,430px);padding:30px;border:1px solid #343b3e;border-radius:7px;background:#171a1c;text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.5)}
+.key-resume-dialog h2{margin:20px 0 9px;color:#f1f1ee;font-size:21px;letter-spacing:-.3px}
+.key-resume-dialog p{margin:0;color:#a3aaad;font-size:13px;line-height:1.7}
+.key-resume-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}
+.key-resume-actions button{min-height:39px;padding:0 18px;border:1px solid #454d50;border-radius:4px;font:600 12px "DM Sans",sans-serif;cursor:pointer}
+.key-resume-no{background:#252b2d;color:#d7dddd}
+.key-resume-yes{border-color:#bd3945!important;background:#d94350;color:#fff}
+.key-resume-actions button:disabled{opacity:.55;cursor:wait}
+@media(max-width:520px){.auth-gate-card{padding:32px 22px}#authGateTitle{font-size:21px}.key-resume-bar{top:64px;width:calc(100% - 28px)}.key-resume-dialog{padding:24px 20px}.key-resume-actions{display:grid;grid-template-columns:1fr 1fr}}
