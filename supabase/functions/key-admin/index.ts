@@ -193,7 +193,17 @@ Deno.serve(async (req) => {
         if (profileError) return json({ error: "KEY log usernames could not be loaded." }, 503);
         for (const profile of profiles || []) names.set(profile.id, profile.username || "Unknown");
       }
-      return json({ logs: (logs || []).map((x: any) => ({ ...x, actor_username: names.get(x.actor_user_id) || "Admin/system", target_username: names.get(x.target_user_id) || "—" })) });
+      const { data: auditLogs, error: auditError } = await admin.from("admin_audit_logs").select("id,admin_id,target_user_id,action,reason,details,created_at").order("created_at", { ascending: false }).limit(limit);
+      if (auditError) return json({ error: "Admin activity could not be loaded." }, 503);
+      const auditIds = [...new Set((auditLogs || []).flatMap((x: any) => [x.admin_id, x.target_user_id]).filter(Boolean))];
+      if (auditIds.length) {
+        const { data: auditProfiles, error: auditProfileError } = await admin.from("profiles").select("id,username").in("id", auditIds);
+        if (auditProfileError) return json({ error: "Admin log usernames could not be loaded." }, 503);
+        for (const profile of auditProfiles || []) names.set(profile.id, profile.username || "Unknown");
+      }
+      const keyEntries = (logs || []).map((x: any) => ({ ...x, actor_username: names.get(x.actor_user_id) || "Admin/system", target_username: names.get(x.target_user_id) || "—", source: "key" }));
+      const adminEntries = (auditLogs || []).map((x: any) => ({ ...x, actor_user_id: x.admin_id, actor_username: names.get(x.admin_id) || "Admin/system", target_username: names.get(x.target_user_id) || "—", details: { ...(x.details || {}), reason: x.reason }, source: "admin" }));
+      return json({ logs: [...keyEntries, ...adminEntries].sort((a: any, b: any) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, limit) });
     }
 
     if (action === "logs") {
