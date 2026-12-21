@@ -578,6 +578,17 @@ Deno.serve(async (req) => {
     if (targetRoleError) return json({ error: "Target account permissions could not be checked." }, 500);
     if (targetAdmin) return json({ error: "Admin accounts cannot be banned or deleted from this panel." }, 403);
 
+    if (action === "kick") {
+      const { data: removed, error } = await adminClient.rpc("kick_vantage_user_sessions", { p_user_id: targetUserId });
+      if (error) return json({ error: "Account sessions could not be revoked: " + error.message }, 503);
+      const { error: logError } = await adminClient.from("admin_audit_logs").insert({
+        admin_id: authData.user.id, target_user_id: targetUserId, action: "kick",
+        reason, details: { sessions_revoked: Number(removed) || 0 },
+      });
+      if (logError) return json({ error: "Sessions revoked but audit log could not be saved." }, 503);
+      return json({ success: true, sessions_revoked: Number(removed) || 0 });
+    }
+
     if (action === "ban") {
       const hasDuration = (body.durationMinutes !== undefined && body.durationMinutes !== null)
         || (body.durationHours !== undefined && body.durationHours !== null);
