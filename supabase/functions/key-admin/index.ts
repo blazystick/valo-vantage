@@ -12,8 +12,8 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 
 function randomKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const encoded = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-  return "VNT-" + encoded.toUpperCase();
+  const encoded = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return "VNT-" + encoded;
 }
 async function hashKey(value: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
