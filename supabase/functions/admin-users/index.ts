@@ -579,28 +579,6 @@ Deno.serve(async (req) => {
     if (targetRoleError) return json({ error: "Target account permissions could not be checked." }, 500);
     if (targetAdmin) return json({ error: "Admin accounts cannot be banned or deleted from this panel." }, 403);
 
-    if (action === "kick") {
-      // Write the kick marker first so an already-open browser can lock itself
-      // even though Supabase access JWTs remain valid until their expiry.
-      const { data: kickLog, error: logError } = await adminClient.from("admin_audit_logs").insert({
-        admin_id: authData.user.id, target_user_id: targetUserId, action: "kick",
-        reason, details: { sessions_revoked: 0, pending_revocation: true },
-      }).select("id").single();
-      if (logError || !kickLog) return json({ error: "Kick request could not be recorded: " + (logError?.message || "audit log unavailable") }, 503);
-      const { data: removed, error } = await adminClient.rpc("kick_vantage_user_sessions", { p_user_id: targetUserId });
-      if (error) {
-        await adminClient.from("admin_audit_logs").delete().eq("id", kickLog.id);
-        return json({ error: "Account sessions could not be revoked: " + error.message }, 503);
-      }
-      const { error: updateLogError } = await adminClient.from("admin_audit_logs").update({
-        details: { sessions_revoked: Number(removed) || 0, pending_revocation: false },
-      }).eq("id", kickLog.id);
-      if (updateLogError) {
-        console.error("Kick succeeded but the audit details could not be updated:", updateLogError.message);
-      }
-      return json({ success: true, sessions_revoked: Number(removed) || 0, kicked_at: new Date().toISOString(), auditUpdated: !updateLogError });
-    }
-
     if (action === "ban") {
       const hasDuration = (body.durationMinutes !== undefined && body.durationMinutes !== null)
         || (body.durationHours !== undefined && body.durationHours !== null);
