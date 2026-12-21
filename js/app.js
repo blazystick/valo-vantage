@@ -1374,6 +1374,11 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const seconds=n*(unit==="mo"?30*86400:unit==="d"?86400:unit==="h"?3600:60);
   return Number.isSafeInteger(seconds)&&seconds>=60&&seconds<=315360000?seconds:0;
  }
+async function vantageAdminInputModal(title,message,initial="30d"){
+ const layer=document.createElement("div");layer.className="admin-modal-bg";layer.innerHTML='<form class="admin-modal" role="dialog" aria-modal="true"><small>VANTAGE ADMIN</small><h2></h2><p></p><label>Yeni süre <input type="text" autocomplete="off"></label><div><button type="button" class="admin-quiet">Vazgeç</button><button type="submit" class="admin-primary">Kaydet</button></div></form>';
+ layer.querySelector("h2").textContent=title;layer.querySelector("p").textContent=message;const input=layer.querySelector("input");input.value=initial;document.body.appendChild(layer);input.focus();
+ return await new Promise(resolve=>{const done=v=>{layer.remove();resolve(v);};layer.querySelector(".admin-quiet").onclick=()=>done(null);layer.onclick=e=>{if(e.target===layer)done(null);};layer.querySelector("form").onsubmit=e=>{e.preventDefault();done(input.value);};});
+}
  async function refreshAdminKeys(){
   if(!adminVerified)return;
   $("#adminKeysBody").innerHTML='<tr><td colspan="6">Yükleniyor…</td></tr>';
@@ -1418,7 +1423,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     const pause=button.dataset.paused!=="true";await keyAdminCall({action:pause?"pause":"resume",keyId:id});
     notify(lang==="tr"?(pause?"KEY geçici olarak durduruldu.":"KEY yeniden etkinleştirildi."):(pause?"KEY paused.":"KEY resumed."));await refreshAdminKeys();
    }else if(button.dataset.keyDuration){
-    const value=prompt(lang==="tr"?"Yeni toplam KEY süresi (örn. 14d, 1mo, 6h):":"New total KEY duration (e.g. 14d, 1mo, 6h):","30d");
+    const value=await vantageAdminInputModal("KEY süresini değiştir","Yeni toplam süreyi gir. Örnek: 14d, 1mo, 6h","30d");
     if(value===null)return;const durationSeconds=parseKeyDuration(value);if(!durationSeconds)throw new Error(lang==="tr"?"Geçerli süre gir.":"Enter a valid duration.");
     await keyAdminCall({action:"change-duration",keyId:id,durationSeconds});await refreshAdminKeys();notify(lang==="tr"?"KEY süresi güncellendi.":"KEY duration updated.");
    }else if(button.dataset.keyDelete){
@@ -1558,7 +1563,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  $("#adminUsersBody").addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]");if(b){askAdminAction(b.dataset.act,b.dataset.id);return;}
   const changeKey=e.target.closest("[data-user-key]");if(changeKey){
-   const duration=prompt("Yeni KEY süresi (örn. 30d, 1mo, 90d):","30d");if(duration===null)return;
+   const duration=await vantageAdminInputModal("Kullanıcının KEY’ini değiştir","Yeni KEY süresini gir. Örnek: 30d, 1mo, 90d","30d");if(duration===null)return;
    const durationSeconds=parseKeyDuration(duration);if(!durationSeconds){notify("Süre geçersiz. Örn: 30d, 1mo, 90d");return;}
    changeKey.disabled=true;try{
     const result=await keyAdminCall({action:"replace-user-key",userId:changeKey.dataset.userKey,durationSeconds});
