@@ -11,6 +11,12 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
   status, headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
+async function hmacHex(value: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function hashIp(ip: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
@@ -52,12 +58,12 @@ Deno.serve(async (req) => {
 
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    const username = String(body.username || "");
+    const username = String(body.username || "");\n    const accessKey = String(body.accessKey || "").trim();\n    const deviceId = String(body.deviceId || "");\n    const accessKeySecret = Deno.env.get("ACCESS_KEY_HASH_SECRET") || "";
 
     if (!["login", "register"].includes(action) || !email || !password || !/^[A-Za-z0-9_]{3,20}$/.test(username) || email !== username.toLowerCase() + "@users.vantage.invalid") {
       return json({ error: "Invalid authentication request." }, 400);
     }
-    if (action === "register" && username.toLowerCase() === password.toLowerCase()) {
+    if (action === "register" && (!accessKey || accessKey.length < 20 || !accessKeySecret || accessKeySecret.length < 32)) {\n      return json({ code: "KEY_REQUIRED", error: "Kayıt için geçerli bir VANTAGE KEY girmelisin." }, 400);\n    }\n    if (action === "register" && username.toLowerCase() === password.toLowerCase()) {
       return json({ code: "USERNAME_PASSWORD_MATCH", error: "Kullanıcı adı ve şifre aynı olamaz." }, 400);
     }
     if (action === "register") {
