@@ -199,11 +199,16 @@ Deno.serve(async (req) => {
         if (profileError) return json({ error: "Linked accounts could not be loaded." }, 503);
         for (const profile of profiles || []) usernames.set(profile.id, profile.username || "Unknown");
       }
-      return json({ keys: await Promise.all((data || []).map(async (x: any) => ({
-        (({ key_encrypted, ...safe }: any) => ({ ...safe, key: await decryptKey(key_encrypted, hashSecret), linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
-        unlimited: Number(x.duration_seconds) > 315360000,
-        status: safe.revoked_at ? "revoked" : safe.is_paused ? "paused" : safe.redeemed_by ? (safe.expires_at && Date.parse(safe.expires_at) <= Date.now() ? "expired" : "used") : "unused",
-      })) (x))) });
+      return json({ keys: await Promise.all((data || []).map(async (x: any) => {
+        const { key_encrypted, ...safe } = x;
+        return {
+          ...safe,
+          key: await decryptKey(key_encrypted, hashSecret),
+          linkedUsername: x.redeemed_by ? (usernames.get(x.redeemed_by) || "Unknown") : null,
+          unlimited: Number(x.duration_seconds) > 315360000,
+          status: x.revoked_at ? "revoked" : x.is_paused ? "paused" : x.redeemed_by ? (x.expires_at && Date.parse(x.expires_at) <= Date.now() ? "expired" : "used") : "unused",
+        };
+      })) });
     }
 
     if (action === "all-logs") {
