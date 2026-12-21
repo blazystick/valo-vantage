@@ -108,11 +108,11 @@
  </form></div><div id="announcementAdminList" class="announcement-admin-list"><p>Duyurular yükleniyor...</p></div>
 </div>
 <div class="admin-table-card" id="adminKeysView" hidden>
- <div class="admin-table-head"><div><h2>KEY / Üyelik yönetimi</h2><small>KEY düz metin olarak saklanmaz; oluşturulduğunda bir kez gösterilir.</small></div><button type="button" class="admin-quiet" id="adminKeysRefresh">Yenile</button></div>
+ <div class="admin-table-head"><div><h2 id="adminKeysTitle">KEY / Üyelik yönetimi</h2><small id="adminKeysIntro">KEY düz metin olarak saklanmaz; oluşturulduğunda bir kez gösterilir.</small></div><button type="button" class="admin-quiet" id="adminKeysRefresh">Yenile</button></div>
  <form id="adminKeyCreateForm" class="announcement-editor" style="display:grid;gap:12px">
-  <label>KEY süresi (örn. 30d, 1mo, 90d, 1h, 15m) <input id="adminKeyDuration" type="text" value="30d" required pattern="[0-9]+(m|h|d|mo)"></label>
-  <label>Adet (1-50) <input id="adminKeyCount" type="number" value="1" min="1" max="50" required></label>
-  <label>Admin notu / satış referansı <input id="adminKeyNote" type="text" maxlength="200" placeholder="İsteğe bağlı"></label>
+  <label id="adminKeyDurationLabel">KEY süresi (örn. 30d, 1mo, 90d, 1h, 15m) <input id="adminKeyDuration" type="text" value="30d" required pattern="[0-9]+(m|h|d|mo)"></label>
+  <label id="adminKeyCountLabel">Adet (1-50) <input id="adminKeyCount" type="number" value="1" min="1" max="50" required></label>
+  <label id="adminKeyNoteLabel">Admin notu / satış referansı <input id="adminKeyNote" type="text" maxlength="200" placeholder="İsteğe bağlı"></label>
   <button class="admin-primary" id="adminKeyCreateButton" type="submit">KEY oluştur</button>
  </form>
  <div id="adminKeyCreated" hidden style="margin-top:16px"><p>Bu KEY'leri şimdi kopyala ve güvenli şekilde alıcıya ilet. Sonradan tam KEY tekrar gösterilemez.</p><textarea id="adminKeyCreatedText" rows="6" readonly style="width:100%"></textarea><button type="button" class="admin-primary" id="adminKeyCopyButton">KEY'leri kopyala</button></div>
