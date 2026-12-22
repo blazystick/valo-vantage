@@ -1330,7 +1330,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const keyPaused=ban.type==="key-paused",keyResumed=ban.type==="key-resumed";
   const loginButton=$("#accountBanLogin");loginButton.hidden=!(kicked||keyPaused||keyResumed);loginButton.textContent=lang==="tr"?"Yenile":"Refresh";
   $("#keyResumeBar").hidden=!keyResumed||keyResumePromptActive;
-  $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi · Hesabına bağlan":"KEY reactivated · Connect your account";
+  $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi · Hesabına bağlan":"KEY reactivated · Connect your account";\n  $("#keyResumePromptTitle").textContent=lang==="tr"?"KEY yeniden kullanıma açıldı":"KEY is available again";$("#keyResumePromptMessage").textContent=lang==="tr"?"Hesabına tekrar girmek istiyor musun?":"Would you like to reconnect to your account?";$("#keyResumeNo").textContent=lang==="tr"?"Hayır":"No";$("#keyResumeYes").textContent=lang==="tr"?"Evet":"Yes";
   $("#keyResumeModal").hidden=!keyResumed||!keyResumePromptActive;
   $(".account-ban-details",$("#accountBanScreen")).hidden=keyPaused||keyResumed;
   $("#accountBanStatus").textContent=keyPaused?(lang==="tr"?"KEY YÖNETİCİ TARAFINDAN DURDURULDU":"KEY PAUSED BY ADMIN"):keyResumed?(lang==="tr"?"KEY YENİDEN ETKİNLEŞTİRİLDİ":"KEY REACTIVATED"):membershipBan?(lang==="tr"?"ÜYELİK SÜRESİ DOLDU":"MEMBERSHIP EXPIRED"):ipBan?(lang==="tr"?"AĞ ERİŞİMİ ENGELLENDİ":"NETWORK ACCESS BLOCKED"):kicked?(lang==="tr"?"OTURUM SONLANDIRILDI":"SESSION REVOKED"):(lang==="tr"?"HESAP ERİŞİMİ ENGELLENDİ":"ACCOUNT ACCESS RESTRICTED");
