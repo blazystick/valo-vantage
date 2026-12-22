@@ -1225,7 +1225,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  function setUsernameSetupBusy(busy){authBusy=busy;const button=$("#usernameSetupSubmit");button.disabled=busy;button.textContent=busy?(lang==="tr"?"Bekle...":"Please wait..."):(lang==="tr"?"Devam et":"Continue");}
  document.querySelectorAll("[data-open-auth]").forEach(button=>button.addEventListener("click",()=>openAuth()));
  $("#closeAuth").addEventListener("click",closeAuth);
- $("#accountBanLogin").addEventListener("click",()=>refreshSiteStatus());
+ $("#accountBanLogin").addEventListener("click",async()=>{const type=activeAccountBanData?.type;if(type==="kicked"||type==="banned"){await supabaseClient.auth.signOut().catch(()=>{});pendingAuthUser=null;lastKnownAuthUser=null;lastAccessToken="";try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}clearPersistedAccessLock();renderAccountBanScreen(null);setAuthGateRequired(true);return;}await refreshSiteStatus();});
  $("#authGateLogin").addEventListener("click",()=>openAuth());
  $("#authGateLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
  $("#keyResumeNo").addEventListener("click",()=>{
