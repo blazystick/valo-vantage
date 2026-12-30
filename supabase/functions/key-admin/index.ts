@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { checkAuthSessionActive, readAccountBan } from "../_shared/maintenance.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://blazystick.github.io",
@@ -68,6 +69,12 @@ Deno.serve(async (req) => {
     const auth = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data: authData, error: authError } = await auth.auth.getUser();
     if (authError || !authData.user) return json({ error: "Session invalid." }, 401);
+    const sessionActive = await checkAuthSessionActive(url, authorization, authData.user.id);
+    if (sessionActive === null) return json({ code: "SESSION_STATUS_UNAVAILABLE", error: "Oturum durumu doğrulanamıyor." }, 503);
+    if (!sessionActive) return json({ code: "SESSION_REVOKED", error: "Yönetici oturumu sonlandırıldı. Yeniden giriş yap." }, 401);
+    const banCheck = await readAccountBan(url, authData.user.id);
+    if (banCheck.status === "unavailable") return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Hesap erişimi doğrulanamıyor." }, 503);
+    if (banCheck.status === "banned") return json({ code: "ACCOUNT_BANNED", error: "Bu hesap banlı." }, 403);
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: role, error: roleError } = await admin.from("admin_users").select("user_id").eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
