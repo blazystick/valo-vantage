@@ -29,11 +29,21 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    try {
+      const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+      if (typeof secretKeys.default === "string") serviceRoleKey = secretKeys.default;
+    } catch { /* Fall back to the legacy service-role key. */ }
 
-    if (!supabaseUrl || !supabaseAnonKey || !geminiApiKey) {
+    if (!supabaseUrl || !supabaseAnonKey || !geminiApiKey || !serviceRoleKey) {
       console.error("Coach function is missing required environment variables.");
       return json({ error: "Koç şu anda yapılandırılmamış." }, 503);
     }
+    const serviceHeaders: Record<string, string> = {
+      apikey: serviceRoleKey,
+      ...(!serviceRoleKey.startsWith("sb_secret_") ? { Authorization: "Bearer " + serviceRoleKey } : {}),
+      "Content-Type": "application/json",
+    };
 
     const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
       headers: { "apikey": supabaseAnonKey, "Authorization": authorization },
@@ -76,8 +86,8 @@ Deno.serve(async (req) => {
 
     const limitResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/claim_ai_chat_rate_limit`, {
       method: "POST",
-      headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
-      body: "{}",
+      headers: serviceHeaders,
+      body: JSON.stringify({ p_user_id: user.id }),
       signal: AbortSignal.timeout(10000),
     });
     if (!limitResponse.ok) {
