@@ -388,8 +388,8 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(jobId)) return json({ error: "Analiz numarası geçersiz." }, 400);
       const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_video_analysis_job", {
         method: "POST",
-        headers: { apikey: supabaseKey, Authorization: authorization, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_job_id: jobId }),
+        headers: serviceHeaders,
+        body: JSON.stringify({ p_job_id: jobId, p_user_id: user.id }),
         signal: AbortSignal.timeout(10000),
       });
       if (!claimResponse.ok) return json({ error: "Analiz kilidi alınamadı. Veritabanı migration'ını kontrol et." }, 503);
