@@ -21,9 +21,20 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    try {
+      const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+      if (typeof secretKeys.default === "string") serviceRoleKey = secretKeys.default;
+    } catch { /* Fall back to the legacy service-role key. */ }
     if (!apiKey) return json({ error: "GEMINI_API_KEY secret is not configured." }, 500);
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ") || !supabaseUrl || !supabaseAnonKey) return json({ error: "Please log in first." }, 401);
+    if (!serviceRoleKey) return json({ error: "Secure server RPC credentials are not configured." }, 503);
+    const serviceHeaders: Record<string, string> = {
+      apikey: serviceRoleKey,
+      ...(!serviceRoleKey.startsWith("sb_secret_") ? { Authorization: "Bearer " + serviceRoleKey } : {}),
+      "Content-Type": "application/json",
+    };
     const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseAnonKey, Authorization: authorization } });
     if (!userResponse.ok) return json({ error: "Your session is invalid. Please log in again." }, 401);
     const user = await userResponse.json();
@@ -47,12 +58,23 @@ Deno.serve(async (req) => {
     const action = String(body.action || "");
     const language = body.language === "en" ? "English" : "Turkish";
     const personalityMode = body.personalityMode === "professional" ? "professional" : "friendly";
+    if (action === "expire-analysis") {
+      const key = String(body.idempotencyKey || "");
+      if (!/^[0-9a-f-]{36}$/i.test(key)) return json({ error: "Invalid analysis request ID." }, 400);
+      const expired = await fetch(supabaseUrl + "/rest/v1/rpc/expire_stale_ai_request", {
+        method: "POST", headers: serviceHeaders,
+        body: JSON.stringify({ p_user_id: user.id, p_key: key }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!expired.ok) return json({ error: "Could not release the pending analysis lock." }, 503);
+      return json({ expired: await expired.json() === true });
+    }
     if (!["chat", "analyze-frames", "file-status", "delete-file", "analyze-video", "classify-video", "synthesize-analysis"].includes(action)) return json({ error: "Unsupported AI action." }, 400);
     if (action === "chat") {
       const limitResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_ai_chat_rate_limit", {
         method: "POST",
-        headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
-        body: "{}",
+        headers: serviceHeaders,
+        body: JSON.stringify({ p_user_id: user.id }),
         signal: AbortSignal.timeout(10000),
       });
       if (!limitResponse.ok) {
@@ -114,8 +136,8 @@ Deno.serve(async (req) => {
         try {
           const failed = await fetch(supabaseUrl + "/rest/v1/rpc/fail_ai_request", {
             method: "POST",
-            headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
-            body: JSON.stringify({ p_key: idempotencyKey, p_action: action, p_error: failure }),
+            headers: serviceHeaders,
+            body: JSON.stringify({ p_user_id: user.id, p_key: idempotencyKey, p_action: action, p_error: failure }),
             signal: AbortSignal.timeout(5000),
           });
           if (!failed.ok) console.warn("[VANTAGE][AI] Could not release failed analysis lock:", failed.status);
@@ -130,8 +152,8 @@ Deno.serve(async (req) => {
         }
         const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/claim_ai_request", {
           method: "POST",
-          headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_key: idempotencyKey, p_action: action, p_followup: body.frameReviewStage === "followup" }),
+          headers: serviceHeaders,
+          body: JSON.stringify({ p_user_id: user.id, p_key: idempotencyKey, p_action: action, p_followup: body.frameReviewStage === "followup" }),
           signal: AbortSignal.timeout(10000),
         });
         if (!claimResponse.ok) return json({ error: "Could not secure this analysis request. Please try again." }, 503);
@@ -429,8 +451,8 @@ Deno.serve(async (req) => {
       if (action === "analyze-video" || action === "analyze-frames") {
         const completeResponse = await fetch(supabaseUrl + "/rest/v1/rpc/complete_ai_request", {
           method: "POST",
-          headers: { apikey: supabaseAnonKey, Authorization: authorization, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_key: idempotencyKey, p_action: action, p_response: responsePayload }),
+          headers: serviceHeaders,
+          body: JSON.stringify({ p_user_id: user.id, p_key: idempotencyKey, p_action: action, p_response: responsePayload }),
           signal: AbortSignal.timeout(10000),
         });
         if (!completeResponse.ok || (await completeResponse.json()) !== true) {
