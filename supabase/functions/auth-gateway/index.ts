@@ -206,11 +206,7 @@ Deno.serve(async (req) => {
       return json({ code: "DEVICE_CHALLENGE_EXPIRED", error: "Cihaz doğrulama isteğinin süresi doldu. Yeniden dene." }, 403);
     }
     const expectedMac = await hmacHex("vantage-device-v1:" + challengeTimestamp + ":" + challengeNonce, keySecret);
-    const macBytes = (value: string) => new TextEncoder().encode(value);
-    if (expectedMac.length !== challengeMac.length ||
-        !crypto.subtle.timingSafeEqual) {
-      // Constant-time comparison is implemented below for runtimes without timingSafeEqual.
-    }
+    if (expectedMac.length !== challengeMac.length) return json({ code: "DEVICE_CHALLENGE_INVALID", error: "Cihaz doğrulama isteği geçersiz." }, 403);
     let macDiff = 0;
     for (let i = 0; i < expectedMac.length; i++) macDiff |= expectedMac.charCodeAt(i) ^ (challengeMac.charCodeAt(i) || 0);
     if (macDiff !== 0) return json({ code: "DEVICE_CHALLENGE_INVALID", error: "Cihaz doğrulama isteği geçersiz." }, 403);
