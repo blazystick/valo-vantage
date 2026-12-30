@@ -153,6 +153,8 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (!userId) return json({ error: "Account ID could not be resolved." }, 500);
+
     const { data: adminRecord, error: adminRoleError } = await admin.from("admin_users").select("user_id").eq("user_id", userId).eq("role", "admin").maybeSingle();
     if (adminRoleError) return json({ error: "Account role could not be checked." }, 503);
     const isAdmin = Boolean(adminRecord);
