@@ -170,27 +170,23 @@
   </div>
 </div>
 </section>
-    <nav class="vantage-mode-tabs" aria-label="Analysis category">
-    <button type="button" class="vantage-mode-tab is-active" id="vantageVideoModeTab" aria-pressed="true">VIDEO ANALYSIS</button>
-    <button type="button" class="vantage-mode-tab" id="vantageVrfModeTab" aria-pressed="false">VRF LAB · EXPERIMENTAL</button>
-  </nav>
-  <section class="vrf-lab-panel" id="vrfLabPanel" hidden>
-    <span class="vrf-lab-kicker">ISOLATED EXPERIMENT</span>
-    <h2 id="vrfLabTitle">VRF Laboratuvarı</h2>
-    <p class="vrf-lab-description" id="vrfLabDescription">Bu alan ana video analizinden tamamen ayrıdır. VRF dosyan yalnızca bu tarayıcıda okunur; VANTAGE sunucusuna veya Gemini'ye gönderilmez. Şimdilik dosya yapısını ve tanınabilen oyun olaylarını inceler.</p>
-    <label class="vrf-lab-drop" id="vrfLabDrop" for="vrfLabInput">
-      <strong id="vrfLabChoose">VRF dosyasını seç veya buraya bırak</strong>
-      <small id="vrfLabHint">Yalnızca .vrf dosyaları · Deneysel okuyucu</small>
-      <input type="file" id="vrfLabInput" accept=".vrf,application/octet-stream" hidden>
+    <div class="analysis-category-switch" id="analysisCategorySwitch" role="group" aria-label="Analysis category">
+    <button type="button" class="is-active" data-category="video" aria-pressed="true">VIDEO ANALİZİ</button>
+    <button type="button" data-category="vrf" aria-pressed="false">VRF DENEMESİ</button>
+  </div>
+  <section class="vrf-lab-panel" id="vrfLabPanel" aria-labelledby="vrfLabTitle">
+    <span class="vrf-lab-kicker">EXPERIMENTAL · ISOLATED</span>
+    <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF dosyası inceleme alanı</h2>
+    <p class="vrf-lab-description" id="vrfLabDescription">Bu alan deneysel ve ana video analizinden tamamen ayrıdır. Yüklediğin dosya yalnızca bu tarayıcı sekmesinde okunur; mevcut analizlerine, videolarına veya sohbetlerine dokunulmaz.</p>
+    <p class="vrf-lab-description" id="vrfLabDetails">Dosya yerel olarak incelenir. Hiçbir dosya sunucuya veya Gemini'ye gönderilmez.</p>
+    <label class="vrf-lab-drop" id="vrfLabDrop" for="vrfLabFile">
+      <strong id="vrfLabChoose">Bir .vrf dosyası seç veya buraya sürükle</strong>
+      <small>Yalnızca VRF dosyaları · Deneysel okuyucu</small>
+      <input type="file" id="vrfLabFile" accept=".vrf,application/octet-stream" hidden>
     </label>
-    <div class="vrf-lab-file" id="vrfLabFileName" hidden></div>
-    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite"></p>
-    <div class="vrf-lab-results" id="vrfLabResults" hidden>
-      <h3 id="vrfLabResultsTitle">Dosya tarama sonucu</h3>
-      <div class="vrf-lab-stats" id="vrfLabStats"></div>
-      <div class="vrf-lab-events" id="vrfLabEvents"></div>
-      <div class="vrf-lab-warning"><strong>Zaman alanı adayları:</strong> <span id="vrfLabTimeFields"></span><br>Bu prototip olay işaretlerini sayar; zaman damgası/oyuncu eşleştirmesi henüz doğrulanmış değildir.</div>
-    </div>
+    <div class="vrf-lab-actions"><button type="button" id="vrfLabReset">Temizle</button></div>
+    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite">Henüz VRF dosyası seçilmedi.</p>
+    <div class="vrf-lab-results" id="vrfLabResults" aria-live="polite"></div>
   </section>
   <section class="upload-card">
     <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
