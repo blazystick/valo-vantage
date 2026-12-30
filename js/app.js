@@ -955,7 +955,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const session=chatSessions.find(item=>item.id===chatId);if(session){session.videoArchiveId=id;session.analysis=analysis;saveChatSessions();}
   debugLog("info","local-save:done",{chatId,fileName:file.name,sizeMB:Number((file.size/1048576).toFixed(2)),storage:"IndexedDB"});
  }
- const VIDEO_RETENTION_MS=7*24*60*60*1000;
+ const VIDEO_RETENTION_MS=24*60*60*1000;
  async function cleanupExpiredVideoArchives(){
   try{
    const db=await openVideoDb(),now=Date.now();
@@ -971,7 +971,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Süre dolmuş videolar temizlenemedi."));
    });
    db.close();
-   debugLog("info","local-cleanup:done",{retentionDays:7});
+   debugLog("info","local-cleanup:done",{retentionHours:24});
   }catch(error){debugLog("warn","local-cleanup:error",{message:error?.message||String(error)});}
  }
  async function getVideoArchive(chatId){
