@@ -1,4 +1,4 @@
-import { readAccountBan } from "../_shared/maintenance.ts";
+import { readAccountBan, checkAuthSessionActive } from "../_shared/maintenance.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -38,6 +38,9 @@ Deno.serve(async (req) => {
     });
     const { data: authData, error: authError } = await authClient.auth.getUser();
     if (authError || !authData.user) return json({ error: "Your session is invalid. Please log in again." }, 401);
+    const sessionActive = await checkAuthSessionActive(supabaseUrl, authorization, authData.user.id);
+    if (sessionActive === null) return json({ code: "SESSION_STATUS_UNAVAILABLE", error: "Account session could not be verified." }, 503);
+    if (!sessionActive) return json({ code: "SESSION_REVOKED", error: "Your admin session was ended. Please log in again." }, 401);
     const banCheck = await readAccountBan(supabaseUrl, authData.user.id);
     if (banCheck.status === "unavailable") return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Account access could not be verified." }, 503);
     if (banCheck.status === "banned") return json({ code: "ACCOUNT_BANNED", error: "This account is banned." }, 403);
