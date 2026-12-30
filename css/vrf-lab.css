@@ -1,0 +1,27 @@
+/* Isolated VRF experiment workspace. Does not style or alter the existing video-analysis flow. */
+.analysis-category-switch{display:flex;gap:10px;margin:18px 0 22px;padding:6px;border:1px solid #292b30;border-radius:12px;background:#151619}
+.analysis-category-switch button{flex:1;min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9abb2;font:600 13px inherit;cursor:pointer}
+.analysis-category-switch button.is-active{background:#25272d;border-color:#3b3e46;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.025)}
+.vrf-lab-panel{display:none;margin:0 0 24px;padding:22px;border:1px solid #303238;border-radius:14px;background:#151619}
+.vrf-lab-mode .vrf-lab-panel{display:block}
+.vrf-lab-mode .upload-card,.vrf-lab-mode .review-card,.vrf-lab-mode .chat-card{display:none!important}
+.vrf-lab-heading{margin:0 0 6px;color:#fff;font-size:20px}
+.vrf-lab-description{margin:0 0 18px;color:#a6a8af;font-size:13px;line-height:1.6}
+.vrf-lab-drop{display:flex;min-height:150px;align-items:center;justify-content:center;flex-direction:column;gap:9px;padding:20px;border:1px dashed #555963;border-radius:10px;background:#111214;color:#d7d8dc;text-align:center;cursor:pointer}
+.vrf-lab-drop.is-dragging{border-color:#ff5555;background:#211719}
+.vrf-lab-drop strong{font-size:14px}
+.vrf-lab-drop small{color:#8f929a;font-size:12px}
+.vrf-lab-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.vrf-lab-actions button{min-height:38px;padding:0 14px;border:1px solid #3a3d44;border-radius:8px;background:#24262c;color:#eee;font:600 12px inherit;cursor:pointer}
+.vrf-lab-actions button.primary{border-color:#a83238;background:#a83238;color:#fff}
+.vrf-lab-status{margin:14px 0 0;color:#b9bbc2;font-size:12px;line-height:1.5}
+.vrf-lab-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.vrf-lab-result{min-width:0;padding:12px;border:1px solid #303238;border-radius:9px;background:#101113}
+.vrf-lab-result span{display:block;margin-bottom:5px;color:#858891;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.vrf-lab-result strong{display:block;overflow-wrap:anywhere;color:#eee;font-size:13px;font-weight:600}
+.vrf-lab-event-list{grid-column:1/-1;padding:13px;border:1px solid #303238;border-radius:9px;background:#101113}
+.vrf-lab-event-list h3{margin:0 0 9px;color:#eee;font-size:13px}
+.vrf-lab-event-list ul{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
+.vrf-lab-event-list li{padding:5px 8px;border:1px solid #3b3032;border-radius:6px;background:#1b1517;color:#f1b9bc;font-size:11px}
+.vrf-lab-warning{grid-column:1/-1;margin:0;padding:12px;border-left:3px solid #c58b42;background:#211d17;color:#d9c7a9;font-size:12px;line-height:1.6}
+@media(max-width:600px){.vrf-lab-panel{padding:15px}.vrf-lab-results{grid-template-columns:1fr}.analysis-category-switch{gap:5px}.analysis-category-switch button{font-size:11px}}
