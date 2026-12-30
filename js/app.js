@@ -851,7 +851,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   return lines.join("\n\n")||(lang==="tr"?"Videonu genel oyun alışkanlıkların üzerinden değerlendirelim. Özellikle nişangâh yüksekliğini, açı kontrolünü, çatışmaya giriş şeklini ve pozisyon almanı geliştirmeye odaklan.":"Let’s review your overall gameplay habits, focusing on crosshair placement, angle clearing, fight initiation and positioning.");
  }
   function setChatEnabled(enabled){
-  const ready=!!enabled&&!!currentAuthUser&&!!activeChatId&&!chatBusy;
+  const ready=!!enabled&&!!currentAuthUser&&!!activeChatId&&!pendingChatIds.has(activeChatId);
   $("#chatInput").disabled=!ready;$("#chatForm button").disabled=!ready;
   $("#chatInput").placeholder=ready?t("chatPlaceholder"):t("chatLocked");
   const status=$(".chat-status");if(status){status.querySelector(".status-dot").classList.toggle("muted",!ready);status.querySelector("[data-i18n='notConnected']").textContent=ready?(lang==="tr"?"Gemini çevrimiçi":"Gemini online"):(lang==="tr"?"Analiz bekleniyor":"Waiting for analysis");}
@@ -875,7 +875,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(url)URL.revokeObjectURL(url);url=null;geminiVideoFile=null;
  });
  $("#analyzeButton").addEventListener("click",openAnalysisModeModal);
- let chatSessions=[];let activeChatId=null;let chatBusy=false;let currentVideoChatId=null;
+ let chatSessions=[];let activeChatId=null;const pendingChatIds=new Set();let currentVideoChatId=null;
 
  const VIDEO_DB_NAME="vantage-local-videos",VIDEO_DB_VERSION=4,VIDEO_STORE="archives",PENDING_STORE="pending-analysis";
  function openVideoDb(){
@@ -1084,7 +1084,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  function renderPersonalityMode(){
   const session=activeChat(),mode=session?(session.personalityMode==="professional"?"professional":"friendly"):selectedPersonalityMode;
-  document.querySelectorAll("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!!session&&chatBusy;});
+  document.querySelectorAll("[data-personality]").forEach(button=>{const active=button.dataset.personality===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));button.disabled=!!session&&pendingChatIds.has(session.id);});
  }
  function createChatSession(title){
   if(!currentAuthUser)return null;
@@ -1173,11 +1173,15 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(animate)animateCoachText(content,message);
   return content;
  }
+ function appendChatTypingIndicator(box=$("#chatMessages")){
+  const pending=document.createElement("div");pending.className="chat-typing-indicator";pending.setAttribute("role","status");pending.setAttribute("aria-label",lang==="tr"?"Yanıt hazırlanıyor":"Preparing reply");pending.innerHTML="<span></span><span></span><span></span>";box.append(pending);box.scrollTop=box.scrollHeight;return pending;
+ }
  function renderActiveChat(){
   const box=$("#chatMessages");box.replaceChildren();const session=activeChat();renderPersonalityMode();
   if(!session){const empty=document.createElement("div");empty.className="chat-empty";empty.textContent=lang==="tr"?"Bir şey sormak için mesaj yaz.":"Write a message to get started.";box.append(empty);return;}
   if(!session.messages.length){if(session.analysis)return;const empty=document.createElement("div");empty.className="chat-empty";const p=document.createElement("p");p.textContent=lang==="tr"?"Bir şey sormak için mesaj yaz.":"Write a message to get started.";empty.append(p);box.append(empty);return;}
   session.messages.forEach((m,index)=>addChatMessage(m.role,m.text,false,index===0&&m.role==="model"&&!!session.videoName));
+  if(pendingChatIds.has(session.id))appendChatTypingIndicator(box);
  }
  function renderChatHistory(){
   const list=$("#chatHistoryList");if(!list)return;list.replaceChildren();
@@ -1208,18 +1212,20 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  chatInput.addEventListener("keydown",event=>{
   if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
    event.preventDefault();
-   if(!chatInput.disabled&&!chatBusy)$("#chatForm").requestSubmit();
+   if(!chatInput.disabled)$("#chatForm").requestSubmit();
   }
  });
  chatInput.addEventListener("input",()=>resizeChatInput(chatInput));
  resizeChatInput(chatInput);
  async function sendCoachMessage(e){
-  e.preventDefault();const field=$("#chatInput"),message=field.value.trim();if(!message){notify(t("chatEmpty"));return;}
+  e.preventDefault();
+  const field=$("#chatInput"),message=field.value.trim();
+  if(!message){notify(t("chatEmpty"));return;}
   if(!currentAuthUser){notify(t("chatLogin"));openAuth("login");return;}
-  if(chatBusy)return;
   let session=activeChat();
   if(!session){const id=createChatSession(lang==="tr"?"Yeni sohbet":"New chat");session=chatSessions.find(item=>item.id===id);}
   if(!session){notify(t("chatError"));return;}
+  if(pendingChatIds.has(session.id))return;
   currentVideoChatId=session.id;
   const hasAnalysisTitle=/^(Maç analizi|Match review)\s*[·-]\s*/.test(session.title||"");
   const chatMessages=session.messages.filter((item,index)=>!(index===0&&item.role==="model"&&(!!session.videoName||hasAnalysisTitle)));
@@ -1227,29 +1233,36 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const isFirstMessage=history.length===0&&!session.analysis&&!session.videoName&&(["Yeni sohbet","New chat","Sohbet"].includes(session.title||"")||hasAnalysisTitle);
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
-  chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
-  const pending=document.createElement("div");pending.className="chat-typing-indicator";pending.setAttribute("role","status");pending.setAttribute("aria-label",lang==="tr"?"Yanıt hazırlanıyor":"Preparing reply");
-  pending.innerHTML="<span></span><span></span><span></span>";$("#chatMessages").append(pending);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
+  const attachedVideoMime=geminiVideoFile?.mimeType||"video/mp4";
+  field.value="";resizeChatInput(field);
+  session.messages.push({role:"user",text:message,at:new Date().toISOString()});saveChatSessions();
+  pendingChatIds.add(session.id);
+  renderActiveChat();renderChatHistory();setChatEnabled(true);
   try{
-   debugLog("info","chat:request",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
-   const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message,personalityMode:session.personalityMode==="professional"?"professional":"friendly"},140000);
-   const reply=result.text||"";if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
+   debugLog("info","chat:request",{chatId:session.id,questionLength:message.length,historyCount:history.length,videoAttached:!!attachedVideoUri});
+   const chatStarted=Date.now();
+   const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:attachedVideoMime,history,question:message,personalityMode:session.personalityMode==="professional"?"professional":"friendly"},140000);
+   const reply=result.text||"";
+   if(!reply)throw new Error("Gemini boş yanıt döndürdü.");
    if(isFirstMessage&&typeof result.title==="string"){
     const smartTitle=result.title.replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim().slice(0,48);
     if(smartTitle){session.title=smartTitle;renderChatHistory();}
    }
-   debugLog("info","chat:response",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
-   // Persist the reply before animation so switching chats cannot lose a completed response.
+   debugLog("info","chat:response",{chatId:session.id,elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
    session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
-   pending.remove();
-   if(activeChatId===session.id){
-    const replyContent=addChatMessage("model",reply,false);
-    await animateCoachText(replyContent,reply);
-   }
-  }catch(error){pending.remove();if(activeChatId===session.id)addChatMessage("model",t("chatError")+" "+String(error?.message||""),false);field.value=message;resizeChatInput(field);debugLog("error","chat:error",describeError(error));}
-  finally{chatBusy=false;setChatEnabled(true);field.focus();}
+   pendingChatIds.delete(session.id);
+   if(activeChatId===session.id){renderActiveChat();const last=$("#chatMessages .coach-message:last-child .rich-message");if(last)await animateCoachText(last,reply);}
+  }catch(error){
+   const errorText=t("chatError")+" "+String(error?.message||"");
+   session.messages.push({role:"model",text:errorText,at:new Date().toISOString()});saveChatSessions();
+   pendingChatIds.delete(session.id);
+   if(activeChatId===session.id)renderActiveChat();
+   debugLog("error","chat:error",describeError(error));
+  }finally{
+   pendingChatIds.delete(session.id);renderChatHistory();setChatEnabled(true);
+   if(activeChatId===session.id)field.focus();
+  }
  }
- $("#chatForm").addEventListener("submit",sendCoachMessage);
 
  function setAuthMode(){authMode="login";authKeyValidated=false;$("#authTitle").textContent=lang==="tr"?"Giriş yap":"Sign in";$("#authDescription").textContent=lang==="tr"?"Önce VANTAGE KEY'ini gir.":"Enter your VANTAGE KEY first.";$("#authSubmit").textContent=lang==="tr"?"KEY doğrula":"Verify KEY";$("#authAccessKey").hidden=false;$("#authAccessKey").required=true;$("#authAccessKeyLabel").hidden=false;$("#authUsername").hidden=true;$("#authUsernameLabel").hidden=true;$("#authUsername").required=false;}
  function resetPendingAccess(){pendingAccessKey="";pendingKeyUsed=false;pendingKeyUsername="";authKeyValidated=false;const setupInput=$("#usernameSetupInput");if(setupInput)setupInput.readOnly=false;}
