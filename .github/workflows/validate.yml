@@ -21,4 +21,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
-        run: deno check --no-lock supabase/functions/admin-users/index.ts supabase/functions/ai-coach/index.ts supabase/functions/auth-gateway/index.ts supabase/functions/coach-chat/index.ts supabase/functions/video-analysis/index.ts
+        run: deno check --no-lock supabase/functions/account-access/index.ts supabase/functions/admin-users/index.ts supabase/functions/ai-coach/index.ts supabase/functions/analysis-log/index.ts supabase/functions/auth-gateway/index.ts supabase/functions/coach-chat/index.ts supabase/functions/key-admin/index.ts supabase/functions/site-status/index.ts supabase/functions/video-analysis/index.ts
