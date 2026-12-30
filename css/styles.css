@@ -1365,7 +1365,7 @@ body.auth-required>:not(#authGateScreen):not(#authModal):not(#usernameSetupModal
 body.auth-required>#authModal:not([hidden]),body.auth-required>#usernameSetupModal:not([hidden]){display:grid!important;visibility:visible!important;pointer-events:auto!important;z-index:100030!important}
 
 /* A locked account never exposes the application behind its access screen. */
-body.account-banned>:not(#accountBanScreen):not(#authModal):not(#usernameSetupModal){display:none!important;visibility:hidden!important;pointer-events:none!important}
+body.account-banned>:not(#accountBanScreen):not(#authModal):not(#usernameSetupModal):not(#keyResumeBar):not(#keyResumeModal){display:none!important;visibility:hidden!important;pointer-events:none!important}
 body.account-banned>#authModal:not([hidden]),body.account-banned>#usernameSetupModal:not([hidden]){display:grid!important;visibility:visible!important;pointer-events:auto!important;z-index:100040!important}
 #accountBanScreen{z-index:100020}
 .key-resume-bar{position:fixed;top:14px;left:50%;z-index:100023;width:min(620px,calc(100% - 150px));transform:translateX(-50%);text-align:center}
