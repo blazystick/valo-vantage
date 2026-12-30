@@ -728,11 +728,39 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    debugLog("info","video:analysis-finished",{elapsedMs:Date.now()-started,sourceDurationSeconds:selectedVideoDuration,selectedDurationSeconds:Number(selectedSeconds.toFixed(2)),selectedSegments:videoSegments.length,mistakeCount:result.analysis.mistakes?.length||0});
    return result;
  }
+ function waitForAnalysisPageVisible(){
+  if(!document.hidden)return Promise.resolve();
+  return new Promise(resolve=>{
+   const onVisibilityChange=()=>{
+    if(document.hidden)return;
+    document.removeEventListener("visibilitychange",onVisibilityChange);
+    resolve();
+   };
+   document.addEventListener("visibilitychange",onVisibilityChange);
+  });
+ }
+ function waitForAnalysisPoll(delayMs){
+  return new Promise(resolve=>{
+   let finished=false;
+   const finish=()=>{
+    if(finished)return;
+    finished=true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange",onVisibilityChange);
+    resolve();
+   };
+   const onVisibilityChange=()=>{if(!document.hidden)finish();};
+   const timer=setTimeout(finish,delayMs);
+   document.addEventListener("visibilitychange",onVisibilityChange);
+  });
+ }
  async function waitForGeminiVideo(file){
-  const started=Date.now();debugLog("info","gemini:processing",{fileName:file.name,maxAttempts:100,initialPollIntervalMs:1500});
+  const started=Date.now();debugLog("info","gemini:processing",{fileName:file.name,maxAttempts:100,initialPollIntervalMs:1500,backgroundAware:true});
   for(let attempt=0;attempt<100;attempt++){
+   // Browser background-tab timer throttling must not consume the polling attempts.
+   await waitForAnalysisPageVisible();
    const result=await callAiCoach({action:"file-status",name:file.name},30000),current=result.file||{};
-   debugLog("info","gemini:status",{attempt:attempt+1,state:current.state||"unknown",elapsedMs:Date.now()-started});
+   debugLog("info","gemini:status",{attempt:attempt+1,state:current.state||"unknown",elapsedMs:Date.now()-started,visibility:document.hidden?"hidden":"visible"});
    if(current.state==="ACTIVE"){debugLog("info","gemini:ready",{elapsedMs:Date.now()-started});return current;}
    if(current.state==="FAILED"){
     const detail=current.error?.message||current.error?.details||"Gemini dosyayı işleyemedi.";
@@ -741,7 +769,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    }
    const preparingMessage=lang==="tr"?"Yapay zekâ videonu analiz için hazırlıyor...":"Preparing your video for AI analysis...";
    $("#analyzeButton").textContent=preparingMessage;$("#momentsStatus").textContent=preparingMessage;$("#momentsStatus").hidden=false;
-   await new Promise(resolve=>setTimeout(resolve,attempt<10?1500:attempt<30?2500:4000));
+   await waitForAnalysisPoll(attempt<10?1500:attempt<30?2500:4000);
   }
   throw new Error("Gemini videoyu hazırlamak için bekledi ancak işlem tamamlanmadı. Biraz sonra tekrar deneyebilirsin.");
  }
