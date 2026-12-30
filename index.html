@@ -27,6 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=key-resume-login-gate-v3">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
+<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-lab-prototype-v1">
 <link rel="stylesheet" href="css/vrf-lab.css?v=vrf-lab-2">
 </head>
 <body class="auth-required">
@@ -169,6 +170,28 @@
   </div>
 </div>
 </section>
+    <nav class="vantage-mode-tabs" aria-label="Analysis category">
+    <button type="button" class="vantage-mode-tab is-active" id="vantageVideoModeTab" aria-pressed="true">VIDEO ANALYSIS</button>
+    <button type="button" class="vantage-mode-tab" id="vantageVrfModeTab" aria-pressed="false">VRF LAB · EXPERIMENTAL</button>
+  </nav>
+  <section class="vrf-lab-panel" id="vrfLabPanel" hidden>
+    <span class="vrf-lab-kicker">ISOLATED EXPERIMENT</span>
+    <h2 id="vrfLabTitle">VRF Laboratuvarı</h2>
+    <p class="vrf-lab-description" id="vrfLabDescription">Bu alan ana video analizinden tamamen ayrıdır. VRF dosyan yalnızca bu tarayıcıda okunur; VANTAGE sunucusuna veya Gemini'ye gönderilmez. Şimdilik dosya yapısını ve tanınabilen oyun olaylarını inceler.</p>
+    <label class="vrf-lab-drop" id="vrfLabDrop" for="vrfLabInput">
+      <strong id="vrfLabChoose">VRF dosyasını seç veya buraya bırak</strong>
+      <small id="vrfLabHint">Yalnızca .vrf dosyaları · Deneysel okuyucu</small>
+      <input type="file" id="vrfLabInput" accept=".vrf,application/octet-stream" hidden>
+    </label>
+    <div class="vrf-lab-file" id="vrfLabFileName" hidden></div>
+    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite"></p>
+    <div class="vrf-lab-results" id="vrfLabResults" hidden>
+      <h3 id="vrfLabResultsTitle">Dosya tarama sonucu</h3>
+      <div class="vrf-lab-stats" id="vrfLabStats"></div>
+      <div class="vrf-lab-events" id="vrfLabEvents"></div>
+      <div class="vrf-lab-warning"><strong>Zaman alanı adayları:</strong> <span id="vrfLabTimeFields"></span><br>Bu prototip olay işaretlerini sayar; zaman damgası/oyuncu eşleştirmesi henüz doğrulanmış değildir.</div>
+    </div>
+  </section>
   <section class="upload-card">
     <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
     
@@ -321,6 +344,7 @@
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/app.js?v=detailed-status-key-resume-v3" defer></script>
+<script src="js/vrf-lab.js?v=vrf-lab-prototype-v1" defer></script>
 <script src="js/vrf-lab.js?v=vrf-lab-2" defer></script>
 </body>
 </html>
