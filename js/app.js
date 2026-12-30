@@ -1617,7 +1617,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"device-challenge"}});
    if(error||!data?.challenge)throw new Error(lang==="tr"?"Güvenli cihaz doğrulaması başlatılamadı.":"Could not start secure device verification.");
    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.privateKey,new TextEncoder().encode(data.challenge));
-   const deviceSignature=btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+   const deviceSignature=btoa(String.fromCharCode(...new Uint8Array(signature))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
    return {deviceId:getVantageDeviceId(),devicePublicKey:identity.publicKey,deviceChallenge:data.challenge,deviceSignature};
   }finally{db.close();}
  }
