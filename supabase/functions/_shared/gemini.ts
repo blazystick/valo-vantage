@@ -64,7 +64,8 @@ export async function generateContentWithFreeFallback(
       break;
     }
     // Give the primary video model the full remaining request window. A short per-model timeout
-    // caused detailed video analysis to time out, then left too little time for fallback models.\n    const modelTimeoutMs = remainingMs;
+    // caused detailed video analysis to time out, then left too little time for fallback models.
+    const modelTimeoutMs = remainingMs;
     try {
       const response = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
