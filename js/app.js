@@ -1231,8 +1231,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  $("#authGateLogin").addEventListener("click",()=>openAuth());
  $("#authGateLanguageSelect").addEventListener("change",e=>setLanguage(e.target.value));
  $("#keyResumeNo").addEventListener("click",()=>{
-  keyResumePromptActive=false;
-  renderAccountBanScreen({type:"key-resumed",userId:activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||""});
+  showKeyResumeLoginGate(activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||"");
  });
  $("#keyResumeBarButton").addEventListener("click",()=>{
   keyResumePromptActive=true;
@@ -1367,6 +1366,12 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(!lastKnownAuthUser&&/^[0-9a-f-]{36}$/i.test(userId))lastKnownAuthUser={id:userId,user_metadata:{username:sessionStorage.getItem("vantage_last_username")||""}};
   }catch{}
  }
+ function showKeyResumeLoginGate(userId){
+  const resumed={type:"key-resumed",reason:"",bannedUntil:"",userId:userId||activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||""};
+  keyResumePromptActive=false;renderAccountBanScreen(resumed);
+  document.body.classList.remove("account-banned");accountBanActive=false;window.__vantageBanLocked=false;$("#accountBanScreen").hidden=true;
+  setAuthGateRequired(true);
+ }
  async function refreshAccountBanStatus(acceptKeyResume=false){
   if(!supabaseClient)return;
   rememberAccessSession(null);
@@ -1407,13 +1412,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    if(access?.status==="resume_required"){
-    const lock=readPersistedAccessLock();
-    if(lock?.type==="key-resumed"){
-     renderAccountBanScreen(lock);
-    }else{
-     keyResumePromptActive=false;
-     renderAccountBanScreen({type:"key-resumed",reason:"",bannedUntil:"",userId:checkUser.id});
-    }
+    showKeyResumeLoginGate(checkUser.id);
     return;
    }
    if(access?.status==="expired"||access?.status==="revoked"){
@@ -1427,9 +1426,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(["active","legacy","admin","clear"].includes(access?.status)){
     const lock=readPersistedAccessLock();
     if(lock?.type==="key-paused"){
-     const resumed={type:"key-resumed",reason:"",bannedUntil:"",userId:checkUser.id};
-     keyResumePromptActive=false;
-     renderAccountBanScreen(resumed);
+     showKeyResumeLoginGate(checkUser.id);
      return;
     }
     if(lock?.type==="key-resumed"&&!acceptKeyResume){
