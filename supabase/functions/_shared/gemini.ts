@@ -63,6 +63,7 @@ export async function generateContentWithFreeFallback(
       lastError = "Overall Gemini fallback deadline exceeded.";
       break;
     }
+    const modelTimeoutMs = /video/i.test(label) ? Math.min(remainingMs, 85000) : remainingMs;
     try {
       const response = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
@@ -73,7 +74,7 @@ export async function generateContentWithFreeFallback(
             "x-goog-api-key": apiKey,
           },
           body: requestBody,
-          signal: AbortSignal.timeout(remainingMs),
+          signal: AbortSignal.timeout(modelTimeoutMs),
         },
       );
       lastAttemptHadNetworkError = false;
