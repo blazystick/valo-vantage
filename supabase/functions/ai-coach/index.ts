@@ -8,7 +8,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const API = "https://generativelanguage.googleapis.com";
-const AGENTIC_VIDEO_MODEL_ORDER = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"] as const;
+const AGENTIC_VIDEO_MODEL_ORDER = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -295,7 +295,7 @@ Deno.serve(async (req) => {
       const attempt = await generateContentWithFreeFallback(
         apiKey,
         requestBody,
-        130000,
+        135000,
         "ai-coach:" + action,
         action === "analyze-video" ? AGENTIC_VIDEO_MODEL_ORDER : undefined,
       );
