@@ -77,7 +77,9 @@ Deno.serve(async (req) => {
       if (subject) {
         const rejectedTokenBan = await readAccountBan(supabaseUrl, subject);
         if (rejectedTokenBan.status === "banned") {
-          accountBan = { bannedUntil: rejectedTokenBan.bannedUntil, reason: rejectedTokenBan.reason };
+          // The JWT subject has not been authenticated here. Return only a
+          // generic ban marker; do not disclose private reason or expiry data.
+          accountBan = { bannedUntil: "", reason: "" };
           return json({ maintenanceEnabled, isAdmin: false, accountBan, ipBan: null });
         }
         if (rejectedTokenBan.status === "unavailable") return json({ code: "ACCOUNT_STATUS_UNAVAILABLE", error: "Account access could not be verified." }, 503);
