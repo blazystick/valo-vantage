@@ -1348,7 +1348,7 @@ body.account-banned > :not(#accountBanScreen){
 
 /* Entry gate: the application remains inaccessible until server-side access is verified. */
 body.auth-required{overflow:hidden}
-body.auth-required>:not(#authGateScreen):not(#authModal):not(#usernameSetupModal):not(#accountBanScreen):not(#maintenanceScreen){display:none!important;visibility:hidden!important;pointer-events:none!important}
+body.auth-required>:not(#authGateScreen):not(#authModal):not(#usernameSetupModal):not(#accountBanScreen):not(#maintenanceScreen):not(#keyResumeBar):not(#keyResumeModal){display:none!important;visibility:hidden!important;pointer-events:none!important}
 #authGateScreen{position:fixed;inset:0;z-index:100010;display:grid;place-items:center;padding:24px;background:#101112;color:#f1f1ee}
 #authGateScreen[hidden]{display:none!important}
 .auth-gate-language-wrap{position:fixed;top:20px;right:22px;z-index:100012}
