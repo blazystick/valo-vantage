@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
           if (!Number.isFinite(duration) || duration <= 0 || supplied.length < 1 || supplied.length > 10) {
             return json({ error: "Filtered video must contain between 1 and 10 valid source segments." }, 400);
           }
-          const segments = supplied.map((item: any) => ({
+          const segments: Array<{ start: number; end: number }> = supplied.map((item: any) => ({
             start: Number(item?.startSeconds),
             end: Number(item?.endSeconds),
           }));
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
           if (segments.some((item: any, index: number) => item.start !== sorted[index].start || item.end !== sorted[index].end)) {
             return json({ error: "Filtered video segments must be chronological." }, 400);
           }
-          const prioritizedRanges = segments.map((segment, index) =>
+          const prioritizedRanges = segments.map((segment: { start: number; end: number }, index: number) =>
             "SEGMENT " + (index + 1) + ": " + segment.start.toFixed(2) + "s–" + segment.end.toFixed(2) + "s"
           ).join("; ");
           parts.push({
