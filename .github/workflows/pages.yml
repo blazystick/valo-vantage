@@ -56,6 +56,34 @@ jobs:
           test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm.js"
           test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm_bg.wasm"
 
+      - name: Connect decoded replay data to VANTAGE
+        working-directory: third_party/vrfview
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/main.ts")
+          source = path.read_text()
+          needle = "  const { data } = replay\\n"
+          if needle not in source:
+              raise SystemExit("Could not locate replay installation hook")
+          insert = """  const { data } = replay
+          if (origin === 'direct-vrf' && window.parent !== window) {
+            const compact = {
+              format: data.format,
+              map: data.map,
+              players: data.players,
+              rounds: data.rounds,
+              events: data.events,
+              states: data.states,
+              tracks: data.tracks,
+              provenance: data.provenance,
+            }
+            window.parent.postMessage({ type: 'vantage-vrf-replay', bundle: compact }, location.origin)
+          }
+          """
+          path.write_text(source.replace(needle, insert, 1))
+          PY
+
       - name: Install Node.js for the replay viewer
         uses: actions/setup-node@v4
         with:
