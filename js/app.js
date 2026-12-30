@@ -235,7 +235,22 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   }catch(error){debugLog("error","edge:exception",{action,durationMs:Date.now()-started,...describeError(error)});throw error;}
   finally{clearTimeout(timer);}
  }
- async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal,accessToken){
+ // Isolated VRF lab bridge: structured replay data is sent to the existing VANTAGE AI coach.
+  window.VantageAnalyzeVRF=async function(bundle){
+   if(!currentAuthUser)throw new Error(lang==="tr"?"Önce hesabına giriş yap.":"Please sign in first.");
+   if(!bundle||bundle.format!=="vrfview"||!Array.isArray(bundle.rounds)||!Array.isArray(bundle.events))throw new Error(lang==="tr"?"VRF maç verisi geçersiz.":"Invalid VRF match data.");
+   const players=(bundle.players||[]).slice(0,20).map(p=>({id:p.id,team:p.team,label:p.label,agent:p.agent}));
+   const rounds=(bundle.rounds||[]).slice(0,30).map(r=>({number:r.number,startSeconds:Number(r.start)/1000,endSeconds:Number(r.end)/1000,liveSeconds:Number(r.live)/1000||null,postSeconds:Number(r.post)/1000||null,attack:r.attack,winner:r.winner,result:r.result,firstKill:r.tactics?.firstKill||null,clutches:r.tactics?.clutches||[]}));
+   const events=(bundle.events||[]).slice(0,900).map(e=>({timeSeconds:Number(e.t)/1000,kind:e.kind,player:e.p,target:e.target,weapon:e.weapon,amount:e.amount,at:e.at,site:e.site,head:e.head,hitRegion:e.hitRegion,postPlant:e.postPlant,assists:e.assists,projectileCount:e.projectileCount}));
+   const states=(bundle.states||[]).slice(0,700).map(s=>({timeSeconds:Number(s.t)/1000,player:s.p,hp:s.hp,armor:s.armor,weapon:s.weapon,ammo:s.magazineAmmo,credits:s.credits,ult:s.ult,ultReady:s.ultReady}));
+   const tracks=(bundle.tracks||[]).slice(0,12).map(track=>{const source=track.samples||[],count=Math.floor(source.length/6),step=Math.max(1,Math.ceil(count/70)),samples=[];for(let i=0;i<count;i+=step)for(let j=0;j<6;j++)samples.push(Number(source[i*6+j]));return {player:track.p,sampleStride:6,samples};});
+   const compact={source:"Valorant VRF replay",map:bundle.map?.name||"unknown",players,rounds,events,states,tracks,coverage:bundle.provenance?.layers||{},counts:bundle.provenance?.counts||{},notes:(bundle.provenance?.notes||[]).slice(0,12)};
+   const analysis={summary:"DECODED VRF MATCH DATA (JSON): "+JSON.stringify(compact),coachMessage:"",rounds:rounds.map(r=>({number:r.number,startSeconds:r.startSeconds,endSeconds:r.endSeconds,winner:r.winner,result:r.result}))};
+   const question=lang==="tr"?"Bu VRF dosyasından çözümlenmiş gerçek VALORANT maç verisi. Veriyi bir koç gibi incele. Round kararlarını, pozisyon alma ve rotasyonları, oyuncu hareketlerini, çatışma/kill/damage kayıtlarını, silah ve yetenek kullanımını, Spike olaylarını, takım koordinasyonunu ve tekrar eden davranışları değerlendir. Yalnızca kayıtta bulunan kanıtlara dayan; VRF'nin göstermediği crosshair, gerçek mouse girdisi veya görünmeyen olaylar hakkında tahmin yürütme. Veri kapsamı eksikse açıkça belirt. Bana doğal Türkçe ile ayrıntılı ve uygulanabilir bir maç koçluğu raporu ver; önemli bulguları maddeler halinde sırala.":"This is real VALORANT match data decoded from a VRF replay. Review it like a coach. Assess round decisions, positioning and rotations, player movement, recorded fights/kills/damage, weapon and ability use, Spike events, team coordination and recurring patterns. Use only recorded evidence; do not guess crosshair placement, actual mouse input or events the VRF does not contain. Clearly disclose missing coverage. Give me a detailed, actionable coaching report in natural English with key findings as bullets.";
+   const result=await callAiCoach({action:"chat",language:lang,analysis,question,history:[],personalityMode:"professional"},140000);
+   return String(result.reply||"");
+  };
+  async function uploadGeminiChunk(uploadUrl,chunk,offset,totalBytes,isFinal,onProgress,signal,accessToken){
   let token=accessToken;
   if(!token){const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Video yüklemek için oturum doğrulanamadı.");token=session.access_token;}
   return await new Promise((resolve,reject)=>{
