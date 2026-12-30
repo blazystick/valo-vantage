@@ -1677,7 +1677,8 @@ async function vantageAdminKeyModal(){
  }
  async function refreshAdmin(){if(!adminVerified||adminBusy)return;adminBusy=true;try{const d=await adminCall({action:"list",page:1,perPage:100});adminUsers=d.users||[];renderAdminUsers();}catch(e){notify(e.message);}finally{adminBusy=false;}}
   let adminUsersPollTimer=null;
-  function startAdminUsersAutoRefresh(){if(adminUsersPollTimer)clearInterval(adminUsersPollTimer);adminUsersPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminUsersView").hidden)refreshAdmin();},10000);}\n function stopAdminUsersAutoRefresh(){if(adminUsersPollTimer){clearInterval(adminUsersPollTimer);adminUsersPollTimer=null;}}
+  function startAdminUsersAutoRefresh(){if(adminUsersPollTimer)clearInterval(adminUsersPollTimer);adminUsersPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminUsersView").hidden)refreshAdmin();},10000);}
+  function stopAdminUsersAutoRefresh(){if(adminUsersPollTimer){clearInterval(adminUsersPollTimer);adminUsersPollTimer=null;}}
  let adminLogsPollTimer=null;
  async function refreshAdminLogs(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
