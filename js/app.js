@@ -1593,6 +1593,34 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   adminFrameAuditBuffer=(adminFrameAuditBuffer+event.key.toLowerCase()).slice(-"checkaistat".length);
   if(adminFrameAuditBuffer==="checkaistat"){adminFrameAuditBuffer="";showAdminFrameAudit();}
  });
+ async function getVantageDeviceIdentity(){
+  const db=await new Promise((resolve,reject)=>{
+   const request=indexedDB.open("vantage-device-identity",1);
+   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("identity"))request.result.createObjectStore("identity");};
+   request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+  });
+  try{
+   let identity=await new Promise((resolve,reject)=>{
+    const tx=db.transaction("identity","readonly"),request=tx.objectStore("identity").get("device-key");
+    request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+   });
+   if(!identity?.privateKey||!identity?.publicKey){
+    const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
+    const publicRaw=await crypto.subtle.exportKey("raw",pair.publicKey);
+    const publicKey=btoa(String.fromCharCode(...new Uint8Array(publicRaw)));
+    identity={privateKey:pair.privateKey,publicKey};
+    await new Promise((resolve,reject)=>{
+     const tx=db.transaction("identity","readwrite");tx.objectStore("identity").put(identity,"device-key");
+     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+   }
+   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"device-challenge"}});
+   if(error||!data?.challenge)throw new Error(lang==="tr"?"Güvenli cihaz doğrulaması başlatılamadı.":"Could not start secure device verification.");
+   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.privateKey,new TextEncoder().encode(data.challenge));
+   const deviceSignature=btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+   return {deviceId:getVantageDeviceId(),devicePublicKey:identity.publicKey,deviceChallenge:data.challenge,deviceSignature};
+  }finally{db.close();}
+ }
  function getVantageDeviceId(){
   try{
    let id=localStorage.getItem("vantage_device_id");
@@ -1968,7 +1996,8 @@ async function vantageAdminKeyModal(){
   if(!supabaseClient){showUsernameSetupMessage(t("authError"),true);return;}
   setUsernameSetupBusy(true);
   try{
-   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"access",username,accessKey:pendingAccessKey,deviceId:getVantageDeviceId()}});
+   const deviceProof=await getVantageDeviceIdentity();
+   const {data,error}=await supabaseClient.functions.invoke("auth-gateway",{body:{action:"access",username,accessKey:pendingAccessKey,...deviceProof}});
    if(error){
     let details=null;try{if(error.context?.clone)details=await error.context.clone().json();else if(error.context?.json)details=await error.context.json();}catch{}
     if(details?.code==="ACCOUNT_BANNED"){accountBanLoginBlocked=true;renderAccountBanScreen({type:"banned",bannedUntil:details?.banned_until||"",reason:details?.reason||""});closeUsernameSetup();}
