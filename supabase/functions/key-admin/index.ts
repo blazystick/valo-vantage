@@ -405,9 +405,21 @@ Deno.serve(async (req) => {
       const now = new Date();
       const start = existing && Date.parse(existing.expires_at) > now.getTime() ? Date.parse(existing.expires_at) : now.getTime();
       const expiresAt = new Date(start + seconds * 1000).toISOString();
-      const payload = existing ? { expires_at: expiresAt, extended_by: authData.user.id, updated_at: now.toISOString() } : { user_id: userId, access_key_id: null, starts_at: now.toISOString(), expires_at: expiresAt, extended_by: authData.user.id, updated_at: now.toISOString() };
-      const { error } = existing ? await admin.from("account_memberships").update(payload).eq("user_id", userId) : await admin.from("account_memberships").insert(payload);
-      if (error) return json({ error: "Membership could not be saved." }, 503);
+      const updatedAt = now.toISOString();
+      let saveError: string | null = null;
+      if (existing) {
+        const { error } = await admin.from("account_memberships")
+          .update({ expires_at: expiresAt, extended_by: authData.user.id, updated_at: updatedAt })
+          .eq("user_id", userId);
+        saveError = error?.message || null;
+      } else {
+        const { error } = await admin.from("account_memberships").insert({
+          user_id: userId, access_key_id: null, starts_at: updatedAt,
+          expires_at: expiresAt, extended_by: authData.user.id, updated_at: updatedAt,
+        });
+        saveError = error?.message || null;
+      }
+      if (saveError) return json({ error: "Membership could not be saved." }, 503);
       return json({ success: true, expiresAt });
     }
 
