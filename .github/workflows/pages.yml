@@ -18,8 +18,63 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out VANTAGE
         uses: actions/checkout@v5
+
+      - name: Check out pinned VRF parser
+        uses: actions/checkout@v5
+        with:
+          repository: yakisoba0728/vrfkit
+          ref: ab13d81f2eb8d73e542f001df1d1f033994b4f1c
+          path: third_party/vrfkit
+
+      - name: Check out pinned replay viewer
+        uses: actions/checkout@v5
+        with:
+          repository: yakisoba0728/vrfview
+          ref: 638fc997109f837b09b63215081c4a5ee86d75e6
+          path: third_party/vrfview
+
+      - name: Install Rust and browser target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.86.0'
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm toolchain
+        run: |
+          cargo install wasm-pack --version 0.13.1 --locked
+          cargo install wasm-bindgen-cli --version 0.2.126 --locked
+
+      - name: Build local VRF decoder
+        working-directory: third_party/vrfkit
+        env:
+          RUSTUP_TOOLCHAIN: '1.86.0'
+          RUSTFLAGS: '-C link-arg=--max-memory=268435456'
+        run: |
+          wasm-pack build crates/vrfkit-wasm --target web --release --out-dir "$RUNNER_TEMP/vrfkit-wasm" --mode no-install
+          test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm.js"
+          test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm_bg.wasm"
+
+      - name: Build the standalone replay viewer
+        working-directory: third_party/vrfview
+        run: |
+          npm ci
+          npm run build
+          mkdir -p dist/wasm dist/licenses/vrfkit
+          cp "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm.js" dist/wasm/
+          cp "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm_bg.wasm" dist/wasm/
+          cat > dist/wasm-drop/binding.js <<'EOF'
+          export { default, abi_version, convert_vrf_to_vrfview_json } from '../wasm/vrfkit_wasm.js';
+          export const installed = true;
+          EOF
+          cp ../vrfkit/LICENSE dist/licenses/vrfkit/LICENSE
+          cp ../vrfkit/NOTICE.md dist/licenses/vrfkit/NOTICE.md
+          cp ../vrfkit/THIRD-PARTY-NOTICES.md dist/licenses/vrfkit/THIRD-PARTY-NOTICES.md
+          cp ../vrfkit/vendor/oozextract/LICENSE dist/licenses/vrfkit/vendor-oozextract-LICENSE
+          test -s dist/wasm/vrfkit_wasm_bg.wasm
+          test -s dist/wasm-drop/binding.js
+          grep -q 'installed = true' dist/wasm-drop/binding.js
 
       - name: Prepare public website files
         run: |
@@ -29,6 +84,8 @@ jobs:
           cp 404.html _site/
           cp robots.txt sitemap.xml _site/
           cp social-preview.svg _site/
+          mkdir -p _site/vrf-viewer
+          cp -R third_party/vrfview/dist/. _site/vrf-viewer/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
