@@ -63,19 +63,29 @@ jobs:
           from pathlib import Path
           path = Path("src/main.ts")
           source = path.read_text()
-          needle = "  const { data } = replay\\n"
+          needle = "  const { data } = replay\n"
           if needle not in source:
               raise SystemExit("Could not locate replay installation hook")
           insert = """  const { data } = replay
           if (origin === 'direct-vrf' && window.parent !== window) {
+            const tracks = data.tracks.slice(0, 12).map(track => {
+              const source = track.samples
+              const count = Math.floor(source.length / 6)
+              const step = Math.max(1, Math.ceil(count / 70))
+              const samples = []
+              for (let i = 0; i < count; i += step) {
+                for (let j = 0; j < 6; j++) samples.push(source[i * 6 + j])
+              }
+              return { p: track.p, samples }
+            })
             const compact = {
               format: data.format,
               map: data.map,
-              players: data.players,
-              rounds: data.rounds,
-              events: data.events,
-              states: data.states,
-              tracks: data.tracks,
+              players: data.players.slice(0, 20),
+              rounds: data.rounds.slice(0, 30),
+              events: data.events.slice(0, 900),
+              states: data.states.slice(0, 700),
+              tracks,
               provenance: data.provenance,
             }
             window.parent.postMessage({ type: 'vantage-vrf-replay', bundle: compact }, location.origin)
