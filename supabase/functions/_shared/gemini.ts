@@ -63,7 +63,7 @@ export async function generateContentWithFreeFallback(
       lastError = "Overall Gemini fallback deadline exceeded.";
       break;
     }
-    const modelTimeoutMs = /video/i.test(label) ? Math.min(remainingMs, 85000) : remainingMs;
+    // Give the primary video model the full remaining request window. A short per-model timeout\n    // caused detailed video analysis to time out, then left too little time for fallback models.\n    const modelTimeoutMs = remainingMs;
     try {
       const response = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
