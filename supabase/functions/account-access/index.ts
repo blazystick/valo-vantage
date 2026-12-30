@@ -15,6 +15,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.headers.get("Origin") && req.headers.get("Origin") !== "https://blazystick.github.io") return json({ error: "Origin not allowed." }, 403);
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const requestBody = await req.json().catch(() => ({}));
   const authorization = req.headers.get("Authorization") || "";
   const url = Deno.env.get("SUPABASE_URL") || "";
   const anon = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -56,6 +57,27 @@ Deno.serve(async (req) => {
     const ban = await readAccountBan(url, data.user.id);
     if (ban.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (ban.status === "banned") return json({ status: "banned", reason: ban.reason, banned_until: ban.bannedUntil });
+    if (requestBody?.action === "accept-resume") {
+      let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      try {
+        const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+        if (typeof secretKeys.default === "string") serviceRoleKey = secretKeys.default;
+      } catch { /* Fall back to the legacy service-role key. */ }
+      if (!serviceRoleKey) return json({ error: "Secure account RPC credentials are not configured." }, 503);
+      const serviceHeaders: Record<string, string> = {
+        apikey: serviceRoleKey,
+        ...(!serviceRoleKey.startsWith("sb_secret_") ? { Authorization: "Bearer " + serviceRoleKey } : {}),
+        "Content-Type": "application/json",
+      };
+      const acceptedResponse = await fetch(url + "/rest/v1/rpc/accept_vantage_key_resume", {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({ p_user_id: data.user.id }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!acceptedResponse.ok) return json({ error: "KEY acknowledgement could not be saved." }, 503);
+      return json({ accepted: await acceptedResponse.json() === true });
+    }
     const access = await checkAccountEntitlement(url, data.user.id);
     if (access.status === "unavailable") return json({ status: "unavailable" }, 503);
     if (access.status === "paused") return json({ status: "paused" });
