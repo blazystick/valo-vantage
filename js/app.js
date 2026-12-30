@@ -1675,7 +1675,9 @@ async function vantageAdminKeyModal(){
    return '<tr class="'+(noKey?"admin-no-key-row":"")+'"><td><b>'+adminEsc(u.username)+'</b>'+keyStatus+'</td><td>'+adminDate(u.created_at)+'</td><td>'+adminDate(u.last_sign_in_at)+'</td><td><span class="admin-pill '+(u.is_admin?"role":banned?"banned":"")+'">'+status+'</span>'+multi+expiry+reason+'</td><td><div class="admin-actions">'+action+'</div></td></tr>';
   }).join("");$("#adminEmpty").hidden=rows.length>0;
  }
- async function refreshAdmin(){if(!adminVerified||adminBusy)return;adminBusy=true;try{const d=await adminCall({action:"list",page:1,perPage:100});adminUsers=d.users||[];renderAdminUsers();}catch(e){notify(e.message);}finally{adminBusy=false;}}\n let adminUsersPollTimer=null;\n function startAdminUsersAutoRefresh(){if(adminUsersPollTimer)clearInterval(adminUsersPollTimer);adminUsersPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminUsersView").hidden)refreshAdmin();},10000);}\n function stopAdminUsersAutoRefresh(){if(adminUsersPollTimer){clearInterval(adminUsersPollTimer);adminUsersPollTimer=null;}}
+ async function refreshAdmin(){if(!adminVerified||adminBusy)return;adminBusy=true;try{const d=await adminCall({action:"list",page:1,perPage:100});adminUsers=d.users||[];renderAdminUsers();}catch(e){notify(e.message);}finally{adminBusy=false;}}
+  let adminUsersPollTimer=null;
+  function startAdminUsersAutoRefresh(){if(adminUsersPollTimer)clearInterval(adminUsersPollTimer);adminUsersPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminUsersView").hidden)refreshAdmin();},10000);}\n function stopAdminUsersAutoRefresh(){if(adminUsersPollTimer){clearInterval(adminUsersPollTimer);adminUsersPollTimer=null;}}
  let adminLogsPollTimer=null;
  async function refreshAdminLogs(){
   if(!adminVerified||adminBusy)return;adminBusy=true;
@@ -1693,7 +1695,8 @@ async function vantageAdminKeyModal(){
   $("#adminUsageView").hidden=view!=="usage";$("#adminAnnouncementsView").hidden=view!=="announcements";$("#adminMaintenanceView").hidden=view!=="maintenance";
   document.querySelectorAll("[data-admin-view]").forEach(b=>b.classList.toggle("is-active",b.dataset.adminView===view));
   if(adminLogsPollTimer){clearInterval(adminLogsPollTimer);adminLogsPollTimer=null;}
-  if(view==="users"){refreshAdmin();startAdminUsersAutoRefresh();}else stopAdminUsersAutoRefresh();\n  if(view==="logs"){refreshAdminLogs();adminLogsPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminLogsView").hidden)refreshAdminLogs();},5000);}
+  if(view==="users"){refreshAdmin();startAdminUsersAutoRefresh();}else stopAdminUsersAutoRefresh();
+  if(view==="logs"){refreshAdminLogs();adminLogsPollTimer=setInterval(()=>{if(adminVerified&&!$("#adminLogsView").hidden)refreshAdminLogs();},5000);}
   if(view==="keylogs")refreshAdminKeyLogs();if(view==="usage")refreshAdminUsage();if(view==="announcements")refreshAdminAnnouncements();if(view==="maintenance")refreshAdminMaintenance();if(view==="keys")refreshAdminKeys();
  }
  async function refreshAdminKeyLogs(){
