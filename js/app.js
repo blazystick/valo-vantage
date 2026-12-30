@@ -931,7 +931,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
      if(error)debugLog("warn","analysis-log:declined-error",{message:error.message});
     }catch(error){debugLog("warn","analysis-log:declined-error",{message:error?.message||String(error)});}
    }
-   try{const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});if(error)debugLog("warn","resume:unlock-error",{message:error.message});}catch(error){debugLog("warn","resume:unlock-error",{message:error?.message||String(error)});}
+   try{const {error}=await supabaseClient.functions.invoke("ai-coach",{body:{action:"expire-analysis",idempotencyKey:pending.idempotencyKey}});if(error)debugLog("warn","resume:unlock-error",{message:error.message});}catch(error){debugLog("warn","resume:unlock-error",{message:error?.message||String(error)});}
    await deletePendingAnalysis(user.id);pendingResumePromptActive=false;
    debugLog("info","resume:declined");return;
   }
@@ -1300,9 +1300,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    rememberAccessSession(session);pendingAuthUser=session.user;
-   const {data:accepted,error:acceptError}=await supabaseClient.rpc("accept_vantage_key_resume");
+   const {data:acceptedData,error:acceptError}=await supabaseClient.functions.invoke("account-access",{body:{action:"accept-resume"}});
    if(acceptError)throw acceptError;
-   if(accepted!==true)throw new Error(lang==="tr"?"KEY onayı kaydedilemedi. Tekrar dene.":"KEY acknowledgement could not be saved. Please try again.");
+   if(acceptedData?.accepted!==true)throw new Error(lang==="tr"?"KEY onayı kaydedilemedi. Tekrar dene.":"KEY acknowledgement could not be saved. Please try again.");
    await refreshAccountBanStatus(true);
   }catch(error){notify(lang==="tr"?"Hesaba bağlanılamadı. Tekrar dene.":"Could not reconnect. Please try again.");}
   finally{keyResumeBusy=false;yes.disabled=false;no.disabled=false;}
