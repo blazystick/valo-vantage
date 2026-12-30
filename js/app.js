@@ -957,22 +957,39 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  const VIDEO_RETENTION_MS=24*60*60*1000;
  async function cleanupExpiredVideoArchives(){
+  let db;
   try{
-   const db=await openVideoDb(),now=Date.now();
+   db=await openVideoDb();
+   const now=Date.now();
    await new Promise((resolve,reject)=>{
-    const tx=db.transaction(VIDEO_STORE,"readwrite"),store=tx.objectStore(VIDEO_STORE),request=store.getAll();
-    request.onsuccess=()=>{
-     for(const record of request.result||[]){
+    const tx=db.transaction([VIDEO_STORE,PENDING_STORE],"readwrite");
+    const archiveStore=tx.objectStore(VIDEO_STORE);
+    const pendingStore=tx.objectStore(PENDING_STORE);
+    const archiveRequest=archiveStore.getAll();
+    const pendingRequest=pendingStore.getAll();
+    archiveRequest.onsuccess=()=>{
+     for(const record of archiveRequest.result||[]){
       const savedAt=Number(record.savedAt)||0;
-      if(!savedAt||now-savedAt>=VIDEO_RETENTION_MS)store.delete(record.id);
+      if(!savedAt||now-savedAt>=VIDEO_RETENTION_MS)archiveStore.delete(record.id);
      }
     };
-    request.onerror=()=>reject(request.error);
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Süre dolmuş videolar temizlenemedi."));
+    pendingRequest.onsuccess=()=>{
+     for(const record of pendingRequest.result||[]){
+      const savedAt=Number(record.updatedAt||record.createdAt)||0;
+      const expiresAt=Number(record.expiresAt)||(savedAt+PENDING_ANALYSIS_RETENTION_MS);
+      if(!savedAt||now>=expiresAt)pendingStore.delete(record.id);
+     }
+    };
+    archiveRequest.onerror=()=>reject(archiveRequest.error);
+    pendingRequest.onerror=()=>reject(pendingRequest.error);
+    tx.oncomplete=resolve;
+    tx.onerror=()=>reject(tx.error||new Error("Süre dolmuş videolar temizlenemedi."));
+    tx.onabort=()=>reject(tx.error||new Error("Yerel video temizliği iptal edildi."));
    });
-   db.close();
-   debugLog("info","local-cleanup:done",{retentionHours:24});
-  }catch(error){debugLog("warn","local-cleanup:error",{message:error?.message||String(error)});}
+   debugLog("info","local-cleanup:done",{retentionHours:24,stores:[VIDEO_STORE,PENDING_STORE]});
+  }catch(error){
+   debugLog("warn","local-cleanup:error",{message:error?.message||String(error)});
+  }finally{db?.close();}
  }
  async function getVideoArchive(chatId){
   const db=await openVideoDb(),id=currentAuthUser.id+":"+chatId;
@@ -1676,7 +1693,7 @@ async function vantageAdminKeyModal(){
     await keyAdminCall({action:"delete",keyId:id});await refreshAdminKeys();$("#adminKeyLogs").hidden=true;notify(lang==="tr"?"KEY ve ilişkili logları silindi.":"KEY and its logs deleted.");
    }else if(button.dataset.keyLogs){
     const result=await keyAdminCall({action:"logs",keyId:id}),logs=result.logs||[];
-    $("#adminKeyLogsBody").innerHTML=logs.map(log=>'<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.action)+'</td><td><small>'+adminEsc(JSON.stringify(log.details||{}))+'</small></td></tr>').join("");
+    $("#adminKeyDetailLogsBody").innerHTML=logs.map(log=>'<tr><td>'+adminEsc(adminDateTime(log.created_at))+'</td><td>'+adminEsc(log.action)+'</td><td><small>'+adminEsc(JSON.stringify(log.details||{}))+'</small></td></tr>').join("");
     $("#adminKeyLogs").hidden=false;$("#adminKeyLogs").scrollIntoView({behavior:"smooth",block:"nearest"});
    }
   }catch(error){notify(error.message);}
