@@ -16,8 +16,9 @@ async function hmacHex(value: string, secret: string): Promise<string> {
   return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function requestIp(req: Request): string {
-  const chain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
-  return (chain?.at(-1) || req.headers.get("x-real-ip") || "").trim().toLowerCase();
+  // Only trust the edge proxy's client-IP header. X-Forwarded-For and
+  // X-Real-IP may contain attacker-controlled values and must not drive bans.
+  return trustedRateLimitIp(req);
 }
 function trustedRateLimitIp(req: Request): string {
   return (req.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
@@ -48,7 +49,24 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const rate = async (value: string, seconds: number, limit: number) => {
+      const key = await hmacHex(value, hashSecret);
+      const { data, error } = await admin.rpc("claim_auth_rate_limit", { p_key: key, p_window_seconds: seconds, p_limit: limit });
+      if (error) throw new Error("Authentication rate limit could not be checked.");
+      return data as { allowed?: boolean; retry_after_seconds?: number };
+    };
     if (String(body.action || "") === "validate-key") {
+      const validationIp = trustedRateLimitIp(req);
+      if (validationIp) {
+        const validationIpLimit = await rate("validate-key-ip:" + validationIp, 60, 30);
+        if (!validationIpLimit?.allowed) {
+          return json({
+            code: "AUTH_RATE_LIMITED",
+            error: "Çok fazla KEY doğrulama isteği gönderildi. Daha sonra tekrar dene.",
+            retry_after_seconds: Math.max(1, Number(validationIpLimit?.retry_after_seconds) || 60),
+          }, 429);
+        }
+      }
       const accessKey = String(body.accessKey || "").trim().toUpperCase();
       if (!/^VNT-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(accessKey)) return json({ code: "KEY_INVALID", error: "Geçerli bir VANTAGE KEY gir." }, 400);
       const keyHash = await hmacHex(accessKey, keySecret);
@@ -82,12 +100,6 @@ Deno.serve(async (req) => {
 
     const ip = requestIp(req);
     const ipHash = ip ? await hmacHex(ip, hashSecret) : "";
-    const rate = async (value: string, seconds: number, limit: number) => {
-      const key = await hmacHex(value, hashSecret);
-      const { data, error } = await admin.rpc("claim_auth_rate_limit", { p_key: key, p_window_seconds: seconds, p_limit: limit });
-      if (error) throw new Error("Authentication rate limit could not be checked.");
-      return data as { allowed?: boolean; retry_after_seconds?: number };
-    };
     const usernameLimit = await rate("username:" + username.toLowerCase(), 900, 8);
     if (!usernameLimit?.allowed) return json({ code: "AUTH_RATE_LIMITED", error: "Çok fazla giriş denemesi yapıldı. Daha sonra tekrar dene.", retry_after_seconds: Math.max(1, Number(usernameLimit?.retry_after_seconds) || 60) }, 429);
     const trustedIp = trustedRateLimitIp(req);
