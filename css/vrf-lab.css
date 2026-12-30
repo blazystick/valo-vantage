@@ -1,21 +1,26 @@
-/* Isolated VRF experiment workspace. Main video-analysis styles remain untouched. */
-.analysis-category-switch{display:flex;gap:10px;margin:18px 0 22px;padding:6px;border:1px solid #292b30;border-radius:12px;background:#151619}
-.analysis-category-switch button{flex:1;min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9abb2;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.analysis-category-switch button.is-active{background:#25272d;border-color:#3b3e46;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.025)}
-.vrf-lab-panel{display:none;margin:0 0 24px;padding:22px;border:1px solid #303238;border-radius:14px;background:#151619}
-.vrf-lab-mode .vrf-lab-panel{display:block}
-.vrf-lab-mode .upload-card,.vrf-lab-mode .review-card,.vrf-lab-mode .chat-card{display:none!important}
-.vrf-lab-heading{margin:0 0 6px;color:#fff;font-size:20px}
-.vrf-lab-description{margin:0 0 18px;color:#a6a8af;font-size:13px;line-height:1.6}
-.vrf-lab-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:13px;border:1px solid #303238;border-radius:10px;background:#101113}
+/* VRF workspace — plain VANTAGE styling, isolated from the normal video flow. */
+.analysis-category-switch{display:flex;gap:8px;margin:18px 0 22px;padding:4px;border:1px solid #292b30;border-radius:9px;background:#151619}
+.analysis-category-switch button{flex:1;min-height:42px;border:1px solid transparent;border-radius:6px;background:transparent;color:#a9abb2;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease}
+.analysis-category-switch button:hover{color:#fff;background:#24262b;border-color:#44474f;transform:translateY(-1px)}
+.analysis-category-switch button.is-active{background:#292b31;border-color:#454850;color:#fff}
+.vrf-lab-panel{display:none;margin:0 0 24px;padding:18px;border:1px solid #303238;border-radius:10px;background:#151619}
+body.vrf-lab-mode .vrf-lab-panel{display:block}
+body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode .chat-card{display:none!important}
+.vrf-lab-heading{margin:0 0 7px;color:#fff;font-size:20px;font-weight:650}
+.vrf-lab-description{margin:0 0 16px;color:#a6a8af;font-size:13px;line-height:1.6}
+.vrf-lab-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:12px;border:1px solid #303238;border-radius:8px;background:#111214}
 .vrf-lab-toolbar strong,.vrf-lab-toolbar small{display:block}
 .vrf-lab-toolbar strong{color:#eee;font-size:13px}
 .vrf-lab-toolbar small{margin-top:4px;color:#92959e;font-size:11px;line-height:1.5}
 .vrf-lab-record-actions{display:flex;flex-wrap:wrap;gap:8px}
-.vrf-lab-record-actions button{min-height:38px;padding:0 13px;border:1px solid #454952;border-radius:7px;background:#252830;color:#f2f2f2;font-family:inherit;font-size:12px;font-weight:650;cursor:pointer}
-.vrf-lab-record-actions button:first-child{border-color:#a83238;background:#a83238}
+.vrf-lab-record-actions button{min-height:38px;padding:0 13px;border:1px solid #41444b;border-radius:6px;background:#24262b;color:#f2f2f2;font-family:inherit;font-size:12px;font-weight:650;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.vrf-lab-record-actions button:hover:not(:disabled){background:#34373e;border-color:#686d77;transform:translateY(-1px)}
+.vrf-lab-record-actions #vrfAnalyzeButton{border-color:#a83238;background:#a83238}
+.vrf-lab-record-actions #vrfAnalyzeButton:hover:not(:disabled){background:#c13a42;border-color:#c13a42}
 .vrf-lab-record-actions button:disabled{opacity:.42;cursor:not-allowed}
 .vrf-lab-status{margin:10px 0;color:#b9bbc2;font-size:12px;line-height:1.5}
-.vrf-viewer-frame{display:block;width:100%;height:min(82vh,920px);min-height:650px;border:1px solid #343740;border-radius:10px;background:#0e141d}
+.vrf-viewer-frame{display:block;width:100%;height:min(82vh,920px);min-height:650px;border:1px solid #343740;border-radius:8px;background:#0e141d}
+.vrf-analysis-result{margin-top:16px;padding:16px;border:1px solid #303238;border-radius:8px;background:#111214;color:#e8e8ea;line-height:1.7;white-space:pre-wrap}
+.vrf-analysis-result h3{margin:0 0 12px;font-size:16px}
 .vrf-lab-footnote{margin:10px 0 0;color:#8f929a;font-size:11px;line-height:1.6}
-@media(max-width:760px){.vrf-lab-panel{padding:13px}.vrf-lab-toolbar{align-items:flex-start;flex-direction:column}.vrf-lab-record-actions{width:100%}.vrf-lab-record-actions button{flex:1}.vrf-viewer-frame{height:78vh;min-height:560px}}
+@media(max-width:760px){.vrf-lab-panel{padding:12px}.vrf-lab-toolbar{align-items:flex-start;flex-direction:column}.vrf-lab-record-actions{width:100%}.vrf-lab-record-actions button{flex:1}.vrf-viewer-frame{height:78vh;min-height:560px}}
