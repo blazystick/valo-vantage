@@ -1,6 +1,6 @@
 /* Isolated VRF experiment workspace. Does not style or alter the existing video-analysis flow. */
 .analysis-category-switch{display:flex;gap:10px;margin:18px 0 22px;padding:6px;border:1px solid #292b30;border-radius:12px;background:#151619}
-.analysis-category-switch button{flex:1;min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9abb2;font:600 13px inherit;cursor:pointer}
+.analysis-category-switch button{flex:1;min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9abb2;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .analysis-category-switch button.is-active{background:#25272d;border-color:#3b3e46;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.025)}
 .vrf-lab-panel{display:none;margin:0 0 24px;padding:22px;border:1px solid #303238;border-radius:14px;background:#151619}
 .vrf-lab-mode .vrf-lab-panel{display:block}
@@ -12,7 +12,7 @@
 .vrf-lab-drop strong{font-size:14px}
 .vrf-lab-drop small{color:#8f929a;font-size:12px}
 .vrf-lab-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
-.vrf-lab-actions button{min-height:38px;padding:0 14px;border:1px solid #3a3d44;border-radius:8px;background:#24262c;color:#eee;font:600 12px inherit;cursor:pointer}
+.vrf-lab-actions button{min-height:38px;padding:0 14px;border:1px solid #3a3d44;border-radius:8px;background:#24262c;color:#eee;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .vrf-lab-actions button.primary{border-color:#a83238;background:#a83238;color:#fff}
 .vrf-lab-status{margin:14px 0 0;color:#b9bbc2;font-size:12px;line-height:1.5}
 .vrf-lab-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
