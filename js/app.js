@@ -1264,6 +1264,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   }
  }
 
+ $("#chatForm").addEventListener("submit",sendCoachMessage);
  function setAuthMode(){authMode="login";authKeyValidated=false;$("#authTitle").textContent=lang==="tr"?"Giriş yap":"Sign in";$("#authDescription").textContent=lang==="tr"?"Önce VANTAGE KEY'ini gir.":"Enter your VANTAGE KEY first.";$("#authSubmit").textContent=lang==="tr"?"KEY doğrula":"Verify KEY";$("#authAccessKey").hidden=false;$("#authAccessKey").required=true;$("#authAccessKeyLabel").hidden=false;$("#authUsername").hidden=true;$("#authUsernameLabel").hidden=true;$("#authUsername").required=false;}
  function resetPendingAccess(){pendingAccessKey="";pendingKeyUsed=false;pendingKeyUsername="";authKeyValidated=false;const setupInput=$("#usernameSetupInput");if(setupInput)setupInput.readOnly=false;}
  function openAuth(){closeUsernameSetup();resetPendingAccess();setAuthMode();const message=$("#authMessage");if(message){message.textContent="";message.style.color="";}modal.hidden=false;document.body.classList.add("modal-open");$("#authAccessKey").focus()}
