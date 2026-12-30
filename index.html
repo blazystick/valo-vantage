@@ -27,8 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=key-resume-login-gate-v3">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
-<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-lab-prototype-v1">
-<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-video-lab-1">
+<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-clean-vrf-2">
 </head>
 <body class="auth-required">
 <div id="authGateScreen" class="auth-gate-screen" role="main" aria-labelledby="authGateTitle">
@@ -108,25 +107,30 @@
 
   <nav class="analysis-category-switch" id="analysisCategorySwitch" aria-label="Analysis category">
     <button type="button" class="is-active" data-category="video" aria-pressed="true">Video analizi</button>
-    <button type="button" data-category="vrf" aria-pressed="false">VRF denemesi</button>
+    <button type="button" data-category="vrf" aria-pressed="false">VRF analizi</button>
   </nav>
 
   <section class="vrf-lab-panel" id="vrfLabPanel" aria-labelledby="vrfLabTitle">
-    <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF maç görüntüleyici</h2>
-    <p class="vrf-lab-description" id="vrfLabDescription">.vrf dosyanı yükle. Dosya tarayıcında yerel olarak çözümlenir; VANTAGE sunucusuna veya Gemini'ye gönderilmez. Bu deneysel alan ana video analizinden tamamen ayrıdır.</p>
+    <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF maç analizi</h2>
+    <p class="vrf-lab-description" id="vrfLabDescription">.vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.</p>
     <div class="vrf-lab-toolbar">
-      <div><strong>Maç tekrarı</strong><small>Dosya yüklemek için görüntüleyicideki “Open replay” düğmesini kullan.</small></div>
+      <div><strong>Maç tekrarı</strong><small>Dosyanı görüntüleyicinin içinden açabilirsin.</small></div>
       <div class="vrf-lab-record-actions">
+        <button type="button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
         <button type="button" id="vrfVideoStart" disabled>Video kaydını başlat</button>
         <button type="button" id="vrfVideoStop" disabled>Kaydı bitir ve indir</button>
       </div>
     </div>
-    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite">Görüntüleyici yükleniyor…</p>
+    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite">Önce görüntüleyiciden bir .vrf dosyası aç.</p>
     <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
-    <p class="vrf-lab-footnote">Video çıktısı, görüntüleyicide çizilen 2D taktik harita tekrarını WebM olarak kaydeder; Valorant'ın 3D oyun içi kamerası değildir. Kayıt yalnızca bu cihazda hazırlanır.</p>
+    <section class="vrf-analysis-result" id="vrfAnalysisResult" hidden aria-live="polite">
+      <h3>Maç analizi</h3>
+      <div id="vrfAnalysisText"></div>
+    </section>
+    <p class="vrf-lab-footnote">VRF verileri Gemini tarafından değerlendirilir. Görüntüleyici 2D taktik tekrar sunar; 3D oyun videosu değildir.</p>
   </section>
 
-<section class="admin-panel" id="adminPanel" hidden>
+  <section class="admin-panel" id="adminPanel" hidden>
 <div class="admin-head"><div><small>VANTAGE / CONTROL</small><h1 data-i18n="adminTitle">Yönetim paneli</h1><p data-i18n="adminSubtitle">Hesapları ve erişimleri yönet.</p></div><div><button id="adminBackButton" class="admin-quiet">Siteye dön</button> <button id="adminRefreshButton" class="admin-primary" data-i18n="adminRefresh">Yenile</button></div></div>
 <div class="admin-stats"><div><span data-i18n="adminTotal">Toplam hesap</span><strong id="adminTotalCount">—</strong></div><div><span data-i18n="adminBanned">Banlı hesap</span><strong id="adminBannedCount">—</strong></div><div><span data-i18n="adminAdmins">Yönetici</span><strong id="adminCount">—</strong></div></div>
 <div class="admin-view-tabs"><button type="button" class="is-active" data-admin-view="users" data-i18n="adminUsers">Kullanıcılar</button><button type="button" data-admin-view="keys">KEY sistemi</button><button type="button" data-admin-view="logs" data-i18n="adminAnalysisLogs">Analiz logları</button><button type="button" data-admin-view="keylogs">KEY logları</button><button type="button" data-admin-view="usage" data-i18n="adminGeminiUsage">Gemini kotaları</button><button type="button" data-admin-view="announcements" data-i18n="adminAnnouncements">Duyurular</button><button type="button" data-admin-view="maintenance">Bakım</button></div>
@@ -172,24 +176,6 @@
   </div>
 </div>
 </section>
-    <div class="analysis-category-switch" id="analysisCategorySwitch" role="group" aria-label="Analysis category">
-    <button type="button" class="is-active" data-category="video" aria-pressed="true">VIDEO ANALİZİ</button>
-    <button type="button" data-category="vrf" aria-pressed="false">VRF DENEMESİ</button>
-  </div>
-  <section class="vrf-lab-panel" id="vrfLabPanel" aria-labelledby="vrfLabTitle">
-    <span class="vrf-lab-kicker">EXPERIMENTAL · ISOLATED</span>
-    <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF dosyası inceleme alanı</h2>
-    <p class="vrf-lab-description" id="vrfLabDescription">Bu alan deneysel ve ana video analizinden tamamen ayrıdır. Yüklediğin dosya yalnızca bu tarayıcı sekmesinde okunur; mevcut analizlerine, videolarına veya sohbetlerine dokunulmaz.</p>
-    <p class="vrf-lab-description" id="vrfLabDetails">Dosya yerel olarak incelenir. Hiçbir dosya sunucuya veya Gemini'ye gönderilmez.</p>
-    <label class="vrf-lab-drop" id="vrfLabDrop" for="vrfLabFile">
-      <strong id="vrfLabChoose">Bir .vrf dosyası seç veya buraya sürükle</strong>
-      <small>Yalnızca VRF dosyaları · Deneysel okuyucu</small>
-      <input type="file" id="vrfLabFile" accept=".vrf,application/octet-stream" hidden>
-    </label>
-    <div class="vrf-lab-actions"><button type="button" id="vrfLabReset">Temizle</button></div>
-    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite">Henüz VRF dosyası seçilmedi.</p>
-    <div class="vrf-lab-results" id="vrfLabResults" aria-live="polite"></div>
-  </section>
   <section class="upload-card">
     <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
     
@@ -342,6 +328,6 @@
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/app.js?v=detailed-status-key-resume-v3" defer></script>
-<script src="js/vrf-lab.js?v=vrf-video-lab-1" defer></script>
+<script src="js/vrf-lab.js?v=vrf-clean-vrf-2" defer></script>
 </body>
 </html>
