@@ -1143,34 +1143,21 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const nodes=[];let node;
   while((node=walker.nextNode())){if(node.nodeValue)nodes.push({node,text:node.nodeValue});}
   nodes.forEach(item=>item.node.nodeValue="");
-  const total=nodes.reduce((sum,item)=>sum+item.text.length,0);
-  let shown=0;
-  while(shown<total){
-   const cursor=shown;
-   let remaining=Math.min(1+Math.floor(Math.random()*3),total-shown);
-   let nextText="";
-   for(const item of nodes){
-    const length=item.text.length;
-    if(shown>=length){shown-=length;continue;}
-    const take=Math.min(remaining,length-shown);
-    const part=item.text.slice(shown,shown+take);
-    item.node.nodeValue+=part;
-    nextText+=part;
-    remaining-=take;
-    shown=0;
-    if(remaining<=0)break;
-   }
-   shown=cursor+nextText.length;
-   element.querySelectorAll("li").forEach(item=>item.classList.toggle("has-typed-content",!!item.textContent.trim()));
-   const last=nextText.slice(-1);
-   let delay=18+Math.random()*34;
-   if(/[.!?…]/.test(last))delay+=110+Math.random()*150;
-   else if(/[,;:]/.test(last))delay+=55+Math.random()*85;
-   else if(/\n/.test(last))delay+=70+Math.random()*100;
-   else if(/\s/.test(last))delay+=Math.random()*22;
+  let nodeIndex=0,offset=0;
+  while(nodeIndex<nodes.length){
+   if(!element.isConnected)break;
+   const item=nodes[nodeIndex];
+   if(offset>=item.text.length){nodeIndex++;offset=0;continue;}
+   const take=Math.min(3,item.text.length-offset);
+   item.node.nodeValue+=item.text.slice(offset,offset+take);
+   offset+=take;
+   element.querySelectorAll("li").forEach(li=>li.classList.toggle("has-typed-content",!!li.textContent.trim()));
+   const last=item.text[offset-1]||"";
+   const delay=/[.!?…]/.test(last)?105:/[,;:]/.test(last)?55:12;
+   if(chatBox&&chatBox.scrollHeight-chatBox.scrollTop-chatBox.clientHeight<100)chatBox.scrollTop=chatBox.scrollHeight;
    await new Promise(resolve=>setTimeout(resolve,delay));
   }
-  element.querySelectorAll("li").forEach(item=>item.classList.add("has-typed-content"));
+  element.querySelectorAll("li").forEach(li=>li.classList.add("has-typed-content"));
   element.classList.remove("is-typing");
  }
  function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
@@ -1241,7 +1228,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const analysis=session.analysis&&typeof session.analysis==="object"?session.analysis:{};
   const attachedVideoUri=geminiVideoFile?.uri||"";
   chatBusy=true;field.value="";resizeChatInput(field);field.disabled=true;$("#chatForm button").disabled=true;addChatMessage("user",message);
-  const pending=addChatMessage("model",lang==="tr"?"Vantage AI Coach yanıt hazırlıyor...":"Vantage AI Coach is preparing a reply...",false);
+  const pending=document.createElement("div");pending.className="chat-typing-indicator";pending.setAttribute("role","status");pending.setAttribute("aria-label",lang==="tr"?"Yanıt hazırlanıyor":"Preparing reply");
+  pending.innerHTML="<span></span><span></span><span></span>";$("#chatMessages").append(pending);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
   try{
    debugLog("info","chat:request",{questionLength:message.length,historyCount:history.length,videoAttached:!!geminiVideoFile?.uri});const chatStarted=Date.now();
    const result=await callAiCoach({action:"chat",language:lang,analysis,fileUri:attachedVideoUri,mimeType:geminiVideoFile?.mimeType||"video/mp4",history,question:message,personalityMode:session.personalityMode==="professional"?"professional":"friendly"},140000);
@@ -1251,8 +1239,14 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     if(smartTitle){session.title=smartTitle;renderChatHistory();}
    }
    debugLog("info","chat:response",{elapsedMs:Date.now()-chatStarted,replyLength:reply.length});
-   await animateCoachText(pending,reply);session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
-  }catch(error){pending.textContent=t("chatError")+" "+String(error?.message||"");field.value=message;resizeChatInput(field);debugLog("error","chat:error",describeError(error));}
+   // Persist the reply before animation so switching chats cannot lose a completed response.
+   session.messages.push({role:"model",text:reply,at:new Date().toISOString()});saveChatSessions();
+   pending.remove();
+   if(activeChatId===session.id){
+    const replyContent=addChatMessage("model",reply,false);
+    await animateCoachText(replyContent,reply);
+   }
+  }catch(error){pending.remove();if(activeChatId===session.id)addChatMessage("model",t("chatError")+" "+String(error?.message||""),false);field.value=message;resizeChatInput(field);debugLog("error","chat:error",describeError(error));}
   finally{chatBusy=false;setChatEnabled(true);field.focus();}
  }
  $("#chatForm").addEventListener("submit",sendCoachMessage);
