@@ -903,18 +903,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
   let completedKey=null;try{completedKey=localStorage.getItem("vantage_completed_analysis_"+user.id);}catch{}
   if(completedKey===pending.idempotencyKey){await deletePendingAnalysis(user.id);pendingResumePromptActive=false;return;}
-  const PENDING_ANALYSIS_TTL_MS=30*60*1000;
-  const pendingAgeMs=Date.now()-Number(pending.updatedAt||pending.createdAt||0);
-  if(!Number.isFinite(pendingAgeMs)||pendingAgeMs>=PENDING_ANALYSIS_TTL_MS){
-   try{
-    const {error}=await supabaseClient.rpc("expire_stale_ai_request",{p_key:pending.idempotencyKey});
-    if(error)debugLog("warn","resume:expire-error",{message:error.message});
-   }catch(error){debugLog("warn","resume:cleanup-error",{message:error?.message||String(error)});}
-   await deletePendingAnalysis(user.id);
-   pendingResumePromptActive=false;
-   debugLog("info","resume:expired",{ageMinutes:Math.round(pendingAgeMs/60000),userId:user.id});
-   return;
-  }
+  // Never discard a saved resume record solely because the analysis took a long time.
+  // The user must be offered the choice to continue or decline, even after a long restart.
+  const pendingAgeMs=Math.max(0,Date.now()-Number(pending.updatedAt||pending.createdAt||Date.now()));
   const resumeModal=$("#resumeAnalysisModal");
   const yesButton=$("#resumeAnalysisYes"),noButton=$("#resumeAnalysisNo");
   if(!resumeModal||!yesButton||!noButton){pendingResumePromptActive=false;debugLog("error","resume:modal-missing");return;}
