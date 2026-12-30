@@ -714,7 +714,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
    await waitForGeminiVideo(uploadedFile);
    if(activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
-   $("#momentsStatus").textContent=lang==="tr"?"Oyun anları analiz ediliyor...":"Analyzing gameplay moments...";
+   const analyzingMessage=lang==="tr"?"Yapay zekâ videonu analiz ediyor...":"AI is analyzing your video...";
+   $("#momentsStatus").textContent=analyzingMessage;$("#momentsStatus").hidden=false;$("#analyzeButton").textContent=analyzingMessage;
    const result=await callAiCoach({
     action:"analyze-video",language:lang,analysisMode,
     fileUri:uploadedFile.uri,mimeType:uploadedFile.mimeType||file.type||"video/mp4",
@@ -738,7 +739,8 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     debugLog("error","gemini:failed",current);
     throw new Error("Gemini video dosyasını işleyemedi: "+detail);
    }
-   $("#analyzeButton").textContent="100%";
+   const preparingMessage=lang==="tr"?"Yapay zekâ videonu analiz için hazırlıyor...":"Preparing your video for AI analysis...";
+   $("#analyzeButton").textContent=preparingMessage;$("#momentsStatus").textContent=preparingMessage;$("#momentsStatus").hidden=false;
    await new Promise(resolve=>setTimeout(resolve,attempt<10?1500:attempt<30?2500:4000));
   }
   throw new Error("Gemini videoyu hazırlamak için bekledi ancak işlem tamamlanmadı. Biraz sonra tekrar deneyebilirsin.");
@@ -1409,7 +1411,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     if(lock?.type==="key-resumed"){
      renderAccountBanScreen(lock);
     }else{
-     keyResumePromptActive=true;
+     keyResumePromptActive=false;
      renderAccountBanScreen({type:"key-resumed",reason:"",bannedUntil:"",userId:checkUser.id});
     }
     return;
@@ -1426,7 +1428,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     const lock=readPersistedAccessLock();
     if(lock?.type==="key-paused"){
      const resumed={type:"key-resumed",reason:"",bannedUntil:"",userId:checkUser.id};
-     keyResumePromptActive=true;
+     keyResumePromptActive=false;
      renderAccountBanScreen(resumed);
      return;
     }
