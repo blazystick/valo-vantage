@@ -138,6 +138,14 @@ Deno.serve(async (req) => {
         const claim = await claimResponse.json();
         if (claim?.status === "unauthorized") return json({ error: "Your session is invalid. Please log in again." }, 401);
         if (claim?.status === "invalid") return json({ error: "Invalid analysis request ID." }, 400);
+        if (claim?.status === "followup_not_allowed") return json({
+          code: "AI_ANALYSIS_FOLLOWUP_NOT_ALLOWED",
+          error: language === "English" ? "This analysis is not eligible for an additional frame review. Please start a new analysis." : "Bu analiz için ek kare incelemesi yapılamıyor. Lütfen yeni bir analiz başlat."
+        }, 400);
+        if (claim?.status === "followup_limit") return json({
+          code: "AI_ANALYSIS_FOLLOWUP_LIMIT",
+          error: language === "English" ? "This analysis has already used its one additional frame review." : "Bu analiz için ek kare inceleme hakkı zaten kullanılmış."
+        }, 429);
         if (claim?.status === "processing") return json({ status: "processing", message: "This analysis request is already being processed." }, 202);
         if (claim?.status === "active") return json({
           code: "AI_ANALYSIS_ALREADY_ACTIVE",
