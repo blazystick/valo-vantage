@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
         return await response.json();
       };
       try {
-        const scanWindow = async (windowHours: number) => {
+        const scanWindow = async (windowHours: number): Promise<{ changelog: Array<Record<string, string>>; reviewed: number; matched: number; windowHours: number; method?: string }> => {
           const since = new Date(Date.now() - windowHours * 60 * 60 * 1000);
         const ref = await requestGitHub(api + "/git/ref/heads/main");
         const headSha = String(ref?.object?.sha || "");
@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
           if (recent.length < 100 || reachedOlderCommit) break;
           if (page === 10) throw new Error("More than 1,000 commits were found in the selected scan period. The scan stopped to avoid an incomplete result.");
         }
-        if (!inWindow.length) return { changelog: [], reviewed: 0, windowHours };
+        if (!inWindow.length) return { changelog: [], reviewed: 0, matched: 0, windowHours };
 
         const oldest = inWindow.reduce((a: any, b: any) => {
           const ta = Date.parse(String(a.commit?.committer?.date || a.commit?.author?.date || ""));
@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
         }
         for (const filePath of baseFiles.keys()) if (!headFiles.has(filePath)) changedPaths.add(filePath);
         const reviewPaths = [...changedPaths].filter((filePath) => sourcePattern.test(filePath) && !ignoredPattern.test(filePath)).sort();
-        if (!reviewPaths.length) return { changelog: [], reviewed: 0, windowHours };
+        if (!reviewPaths.length) return { changelog: [], reviewed: 0, matched: 0, windowHours };
         if (reviewPaths.length > 80) throw new Error("More than 80 source files changed in 24 hours. Review the changes in smaller batches; no partial result was returned.");
 
         const redactSensitive = (value: string) => value
@@ -357,7 +357,7 @@ Deno.serve(async (req) => {
       }
       if (!title_tr || !body_tr) return json({ error: kind === "release" ? "Başlık ve sürüm numarası zorunludur." : "Başlık ve mesaj zorunludur." }, 400);
       if (kind === "release" && !/^v\d+\.\d+\.\d+$/.test(body_tr)) return json({ error: "Sürüm numarası v1.2.3 biçiminde olmalı; başında v bulunmalı." }, 400);
-      const sourceChanges = Array.isArray(item.changelog) ? item.changelog.slice(0, 100).map((entry: Record<string, unknown>) => ({
+      const sourceChanges: Array<{ id: string; title_tr: string; description_tr: string; title_en: string; description_en: string; commit: string; category: string }> = Array.isArray(item.changelog) ? item.changelog.slice(0, 100).map((entry: Record<string, unknown>) => ({
         id: clean(entry.id, 100), title_tr: clean(entry.title_tr, 160), description_tr: clean(entry.description_tr, 500),
         title_en: clean(entry.title_en, 160), description_en: clean(entry.description_en, 500),
         commit: clean(entry.commit, 120), category: clean(entry.category, 40),
