@@ -18,8 +18,8 @@ function tokenSubject(token: string): string {
   }
 }
 function requestIp(req: Request): string {
-  const chain = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean);
-  return (chain?.at(-1) || req.headers.get("x-real-ip") || "").trim().toLowerCase();
+  // Do not trust caller-controlled forwarding headers for IP-ban lookups.
+  return (req.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
 }
 
 const corsHeaders = {
