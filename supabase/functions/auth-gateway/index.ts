@@ -55,6 +55,15 @@ Deno.serve(async (req) => {
       if (error) throw new Error("Authentication rate limit could not be checked.");
       return data as { allowed?: boolean; retry_after_seconds?: number };
     };
+    if (String(body.action || "") === "device-challenge") {
+      const timestamp = String(Date.now());
+      const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
+      const nonce = [...nonceBytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const message = "vantage-device-v1:" + timestamp + ":" + nonce;
+      const mac = await hmacHex(message, keySecret);
+      return json({ challenge: message + ":" + mac });
+    }
+
     if (String(body.action || "") === "validate-key") {
       const validationIp = trustedRateLimitIp(req);
       if (validationIp) {
@@ -179,15 +188,61 @@ Deno.serve(async (req) => {
       if (ipBan) return json({ code: "IP_BANNED", error: "Bu bağlantı engellendi.", banned_until: ipBan.banned_until, reason: ipBan.reason || "" }, 403);
     }
 
-    const deviceHash = await hmacHex(deviceId, keySecret);
-    const { data: device, error: deviceError } = await admin.from("account_device_sessions").select("device_hash").eq("user_id", userId).maybeSingle();
+    const publicKey = String(body.devicePublicKey || "");
+    const challenge = String(body.deviceChallenge || "");
+    const deviceSignature = String(body.deviceSignature || "");
+    if (!/^[A-Za-z0-9+/]{80,120}={0,2}$/.test(publicKey) ||
+        !/^[A-Za-z0-9_-]{40,600}$/.test(deviceSignature) ||
+        !challenge.startsWith("vantage-device-v1:")) {
+      return json({ code: "DEVICE_PROOF_REQUIRED", error: "Güvenli cihaz doğrulaması yapılamadı. Bu tarayıcıda yeniden deneyin." }, 403);
+    }
+    const challengeParts = challenge.split(":");
+    if (challengeParts.length !== 4) return json({ code: "DEVICE_PROOF_INVALID", error: "Cihaz doğrulaması geçersiz." }, 403);
+    const challengeTimestamp = Number(challengeParts[1]);
+    const challengeNonce = challengeParts[2];
+    const challengeMac = challengeParts[3];
+    if (!Number.isSafeInteger(challengeTimestamp) || Math.abs(Date.now() - challengeTimestamp) > 120000 ||
+        !/^[a-f0-9]{64}$/.test(challengeNonce)) {
+      return json({ code: "DEVICE_CHALLENGE_EXPIRED", error: "Cihaz doğrulama isteğinin süresi doldu. Yeniden dene." }, 403);
+    }
+    const expectedMac = await hmacHex("vantage-device-v1:" + challengeTimestamp + ":" + challengeNonce, keySecret);
+    const macBytes = (value: string) => new TextEncoder().encode(value);
+    if (expectedMac.length !== challengeMac.length ||
+        !crypto.subtle.timingSafeEqual) {
+      // Constant-time comparison is implemented below for runtimes without timingSafeEqual.
+    }
+    let macDiff = 0;
+    for (let i = 0; i < expectedMac.length; i++) macDiff |= expectedMac.charCodeAt(i) ^ (challengeMac.charCodeAt(i) || 0);
+    if (macDiff !== 0) return json({ code: "DEVICE_CHALLENGE_INVALID", error: "Cihaz doğrulama isteği geçersiz." }, 403);
+    let verifiedPublicKey: CryptoKey;
+    try {
+      const binary = atob(publicKey);
+      const rawPublicKey = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      verifiedPublicKey = await crypto.subtle.importKey("raw", rawPublicKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      const signatureBinary = atob(deviceSignature.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(deviceSignature.length / 4) * 4, "="));
+      const signatureBytes = Uint8Array.from(signatureBinary, (c) => c.charCodeAt(0));
+      const validProof = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, verifiedPublicKey, signatureBytes, new TextEncoder().encode(challenge));
+      if (!validProof) throw new Error("Invalid device proof");
+    } catch {
+      return json({ code: "DEVICE_PROOF_INVALID", error: "Bu cihazın güvenli anahtarı doğrulanamadı." }, 403);
+    }
+    const deviceHash = await hmacHex(publicKey, keySecret);
+    const { data: device, error: deviceError } = await admin.from("account_device_sessions")
+      .select("device_hash,device_public_key").eq("user_id", userId).maybeSingle();
     if (deviceError) return json({ code: "DEVICE_UNAVAILABLE", error: "Cihaz kaydı doğrulanamadı." }, 503);
-    if (device?.device_hash && device.device_hash !== deviceHash) return json({ code: "DEVICE_LOCKED", error: "Bu hesap başka bir cihaza bağlı. Cihaz değişikliği için admin ile iletişime geç." }, 403);
-    if (!device) {
-      const { error } = await admin.from("account_device_sessions").insert({ user_id: userId, device_hash: deviceHash });
-      if (error) return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesaba bağlanamadı." }, 503);
-    } else if (!device.device_hash) {
-      const { error } = await admin.from("account_device_sessions").update({ device_hash: deviceHash, bound_at: new Date().toISOString() }).eq("user_id", userId).is("device_hash", null);
+    if (device?.device_public_key) {
+      if (device.device_hash !== deviceHash || device.device_public_key !== publicKey) {
+        return json({ code: "DEVICE_LOCKED", error: "Bu hesap başka bir cihaza bağlı. Cihaz değişikliği için admin ile iletişime geç." }, 403);
+      }
+    } else if (device?.device_hash) {
+      const legacyDeviceHash = await hmacHex(deviceId, keySecret);
+      if (device.device_hash !== legacyDeviceHash) {
+        return json({ code: "DEVICE_LOCKED", error: "Bu hesap başka bir cihaza bağlı. Cihaz değişikliği için admin ile iletişime geç." }, 403);
+      }
+      const { error } = await admin.from("account_device_sessions").update({ device_hash: deviceHash, device_public_key: publicKey, bound_at: new Date().toISOString() }).eq("user_id", userId).eq("device_hash", legacyDeviceHash);
+      if (error) return json({ code: "DEVICE_BIND_FAILED", error: "Güvenli cihaz kaydı güncellenemedi." }, 503);
+    } else {
+      const { error } = await admin.from("account_device_sessions").upsert({ user_id: userId, device_hash: deviceHash, device_public_key: publicKey, bound_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) return json({ code: "DEVICE_BIND_FAILED", error: "Cihaz hesaba bağlanamadı." }, 503);
     }
 
