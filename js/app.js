@@ -1213,7 +1213,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return parent&&!parent.closest("code,pre,a,button")?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
   }});
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  const pattern=/\\bR(?:ound)?\\s*(\\d+)\\s*[·:]\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:–|—|-)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:sn|saniye|sec(?:onds?)?|s)?/gi;
+  const pattern=/\bR(?:ound)?\s*(\d+)\s*[·:]\s*(\d+(?:[.,]\d+)?)\s*(?:–|—|-)\s*(\d+(?:[.,]\d+)?)\s*(?:sn|saniye|sec(?:onds?)?|s)?/gi;
   for(const node of nodes){
     const value=node.nodeValue||"";pattern.lastIndex=0;let match,last=0,found=false;
     const fragment=document.createDocumentFragment();
