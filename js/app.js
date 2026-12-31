@@ -275,11 +275,28 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     }catch(error){debugLog("warn","vrf-analysis-log:error",{status,message:error?.message||String(error)});}
    };
    await writeVrfLog("processing");
-   let result;
-   try{result=await callAiCoach({action:"chat",language:lang,analysis,question,history:[],personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly"},148000);}
-   catch(error){await writeVrfLog("failed",error?.message||"VRF analysis failed");throw error;}
+   const reportParts=[];
+   try{
+    for(let roundIndex=0;roundIndex<roundDetails.length;roundIndex++){
+     if(roundIndex>0)await new Promise(resolve=>setTimeout(resolve,12000));
+     const roundData=roundDetails[roundIndex],roundMeta=rounds[roundIndex];
+     const roundAnalysis={
+      summary:"VRF replay evidence for exactly one round. Arrays: events=[roundLocalSeconds,kind,playerId,targetPlayerId,weapon,site,outcome,assists]; states=[roundLocalSeconds,playerId,hp,armor,weapon,ammo,credits,ult,ultReady]; positions=[playerId,flatSixNumberSamples]. All events in this round are included. "+JSON.stringify({source:compact.source,map:compact.map,selectedPlayerId:compact.selectedPlayerId,players:compact.players,round:roundData,coverage:compact.coverage,counts:compact.counts,notes:compact.notes}),
+      coachMessage:"",rounds:[roundMeta],vrfReplay:true,mapName:compact.map,roundCount:rounds.length,roundNumber:roundMeta.number
+     };
+     const roundQuestion=lang==="tr"
+      ?"Bu VRF maçının "+roundMeta.number+". round'unu, seçilen oyuncu ID "+Number(selectedPlayerId)+" açısından takım koçu gibi incele. Yalnızca bu round'a ait tüm olayları, durum örneklerini ve konumları kullan. Başlık: ### Round "+roundMeta.number+". Altında önce **HATALAR**, sonra **DOĞRULAR** bölümü. Her bulguyu ayrı madde olarak yaz; kanıtı, neden önemli olduğunu ve somut düzeltmeyi belirt. Takım koordinasyonu, trade/refrag, giriş/retake zamanlaması, rotasyon, spacing, harita kontrolü, Spike kararları ve rol paylaşımına odaklan. Aim/mekanik veya sesli iletişim hakkında veri yoksa yorum yapma. Kanıt yoksa açıkça doğrulanabilir örnek bulunmadığını yaz. Her maddeye yalnızca bu round'dan doğrulanabilir zaman aralığı ekle: R"+roundMeta.number+" · 0.051–8.400 sn. Saniyeler round başlangıcına göredir; zaman uydurma. Türkçe ve somut yaz."
+      :"Analyze only round "+roundMeta.number+" of this VRF match from the perspective of selected player ID "+Number(selectedPlayerId)+". Use all events, state samples and positions supplied for this round. Heading: ### Round "+roundMeta.number+". Include **MISTAKES** then **GOOD DECISIONS**. Put each finding on a separate bullet with evidence, why it matters and a concrete correction. Focus on team coordination, trades, entry/retake timing, rotations, spacing, map control, Spike decisions and roles. Do not infer aim or voice comms. If evidence is missing, say so. Add only verifiable round-relative timestamps in the exact format R"+roundMeta.number+" · 0.051–8.400 sec; never invent times.";
+     const roundResult=await callAiCoach({action:"chat",language:lang,analysis:roundAnalysis,question:roundQuestion,history:[],personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly"},148000);
+     const roundText=String(roundResult.text||"").trim();
+     if(!roundText)throw new Error((lang==="tr"?"Round ":"Round ")+roundMeta.number+(lang==="tr"?" boş yanıt döndürdü.":" returned an empty reply."));
+     reportParts.push(roundText);
+     const progress=$("#vrfLabStatus");if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?(roundIndex+1)+"/"+roundDetails.length+" round analiz edildi…":"Analyzed "+(roundIndex+1)+"/"+roundDetails.length+" rounds…";}
+    }
+   }catch(error){await writeVrfLog("failed",error?.message||"VRF analysis failed");throw error;}
 
-   const report=String(result.text||"");
+
+   const report=reportParts.join("\n\n");
    if(!report)throw new Error(lang==="tr"?"VRF analizi boş yanıt döndürdü.":"The VRF analysis returned an empty reply.");
    const title="VRF · "+(bundle.map?.name||(lang==="tr"?"Takım Analizi":"Team Review"));
    const id=createChatSession(title);
@@ -287,11 +304,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(!session)throw new Error(lang==="tr"?"VRF sohbeti oluşturulamadı.":"Could not open the shared chat.");
    session.title=title;
    session.videoName="VRF";
-   session.analysis=analysis;
+   session.analysis={summary:(lang==="tr"?"VRF maçının round bazlı analizi tamamlandı. Aşağıdaki rapor tüm roundları içerir. ":"Round-by-round VRF match analysis completed. The report below covers every round. ")+report,coachMessage:"",rounds,vrfReplay:true,mapName:bundle.map?.name||"unknown",roundCount:rounds.length};
    session.messages.push({role:"model",text:report,at:new Date().toISOString()});
    session.personalityMode=selectedPersonalityMode;
    activeChatId=id;currentVideoChatId=id;latestAnalysisResult=analysis;analysisReady=true;
    saveChatSessions();renderChatHistory();renderActiveChat();setChatEnabled(true);
+   const vrfProgress=$("#vrfLabStatus");if(vrfProgress)vrfProgress.hidden=true;
    await writeVrfLog("success");
    try{localStorage.setItem("vantage_completed_analysis_"+currentAuthUser.id,vrfRequestKey);}catch{}
    await deletePendingAnalysis(currentAuthUser.id);
@@ -1473,6 +1491,7 @@ function addChatMessage(role,message,save=true,showVideoSource=false,animate=fal
  }
  window.__vantageAccessVerified=false;window.__vantageBanLocked=false;
  const adminButton=$("#adminPanelButton"),adminPanel=$("#adminPanel");
+ const adminPanelHome=adminPanel.parentNode,adminPanelHomeNext=adminPanel.nextSibling;
  const adminEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const adminDate=v=>v?new Date(v).toLocaleDateString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
  const adminDateTime=v=>v?new Date(v).toLocaleString(lang==="tr"?"tr-TR":"en-US") :t("adminNever");
@@ -1877,7 +1896,7 @@ async function vantageAdminKeyModal(){
   }catch(e){notify(e.message);$("#adminLogsBody").replaceChildren();$("#adminLogsEmpty").hidden=false;}
   finally{adminBusy=false;}
  }
- async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;document.body.classList.add("admin-panel-open");closeAccountDropdown();$(".intro").hidden=true;$(".upload-card").hidden=true;$("#reviewCard").hidden=true;$(".chat-card").hidden=true;$("main.page-wrap>footer").hidden=true;adminPanel.hidden=false;$("#adminUsersView").hidden=false;startAdminUsersAutoRefresh();$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;$("#adminMaintenanceView").hidden=true;$("#adminKeysView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
+ async function showAdmin(){const user=currentAuthUser;if(!user||!supabaseClient)return;adminButton.disabled=true;try{const check=await adminCall({action:"check"});if(currentAuthUser?.id!==user.id||check?.isAdmin!==true){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;return;}adminVerified=true;document.body.classList.add("admin-panel-open");closeAccountDropdown();document.body.appendChild(adminPanel);adminPanel.hidden=false;$("#adminUsersView").hidden=false;startAdminUsersAutoRefresh();$("#adminLogsView").hidden=true;$("#adminUsageView").hidden=true;$("#adminAnnouncementsView").hidden=true;$("#adminMaintenanceView").hidden=true;$("#adminKeysView").hidden=true;renderAdminUsers();refreshAdmin();window.scrollTo(0,0);}catch(error){adminVerified=false;adminPanel.hidden=true;adminButton.hidden=true;debugLog("warn","admin:open-denied",{message:error?.message||String(error)});}finally{adminButton.disabled=false;}}
  function setAdminView(view){
   $("#adminUsersView").hidden=view!=="users";$("#adminKeysView").hidden=view!=="keys";
   $("#adminLogsView").hidden=view!=="logs";$("#adminKeyLogsView").hidden=view!=="keylogs";
@@ -1973,7 +1992,7 @@ async function vantageAdminKeyModal(){
   $("#announcementAddChangeButton").addEventListener("click",()=>{announcementChanges.push({id:crypto.randomUUID(),title_tr:"",description_tr:"",commit:"",version_impact:"patch"});renderAnnouncementChanges();});
   $("#announcementDetectButton").addEventListener("click",async()=>{const button=$("#announcementDetectButton");button.disabled=true;button.textContent=lang==="tr"?"Dosyalar inceleniyor...":"Reviewing files...";try{const result=await adminCall({action:"announcements-detect",announcementTitle:$("#announcementTitleTr").value.trim()});const items=Array.isArray(result.changelog)?result.changelog.filter(entry=>entry?.priority==="high"||entry?.priority==="normal"):[];if(!items.length){notify(lang==="tr"?"Son 24 saatte başlığa uygun bir dosya değişikliği bulunamadı.":"No relevant file changes were found in the last 24 hours.");return;}const knownSet=new Set(announcementChanges.map(x=>x.commit).filter(Boolean));items.forEach(entry=>{if(!knownSet.has(entry.commit)){announcementChanges.push({id:crypto.randomUUID(),commit:entry.commit,title_tr:entry.title_tr||"Güncelleme",description_tr:entry.description_tr||"",priority:entry.priority==="high"?"high":"normal",category:entry.category||"",version_impact:["major","minor","patch"].includes(entry.version_impact)?entry.version_impact:"patch"});knownSet.add(entry.commit);}});announcementChanges.sort((a,b)=>({high:0,normal:1,low:2}[a.priority]??1)-({high:0,normal:1,low:2}[b.priority]??1));renderAnnouncementChanges();notify(lang==="tr"?items.length+" dosya değişikliği bulundu. Maddeleri kontrol edip kaydedebilirsin.":items.length+" file-change groups found. Review the items before saving.");}catch(e){notify((lang==="tr"?"Dosya değişiklikleri incelenemedi: ":"Could not review file changes: ")+e.message);}finally{button.disabled=false;button.textContent=lang==="tr"?"Dosya değişikliklerini tara":"Scan file changes";}});
   $("#announcementForm").addEventListener("submit",async e=>{e.preventDefault();if(!adminVerified||announcementBusy)return;announcementBusy=true;$("#announcementSaveButton").disabled=true;try{const kind=$("#announcementKind").value;const isRelease=kind==="release";const versionInput=$("#announcementBodyTr").value.trim();const body_tr=isRelease?(versionInput||$("#announcementBodyTr").placeholder):versionInput;const changelog=isRelease?announcementChanges.map(x=>({...x,title_tr:String(x.title_tr||"").trim(),description_tr:String(x.description_tr||"").trim()})).filter(x=>x.title_tr&&x.description_tr):[];if(isRelease&&!/^v\d+\.\d+\.\d+$/.test(body_tr)){notify("Sürüm v1.2.3 biçiminde olmalı; başında v bulunmalı.");return;}if(isRelease&&!changelog.length){notify("Yenilik paylaşmak için en az bir güncelleme maddesi eklemelisin.");return;}const payload={id:$("#announcementId").value||undefined,kind,title_tr:$("#announcementTitleTr").value,body_tr,is_published:true,changelog,published_at:editingAnnouncement?.published_at||null};await adminCall({action:"announcements-save",announcement:payload});resetAnnouncementEditor();announcementBusy=false;await refreshAdminAnnouncements();await loadPublicAnnouncements();notify(lang==="tr"?"Duyuru kaydedildi.":"Announcement saved.");}catch(e){notify(e.message);}finally{announcementBusy=false;$("#announcementSaveButton").disabled=false;}});
-  function hideAdmin(){stopAdminUsersAutoRefresh();document.body.classList.remove("admin-panel-open");adminPanel.hidden=true;$(".intro").hidden=false;$(".upload-card").hidden=false;$(".chat-card").hidden=false;$("main.page-wrap>footer").hidden=false;if($("#videoPreview").src)$("#reviewCard").hidden=false;}
+  function hideAdmin(){stopAdminUsersAutoRefresh();document.body.classList.remove("admin-panel-open");adminPanel.hidden=true;if(adminPanelHome)adminPanelHome.insertBefore(adminPanel,adminPanelHomeNext&&adminPanelHomeNext.parentNode===adminPanelHome?adminPanelHomeNext:null);}
  $(".brand").addEventListener("click",e=>{if(!currentAuthUser)return;e.preventDefault();closeAccountDropdown();hideAdmin();window.scrollTo({top:0,behavior:"smooth"});});
   function askAdminAction(type,id){$("#adminInlineNotice")?.remove();adminTarget=adminUsers.find(u=>u.id===id);if(!adminTarget||adminTarget.is_admin)return;adminAction=type;const alreadyBanned=!!(adminTarget.banned_until&&new Date(adminTarget.banned_until)>new Date());$("#adminActionTitle").textContent=type==="kick"?(lang==="tr"?"Hesaptan at":"Kick account"):t(type==="ban"?(alreadyBanned?"adminChangeDuration":"adminBan"):type==="unban"?"adminUnban":"adminDelete");$("#adminActionDescription").textContent=type==="kick"?(lang==="tr"?"Kullanıcının mevcut oturumları kapatılacak. Yeniden giriş için KEY'ini kullanması gerekir.":"The user's active sessions will be revoked. They will need their KEY to sign in again."):t(type==="ban"?"adminBanConfirm":type==="unban"?"adminUnbanConfirm":"adminDeleteConfirm");const editing=type==="ban"&&alreadyBanned;$("#adminEditOptions").hidden=!editing;const durationOption=$("#adminChangeDuration"),reasonOption=$("#adminChangeReason");if(durationOption)durationOption.checked=!editing;if(reasonOption)reasonOption.checked=!editing;$("#adminDurationSection").hidden=type!=="ban"||(editing&&!(durationOption?.checked??false));$("#adminReasonSection").hidden=type!=="ban"||(editing&&!(reasonOption?.checked??false));$("#adminReasonInput").value=type==="ban"?(adminTarget.ban_reason||""):"";$("#adminDurationInput").value="";setAdminDurationPreset(24);$("#adminManualToggle").hidden=false;$("#adminActionModal").hidden=false;}
  function setAdminDurationPreset(hours){document.querySelectorAll(".admin-duration-choice").forEach(b=>b.classList.toggle("is-selected",Number(b.dataset.hours)===hours));document.querySelector("#adminDurationInput").hidden=true;document.querySelector("#adminManualToggle").classList.remove("is-active");}
