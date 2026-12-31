@@ -618,3 +618,9 @@ body.admin-panel-open #adminPanel .admin-head,body.admin-panel-open #adminPanel 
 #adminKeyLogsView .admin-table-scroll td{padding-top:13px;padding-bottom:13px;font-weight:650;color:#f0f0f0}
 #adminKeyLogsView .admin-table-scroll td:nth-child(3){font-weight:850;color:#fff}
 #adminKeyLogsView .admin-table-head h2{font-weight:850;letter-spacing:.02em}
+
+
+.announcement-version-impact{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:0 0 8px;padding:5px 8px;border:1px solid #555;background:#242627;color:#eee;font-size:10px;font-weight:850;letter-spacing:.04em}
+.announcement-version-impact.impact-major{border-color:#b84c4c;color:#ffb6b6}
+.announcement-version-impact.impact-minor{border-color:#b28a35;color:#f4d58a}
+.announcement-version-impact.impact-patch{border-color:#5c7b69;color:#b9ddc7}
