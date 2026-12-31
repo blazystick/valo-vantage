@@ -121,6 +121,27 @@ jobs:
           }
           h1 { font-style: normal; }
           """)
+          assets = Path("third_party/vrfview/src/assets.ts")
+          source = assets.read_text()
+          old_opacity = "this.map = { transform, image, opacity: 0.88 }"
+          if old_opacity not in source:
+              raise SystemExit("Could not locate official map image layer")
+          assets.write_text(source.replace(old_opacity, "this.map = { transform, image, opacity: 1 }", 1))
+          terrain = Path("third_party/vrfview/src/terrain.ts")
+          source = terrain.read_text()
+          old_draw = """      ctx.globalAlpha = image.opacity
+      ctx.drawImage(image.image, 0, 0, 1, 1)
+      ctx.restore()"""
+          new_draw = """      ctx.globalAlpha = image.opacity
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.filter = 'contrast(1.1) saturate(1.08)'
+      ctx.drawImage(image.image, 0, 0, 1, 1)
+      ctx.filter = 'none'
+      ctx.restore()"""
+          if old_draw not in source:
+              raise SystemExit("Could not locate official map drawing block")
+          terrain.write_text(source.replace(old_draw, new_draw, 1))
           PY
 
       - name: Install Node.js for the replay viewer
