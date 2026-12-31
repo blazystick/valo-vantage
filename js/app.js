@@ -290,24 +290,32 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     }catch(error){debugLog("warn","vrf-analysis-log:error",{status,message:error?.message||String(error)});}
    };
    await writeVrfLog("processing");
-   const reportParts=[];
+   const reportParts=new Array(roundDetails.length);
+   let completedRounds=0;
+   const progress=$("#vrfLabStatus");
+   if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"0/"+roundDetails.length+" round aynı anda analiz ediliyor…":"Analyzing all "+roundDetails.length+" rounds in parallel…";}
    try{
-    for(let roundIndex=0;roundIndex<roundDetails.length;roundIndex++){
-     if(roundIndex>0)await new Promise(resolve=>setTimeout(resolve,25000));
-     const roundData=roundDetails[roundIndex],roundMeta=rounds[roundIndex];
+    await Promise.all(roundDetails.map(async(roundData,roundIndex)=>{
+     const roundMeta=rounds[roundIndex];
      const roundAnalysis={
       summary:"DECODED VRF MATCH DATA (COMPACT ARRAYS). Timestamps are round-relative tenths of a second. events=[t,kind,player,target,weapon,site,outcome,assists]; players=[id,team,agent]; states=[t,player,hp,armor,weapon,ammo,ult,ultReady]; positions=[player,flatSamples]. "+JSON.stringify({source:compact.source,map:compact.map,selectedPlayerId:compact.selectedPlayerId,players:compact.players,round:roundData}),
       coachMessage:"",rounds:[{number:roundMeta.number,attack:roundMeta.attack,winner:roundMeta.winner,result:roundMeta.result}],vrfReplay:true,mapName:compact.map,roundCount:rounds.length,roundNumber:roundMeta.number
      };
      const roundQuestion=lang==="tr"
       ?"Round "+roundMeta.number+" için "+(compact.selectedPlayerAgent||"seçili ajan")+" oyuncusunu değerlendir; bu kişi kullanıcıdır ve ona doğrudan 'sen' diye hitap et. Oyuncuları asla ID numarasıyla anma, ajan adlarını kullan; aynı ajandan birden fazla varsa 'takım arkadaşın/rakibin' de. Yalnızca verilen VRF verisini kullan. **HATALAR** ve **DOĞRULAR** altında ayrı maddeler yaz; **Kaynak:** ilgili VRF olayını/durum kaydını, takım oyununa etkisini, uygulanabilir öneriyi ve gerçek round-relative zaman aralığını ekle. Oyuncuları Player 1/2/3/4 veya ID ile anma; ajan adlarını kullan. Seçili ajan kullanıcıdır; ona 'sen' diye hitap et. Trade, spacing, rotasyon, giriş/retake, site ve Spike kararlarına odaklan. Aim/ses çıkarımı veya uydurma zaman yok. Samimi modda doğal arkadaşça, profesyonel modda ölçülü konuş."
-      :"Review round "+roundMeta.number+" for the selected agent, who is the user; address them directly as 'you'. Never identify anyone by player ID; use agent names, or 'teammate/opponent' when duplicate agents make identity unclear. Use only supplied VRF data. Write separate **MISTAKES** and **GOOD DECISIONS** bullets with evidence, team-play impact, practical advice and a real round-relative timestamp. Focus on trades, spacing, rotations, entry/retake, site and Spike decisions. Do not infer aim/audio or invent times. Keep friendly mode relaxed and conversational, professional mode composed and precise.";
-     const roundResult=await callAiCoach({action:"chat",language:lang,analysis:roundAnalysis,question:roundQuestion,history:[],personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly",analysisLogId:vrfLogId,vrfRoundNumber:roundMeta.number},148000);
-     const roundText=String(roundResult.text||"").trim();
-     if(!roundText)throw new Error((lang==="tr"?"Round ":"Round ")+roundMeta.number+(lang==="tr"?" boş yanıt döndürdü.":" returned an empty reply."));
-     reportParts.push(roundText);
-     const progress=$("#vrfLabStatus");if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?(roundIndex+1)+"/"+roundDetails.length+" round analiz edildi…":"Analyzed "+(roundIndex+1)+"/"+roundDetails.length+" rounds…";}
-    }
+      :"Review round "+roundMeta.number+" for the selected agent, who is the user; address them directly as 'you'. Never identify anyone by player ID; use agent names, or 'teammate/opponent' when duplicate agents make identity unclear. Use only supplied VRF data. Write separate **MISTAKES** and **GOOD DECISIONS** bullets with **Source:** the relevant VRF event/state record, team-play impact, practical advice and a real round-relative timestamp. Focus on trades, spacing, rotations, entry/retake, site and Spike decisions. Do not infer aim/audio or invent times. Keep friendly mode relaxed and conversational, professional mode composed and precise.";
+     try{
+      const roundResult=await callAiCoach({action:"chat",language:lang,analysis:roundAnalysis,question:roundQuestion,history:[],personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly",analysisLogId:vrfLogId,vrfRoundNumber:roundMeta.number},148000);
+      const roundText=String(roundResult.text||"").trim();
+      if(!roundText)throw new Error(lang==="tr"?"boş yanıt döndü.":"returned an empty reply.");
+      reportParts[roundIndex]=roundText;
+     }catch(roundError){
+      throw new Error((lang==="tr"?"Round "+roundMeta.number+" analizi başarısız: ":"Round "+roundMeta.number+" analysis failed: ")+(roundError?.message||String(roundError)));
+     }finally{
+      completedRounds++;
+      if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?completedRounds+"/"+roundDetails.length+" round tamamlandı (paralel analiz)…":"Completed "+completedRounds+"/"+roundDetails.length+" rounds (parallel analysis)…";}
+     }
+    }));
    }catch(error){await writeVrfLog("failed",error?.message||"VRF analysis failed");throw error;}
 
 
