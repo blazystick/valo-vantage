@@ -113,16 +113,21 @@
   <section class="vrf-lab-panel" id="vrfLabPanel" aria-labelledby="vrfLabTitle">
     <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF maç analizi</h2>
     <p class="vrf-lab-description" id="vrfLabDescription">.vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.</p>
-    <div class="vrf-lab-toolbar">
-      <div><strong>Maç tekrarı</strong><small>Dosyanı görüntüleyicinin içinden açabilirsin.</small></div>
+    <div class="vrf-file-picker" id="vrfFilePicker">
+      <input type="file" id="vrfFileInput" accept=".vrf,application/octet-stream" hidden>
+      <button type="button" id="vrfChooseFileButton">.vrf dosyası seç</button>
+      <small>Önce maç tekrar dosyanı seç. Görüntüleyici dosya seçildikten sonra açılır.</small>
+    </div>
+    <div class="vrf-lab-toolbar" id="vrfLabToolbar" hidden>
+      <div><strong>Maç tekrarı</strong><small>Çözümlenen maç verisini incele veya kaydet.</small></div>
       <div class="vrf-lab-record-actions">
         <button type="button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
         <button type="button" id="vrfVideoStart" disabled>Video kaydını başlat</button>
         <button type="button" id="vrfVideoStop" disabled>Kaydı bitir ve indir</button>
       </div>
     </div>
-    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite">Önce görüntüleyiciden bir .vrf dosyası aç.</p>
-    <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
+    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite" hidden></p>
+    <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
     <section class="vrf-analysis-result" id="vrfAnalysisResult" hidden aria-live="polite">
       <h3>Maç analizi</h3>
       <div id="vrfAnalysisText"></div>
