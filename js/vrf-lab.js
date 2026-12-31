@@ -20,6 +20,17 @@
     en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",analyze:"Start analysis",analyzing:"Reviewing match data…",selectPlayer:"Right-click your player card on either side of VRF View first. The selected card will be highlighted in red.",selected:"Selected player",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
   };
   let language="en",loaded=false,bundle=null,selectedPlayerId=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
+  window.VantageSeekVRFRange=(roundNumber,startSeconds,endSeconds,expectedMap,expectedRoundCount)=>{
+    if(!bundle||!loaded){status.hidden=false;status.textContent=language==="tr"?"Önce bu maça ait VRF dosyasını aç.":"Open the matching VRF replay first.";return false;}
+    const mapName=bundle.map?.name||"unknown";
+    if((expectedMap&&expectedMap!==mapName)||Number(expectedRoundCount)!==(bundle.rounds||[]).length){status.hidden=false;status.textContent=language==="tr"?"Bu zaman bağlantısı açık olan VRF maçıyla eşleşmiyor.":"This timestamp link does not match the currently loaded VRF replay.";return false;}
+    const round=bundle.rounds.find(item=>Number(item.number)===Number(roundNumber));
+    if(!round){status.hidden=false;status.textContent=language==="tr"?"İstenen round bu kayıtta bulunamadı.":"The requested round is not present in this replay.";return false;}
+    const startMs=Number(round.start)+Math.max(0,Number(startSeconds)||0)*1000;
+    const endMs=Number(round.start)+Math.max(Number(startSeconds)||0,Number(endSeconds)||0)*1000;
+    frame.contentWindow?.postMessage({type:"vantage-vrf-seek-range",roundNumber:Number(roundNumber),startMs,endMs},location.origin);
+    return true;
+  };
   function setLanguage(value){
     language=value==="tr"?"tr":"en";const t=strings[language];
     $('[data-category="video"]',categorySwitch).textContent=t.video;
