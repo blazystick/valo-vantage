@@ -21,7 +21,7 @@
     tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",analyze:"Analizi başlat",analyzing:"Maç verileri inceleniyor…",selectPlayer:"OYUNCU SEÇİLMEDİ — Analiz başlamadı. Önce VRF View içindeki kendi oyuncu kartına sağ tıkla. Kartın çevresinde sarı kenarlık görünmeli.",selected:"Seçilen oyuncu",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
     en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",analyze:"Start analysis",analyzing:"Reviewing match data…",selectPlayer:"NO PLAYER SELECTED — Analysis has not started. Right-click your own player card in VRF View. A yellow border should appear around it.",selected:"Selected player",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
   };
-  let language="en",loaded=false,bundle=null,selectedPlayerId=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
+  let language="en",loaded=false,bundle=null,selectedPlayerId=null,riotNames={},recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
   window.VantageSeekVRFRange=(roundNumber,startSeconds,endSeconds,expectedMap,expectedRoundCount)=>{
     if(!bundle||!loaded){status.hidden=false;status.textContent=language==="tr"?"Önce bu maça ait VRF dosyasını aç.":"Open the matching VRF replay first.";return false;}
     const mapName=bundle.map?.name||"unknown";
@@ -55,7 +55,7 @@
     if(!file)return;
     if(!/\.vrf$/i.test(file.name)){status.hidden=false;status.textContent=language==="tr"?"Lütfen .vrf uzantılı bir dosya seç.":"Choose a .vrf replay file.";return;}
     if(!file.size||file.size>64*1024*1024){status.hidden=false;status.textContent=language==="tr"?"Dosya boş veya 64 MB sınırını aşıyor.":"The file is empty or larger than 64 MB.";return;}
-    pendingFile=file;bundle=null;selectedPlayerId=null;analyzeButton.disabled=true;toolbar.hidden=true;frame.hidden=false;
+    pendingFile=file;bundle=null;selectedPlayerId=null;riotNames={};analyzeButton.disabled=true;toolbar.hidden=true;frame.hidden=false;
     if(selectedFileLabel){selectedFileLabel.hidden=false;selectedFileLabel.textContent=file.name+" · "+(file.size/1024/1024).toFixed(1)+" MB";}
     fileRow.hidden=false;fileDropZone.classList.remove("is-dragover");
     status.hidden=false;status.textContent=strings[language].loading;
@@ -133,7 +133,7 @@
       const agentNames={Clay:"Raze",Vampire:"Reyna",Stealth:"Yoru",Grenadier:"KAY/O",Paprika:"Iso",Wushu:"Jett",Smonk:"Clove"};
       const agent=agentNames[player.agent]||"Ajan bilinmiyor";
       status.hidden=false;status.classList.remove("is-error");status.removeAttribute("role");
-      status.textContent=(language==="tr"?"Seçildi: ":"Selected: ")+agent+" · ID "+selectedPlayerId;
+      const displayName=riotNames[player.id]||agent;status.textContent=(language==="tr"?"Seçildi: ":"Selected: ")+displayName;
       return;
     }
     if(event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
@@ -150,7 +150,7 @@
         const resolved=names&&typeof names==="object"?Object.keys(names).length:0;
         const total=(bundle.players||[]).length;
         console.info("[VANTAGE VRF] Resolver finished",{resolved,total,names});
-        if(resolved)frame.contentWindow?.postMessage({type:"vantage-vrf-player-names",names},location.origin);
+        if(resolved){riotNames=names;frame.contentWindow?.postMessage({type:"vantage-vrf-player-names",names},location.origin);}
         status.textContent=language==="tr"
           ? resolved+" / "+total+" oyuncunun Riot ID'si bulundu."
           : resolved+" / "+total+" player Riot IDs found.";
