@@ -11,33 +11,6 @@ source = main.read_text()
 source = source.replace(" + ' · vrfview'", " + ' · VANTAGE'")
 main.write_text(source)
 styles = Path("third_party/vrfview/web/style.css")
-styles.write_text(styles.read_text() + """
-.player.vantage-coach-selected,
-.player[data-vantage-coach-selected="true"] {
-  border: 2px solid #e2bd42 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  background: inherit !important;
-}
-""" + """
-/* VANTAGE embedded viewer: minimal, sharp and without decorative motion. */
-*, *::before, *::after {
-  border-radius: 2px !important;
-  box-shadow: none !important;
-  animation: none !important;
-  transition: none !important;
-  scroll-behavior: auto !important;
-}
-h1 { font-style: normal; }
-#scrubber { position: relative !important; }
-.vantage-selected-range {
-  position: absolute; z-index: 2; top: 2px; bottom: 2px;
-  min-width: 2px; pointer-events: none;
-  background: rgba(235, 235, 235, .28);
-  border-left: 2px solid #f2f2f2; border-right: 2px solid #f2f2f2;
-}
-#scrubber #seek { position: relative; z-index: 3; }
-""")
 assets = Path("third_party/vrfview/src/assets.ts")
 source = assets.read_text()
 old_opacity = "this.map = { transform, image, opacity: 0.88 }"
@@ -117,14 +90,164 @@ source = source.replace(
 )
 roster.write_text(source.replace(needle, insert, 1))
 styles.write_text(styles.read_text() + """
-.players .player.vantage-coach-selected {
-  border: 2px solid #f2c94c !important;
-  outline: none !important;
-  box-shadow: none !important;
-  filter: none !important;
-  transform: none !important;
+/* VANTAGE replay layout: fixed rails, deliberate spacing, native viewer motion. */
+:root {
+  --bg:#08090c; --surface:#0d0f13; --card:#13161c; --raised:#1c2028;
+  --line:#292e38; --hairline:#20242c; --text:#f2f3f5; --muted:#a0a6b1;
+  --subtle:#777f8c; --mint:#ff4655; --coral:#ff5360; --aqua:#55a8e8;
+  --gold:#f2c65d; --header:64px; --rounds:46px; --footer:88px;
+  --rail:clamp(250px,24vw,340px);
+  font-family:Inter,"Segoe UI",Arial,sans-serif;
+  color-scheme:dark; background:var(--bg); color:var(--text);
 }
-.players .player.vantage-coach-selected::after { display: none !important; }
-""")
+* { box-sizing:border-box; }
+body {
+  display:grid; height:100vh; height:100dvh; overflow:hidden;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--header) var(--rounds) minmax(0,1fr) var(--footer);
+  background:var(--bg);
+}
+.match,.rounds,footer { background:var(--surface); border-color:var(--line); }
+.match { min-width:0; padding-inline:18px; gap:16px; }
+.identity { min-width:0; gap:16px; }
+h1 { font-style:normal; font-size:21px; letter-spacing:.02em; }
+h1 span { color:var(--mint); }
+.match-name { min-width:0; }
+#map-name { max-width:180px; }
+.scoreboard { gap:18px; }
+.score b { font-size:28px; }
+.clock { gap:9px; padding-inline:14px; }
+#clock { font-size:20px; }
+.actions { gap:6px; }
+.actions button { border-radius:5px; min-height:36px; }
+.actions .primary,#play { background:#ff4655; color:#fff; }
+.rounds { gap:8px; padding-inline:16px; }
+.round { min-width:28px; border-radius:4px; }
+.round.current { background:#f1f2f4; color:#111318; }
+#workspace {
+  display:grid; min-height:0; min-width:0; overflow:hidden;
+  grid-template-columns:minmax(220px,var(--rail)) minmax(360px,1fr) minmax(220px,var(--rail));
+  grid-template-rows:34px minmax(0,1fr) 34px minmax(0,1fr);
+  background:#08090c;
+}
+.team { display:contents; }
+.team.attack > .team-title { grid-column:1; grid-row:1; }
+#attack-players { grid-column:1; grid-row:2; }
+.team.defend > .team-title { grid-column:1; grid-row:3; }
+#defend-players { grid-column:1; grid-row:4; }
+#attack-buy,#defend-buy,.team.attack > .team-bottom { display:none!important; }
+.team-title {
+  min-width:0; min-height:0; padding:0 14px;
+  background:#0b0d11; border-bottom:1px solid #252a33;
+}
+.team-title h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+.team-title h2:before { width:3px; height:12px; border-radius:0; }
+.team-title > span { font-size:11px; }
+.players {
+  display:grid; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:repeat(5,minmax(0,1fr)); gap:5px;
+  min-width:0; min-height:0; overflow:auto;
+  padding:6px 9px; background:#0b0d11;
+}
+.player {
+  display:grid; grid-template-columns:38px minmax(0,1fr) auto;
+  grid-template-rows:minmax(0,1fr) 15px 4px;
+  align-content:center; align-items:center; gap:2px 8px;
+  min-width:0; min-height:0; width:100%; padding:4px 7px;
+  border:1px solid #292e38; border-left:2px solid var(--team);
+  border-radius:4px; background:#12151b;
+  transition:background-color .16s ease,border-color .16s ease,transform .16s ease;
+}
+.player:enabled:hover { transform:translateX(2px); background:#1a1e26; }
+.badge { grid-area:1/1/3; width:34px; height:34px; border-radius:50%; }
+.player-top { grid-area:1/2; display:flex; flex-direction:column; align-items:flex-start; gap:1px; min-width:0; }
+.player-top strong { display:block; max-width:100%; font-size:12px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.player-top .agent { font-size:10px; color:#9299a5; }
+.ult { grid-area:1/3; }
+.player-line { grid-area:2/2/3/4; min-width:0; gap:5px; font-size:10px; }
+.weapon-image { max-width:34px; }
+.gun-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.credits { margin-left:auto; font-size:10px; }
+.vitals { grid-area:3/2/4/4; min-width:0; gap:5px; margin:0; font-size:9px; }
+.hp { height:3px; max-width:none; }
+.vitals b,.armor,.kda { font-size:9px; }
+.team.defend > .team-bottom {
+  grid-column:3; grid-row:1/5; display:flex!important;
+  flex-direction:column; min-width:0; min-height:0;
+  margin:10px; padding:12px; overflow:hidden;
+  border:1px solid #292e38; border-radius:6px; background:#0e1116;
+}
+#all-kills {
+  display:flex; justify-content:space-between; width:100%; min-height:34px;
+  padding:0 0 9px; border-bottom:1px solid #292e38;
+  text-align:left; font-size:12px;
+}
+#all-kills small { color:var(--muted); }
+#feed { flex:1; min-height:0; overflow:auto; padding-top:6px; }
+.feed-item {
+  display:grid; grid-template-columns:36px minmax(0,1fr) 24px minmax(0,1fr);
+  gap:4px; padding:8px 2px; border-bottom:1px solid #20242c;
+  background:transparent; font-size:10px;
+}
+.feed-item time { color:var(--muted); }
+#stage {
+  grid-column:2; grid-row:1/5; min-width:0; min-height:0;
+  margin:10px; overflow:hidden; border:1px solid #292e38;
+  border-radius:6px; background-color:#0b0d11;
+  background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);
+  background-size:32px 32px;
+}
+#board { display:block; width:100%; height:100%; }
+#zoom,#tools,#heat-legend,#following,#inspector,#tip,#toast {
+  border-radius:5px; border-color:#343a45; background:#11151b;
+}
+#zoom button,#tools button { min-width:30px; min-height:30px; }
+footer {
+  display:grid; grid-template-columns:auto minmax(160px,1fr) auto;
+  gap:12px; min-width:0; padding-inline:12px; border-top:1px solid #292e38;
+}
+#transport { gap:4px; }
+#transport button,.dock button { min-height:34px; border-radius:4px; }
+#play { min-width:38px; }
+.timeline-stack { min-width:0; }
+.track-wrap { display:grid; grid-template-columns:42px minmax(0,1fr) 42px; align-items:center; gap:8px; }
+#scrubber { min-width:0; height:28px; }
+#scrubber canvas { width:100%; height:100%; }
+#seek { z-index:3; }
+.dock { gap:4px; }
+@media (max-width:1050px) {
+  :root { --rail:clamp(205px,24vw,250px); --header:58px; --footer:78px; }
+  .match { padding-inline:10px; }
+  .match-name #source { display:none; }
+  .scoreboard { gap:9px; }
+  .actions button { padding-inline:7px; }
+  .dock button span { display:none; }
+  .player { grid-template-columns:32px minmax(0,1fr) auto; padding-inline:5px; }
+  .badge { width:29px; height:29px; }
+}
+@media (max-width:760px) {
+  :root { --header:52px; --rounds:40px; --footer:66px; }
+  body { grid-template-rows:var(--header) var(--rounds) minmax(0,1fr) var(--footer); }
+  .match-name,.actions #demo,.actions #language,.actions #help { display:none; }
+  .scoreboard { position:static; transform:none; margin-left:auto; }
+  .score b { font-size:21px; }
+  .clock { gap:5px; padding-inline:7px; }
+  #clock { font-size:15px; }
+  #workspace {
+    overflow:auto; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:minmax(280px,48vh) 30px auto 30px auto minmax(140px,auto);
+  }
+  #stage { grid-column:1/3; grid-row:1; margin:5px; }
+  .team.attack > .team-title { grid-column:1; grid-row:2; }
+  #attack-players { grid-column:1; grid-row:3; }
+  .team.defend > .team-title { grid-column:2; grid-row:2; }
+  #defend-players { grid-column:2; grid-row:3; }
+  .players { grid-template-rows:repeat(5,minmax(52px,auto)); padding:5px; }
+  .player { min-height:50px; }
+  .team.defend > .team-bottom { grid-column:1/3; grid-row:6; margin:5px; min-height:130px; }
+  footer { grid-template-columns:auto minmax(0,1fr); padding-inline:6px; }
+  #transport #back,#transport #forward,#transport #loop,.dock { display:none; }
+  .track-wrap { grid-template-columns:34px minmax(0,1fr) 34px; gap:4px; }
+}
 
-styles.write_text(styles.read_text() + "\n/* VANTAGE replay skin: compact match-center layout, with no AI-branded chrome. */\n:root{--bg:#08090b;--surface:#0c0d10;--card:#111318;--raised:#1a1d23;--line:#292d35;--hairline:#20232a;--text:#f1f2f4;--muted:#a1a5ae;--subtle:#777d88;--mint:#ff4655;--coral:#ff4655;--aqua:#58a9e8;--gold:#f4c85a;--header:54px;--rounds:42px;--footer:76px;--rail:clamp(230px,25vw,360px);font-family:Inter,\"Segoe UI\",Arial,sans-serif;background:#08090b;color:#f1f2f4}\nbody{grid-template-rows:var(--header) var(--rounds) minmax(0,1fr) var(--footer)}.match{background:#090a0c;border-bottom:1px solid #24262c}h1{font-style:normal;font-size:20px;letter-spacing:.04em}h1 span{color:#ff4655}\n.scoreboard{gap:12px}.score b{font-size:27px}.clock{padding:0 14px}.rounds{background:#0c0d10;border-bottom:1px solid #24262c}.round{border-radius:3px;background:#191b21;color:#b9bdc6}.round.current,.round.current:enabled:hover{background:#f2f2f2;color:#111}\n#workspace{grid-template-columns:minmax(220px,25%) minmax(360px,1fr) minmax(250px,25%);grid-template-rows:minmax(0,1fr) minmax(0,1fr);background:#08090b}\n.team{min-height:0;padding:0 12px 8px;background:#090a0c}.team.attack{grid-column:1;grid-row:1;border:0;border-bottom:1px solid #252831}.team.defend{display:contents}\n#defend-title,#defend-buy,#defend-players{grid-column:1;grid-row:2}#defend-title{align-self:start;display:flex;min-height:42px;padding:0 15px;background:#090a0c}#defend-players{align-self:stretch;min-width:0;overflow:auto;padding:0 12px 8px;background:#090a0c}\n.team.attack .team-title{min-height:42px}.team-title h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em}.team-title h2:before{width:3px;height:12px}\n.players{gap:4px;grid-auto-rows:minmax(56px,auto);overflow:auto}.player{min-height:56px;padding:5px 7px;border:1px solid #252a33!important;border-left:2px solid var(--team)!important;border-radius:4px!important;background:#111318!important;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:4px 8px}\n.player:enabled:hover,.player.selected{border-color:#515967!important;background:#191d25!important}.badge{width:34px;height:34px;border-radius:50%!important;border:1px solid #5b606a!important;background:#1d222a!important}\n.player-top{min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}.player-top strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#f3f4f6}.player-top .agent{font-size:10px;color:#9299a5}\n.player-line{grid-column:2/4;display:flex;align-items:center;gap:6px;min-width:0}.player-line .gun-name,.player-line .credits,.player-line .ammo{font-size:9px}.vitals{grid-column:2/4;gap:6px}.vitals .hp{height:3px}.vitals>b,.vitals .armor,.vitals .kda{font-size:9px}\n#stage{grid-column:2;grid-row:1/3;min-width:0;min-height:0;margin:10px;border:1px solid #252a32;border-radius:8px;background-color:#0b0d11;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:32px 32px;overflow:hidden}#board{width:100%;height:100%}\n.team.defend .team-bottom{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;min-height:0;padding:12px;border:1px solid #252a32;border-radius:7px;background:#0d0f13;overflow:hidden}\n#all-kills{justify-content:space-between;width:100%;min-height:32px;padding:0 0 10px;border-bottom:1px solid #292d35;color:#f0f1f3;text-align:left}#feed{flex:1;min-height:0;overflow:auto;padding-top:8px}\n.feed-item{display:grid;grid-template-columns:42px minmax(0,1fr) 30px minmax(0,1fr);gap:5px;padding:8px 2px;border-bottom:1px solid #20242b;background:transparent!important;font-size:10px}.feed-item time{color:#9299a5}\n.attack{--team:#58a9e8}.defend{--team:#ff5360}.team.attack .player{--team:#58a9e8}.team.defend .player{--team:#ff5360}\n#objective{border:1px solid #292d35;background:#111318}footer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;background:#0c0d10;border-top:1px solid #282c34}\n#transport{gap:4px}#transport button,#jump-controls button,.dock button{border-radius:4px!important;color:#c4c8d0}#play{background:#ff4655!important;color:white!important;border:0!important;min-width:38px}#jump-controls{display:none}#phase{background:#252831;color:#eee}.score.attack{color:#58a9e8}.score.defend{color:#ff5360}\n#tools,#zoom,#heat-legend,#following,#inspector,dialog,#tip,#toast{border-radius:6px!important;background:#11141a!important;border-color:#343a45!important}\n@media(max-width:900px){#workspace{grid-template-columns:minmax(185px,30%) minmax(260px,1fr) minmax(185px,25%)}.player{grid-template-columns:32px minmax(0,1fr) auto;padding:4px}.badge{width:29px;height:29px}}\n@media(max-width:680px){body{grid-template-rows:50px 38px minmax(0,1fr) 66px}#workspace{grid-template-columns:112px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 150px}.team.attack{grid-column:1;grid-row:1}#defend-title,#defend-buy,#defend-players{display:none}#stage{grid-column:2;grid-row:1;margin:5px}.team.defend .team-bottom{grid-column:1/3;grid-row:2;padding:6px}.players{grid-auto-rows:48px}.player{min-height:46px;grid-template-columns:27px minmax(0,1fr);padding:3px}.badge{width:24px;height:24px}.player-line,.vitals{display:none}footer{grid-template-columns:auto minmax(0,1fr);padding:0 7px}.dock{display:none}.scoreboard{gap:4px}.score b{font-size:20px}.match-name{display:none}}\n")
+""")
