@@ -293,9 +293,13 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const reportParts=new Array(roundDetails.length);
    let completedRounds=0;
    const progress=$("#vrfLabStatus");
-   if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"0/"+roundDetails.length+" round aynı anda analiz ediliyor…":"Analyzing all "+roundDetails.length+" rounds in parallel…";}
-   try{
-    await Promise.all(roundDetails.map(async(roundData,roundIndex)=>{
+   if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"0/"+roundDetails.length+" round, en fazla 3 eşzamanlı istekle analiz ediliyor…":"Analyzing "+roundDetails.length+" rounds with up to 3 concurrent requests…";}
+   const maxConcurrentRounds=3;
+   let nextRoundIndex=0;
+   const analyzeNextRound=async()=>{while(true){
+    const roundIndex=nextRoundIndex++;
+    if(roundIndex>=roundDetails.length)return;
+    const roundData=roundDetails[roundIndex];
      const roundMeta=rounds[roundIndex];
      const roundAnalysis={
       summary:"DECODED VRF MATCH DATA (COMPACT ARRAYS). Timestamps are round-relative tenths of a second. events=[t,kind,player,target,weapon,site,outcome,assists]; players=[id,team,agent]; states=[t,player,hp,armor,weapon,ammo,ult,ultReady]; positions=[player,flatSamples]. "+JSON.stringify({source:compact.source,map:compact.map,selectedPlayerId:compact.selectedPlayerId,players:compact.players,round:roundData}),
@@ -313,9 +317,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
       throw new Error((lang==="tr"?"Round "+roundMeta.number+" analizi başarısız: ":"Round "+roundMeta.number+" analysis failed: ")+(roundError?.message||String(roundError)));
      }finally{
       completedRounds++;
-      if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?completedRounds+"/"+roundDetails.length+" round tamamlandı (paralel analiz)…":"Completed "+completedRounds+"/"+roundDetails.length+" rounds (parallel analysis)…";}
+      if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?completedRounds+"/"+roundDetails.length+" round tamamlandı (en fazla 3 eşzamanlı)…":"Completed "+completedRounds+"/"+roundDetails.length+" rounds (up to 3 concurrent)…";}
      }
-    }));
+    }};
+    await Promise.all(Array.from({length:Math.min(maxConcurrentRounds,roundDetails.length)},()=>analyzeNextRound()));
    }catch(error){await writeVrfLog("failed",error?.message||"VRF analysis failed");throw error;}
 
 
