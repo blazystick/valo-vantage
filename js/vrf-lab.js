@@ -137,16 +137,29 @@
       return;
     }
     if(event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
-    bundle=event.data.bundle;renderPlayerSelection();startButton.disabled=false;toolbar.hidden=true;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
+    bundle=event.data.bundle;
+    console.groupCollapsed("[VANTAGE VRF] Replay decoded");
+    console.info("Bundle summary",{format:bundle?.format,map:bundle?.map,playerCount:bundle?.players?.length,roundCount:bundle?.rounds?.length,eventCount:bundle?.events?.length});
+    console.table((bundle?.players||[]).map(player=>({id:player?.id,agent:player?.agent,team:player?.team,puuid:player?.puuid,subject:player?.subject,fields:player&&typeof player==="object"?Object.keys(player).join(", "):""})));
+    console.info("Player objects (full)",bundle?.players||[]);
+    console.groupEnd();
+    renderPlayerSelection();startButton.disabled=false;toolbar.hidden=true;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
     if(typeof window.VantageResolveVrfPlayerNames==="function"){
+      console.info("[VANTAGE VRF] Calling Riot ID resolver.");
       void window.VantageResolveVrfPlayerNames(bundle).then(names=>{
         const resolved=names&&typeof names==="object"?Object.keys(names).length:0;
         const total=(bundle.players||[]).length;
+        console.info("[VANTAGE VRF] Resolver finished",{resolved,total,names});
         if(resolved)frame.contentWindow?.postMessage({type:"vantage-vrf-player-names",names},location.origin);
         status.textContent=language==="tr"
           ? resolved+" / "+total+" oyuncunun Riot ID'si bulundu."
           : resolved+" / "+total+" player Riot IDs found.";
+      }).catch(error=>{
+        console.error("[VANTAGE VRF] Resolver crashed",error);
+        status.textContent=language==="tr"?"Oyuncu isimleri alınamadı. Console loglarını kontrol et.":"Player names could not be loaded. Check the console.";
       });
+    }else{
+      console.error("[VANTAGE VRF] window.VantageResolveVrfPlayerNames is missing.");
     }
   });
   document.addEventListener("dragover",event=>{
