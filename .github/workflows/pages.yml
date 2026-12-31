@@ -151,6 +151,27 @@ jobs:
           if needle not in source:
               raise SystemExit("Could not locate official map draw call")
           terrain.write_text(source.replace(needle, insert, 1))
+          roster = Path("third_party/vrfview/src/roster.ts")
+          source = roster.read_text()
+          needle = "      card.node.dataset.player = String(id)\\n"
+          insert = """      card.node.dataset.player = String(id)
+                if (window.parent !== window) card.node.addEventListener('click', event => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  window.parent.postMessage({ type: 'vantage-vrf-player-select', playerId: id }, location.origin)
+                })
+          """
+          if needle not in source:
+              raise SystemExit("Could not locate the replay roster player card hook")
+          roster.write_text(source.replace(needle, insert, 1))
+          styles.write_text(styles.read_text() + """
+          .players .player.vantage-coach-selected {
+            outline: 2px solid #ef4444 !important;
+            outline-offset: 1px;
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, .13) !important;
+          }
+          """)
           PY
 
       - name: Install Node.js for the replay viewer
