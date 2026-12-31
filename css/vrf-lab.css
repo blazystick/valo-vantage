@@ -192,3 +192,11 @@ a{color:#ddd!important}
 /* Make coaching labels and key feedback unmistakably bold in the shared chat. */
 body.vrf-lab-mode .coach-message strong{font-weight:850!important;color:#fff!important}
 body.vrf-lab-mode .coach-message h3,body.vrf-lab-mode .coach-message h4,body.vrf-lab-mode .coach-message h5{font-weight:800!important;color:#f3f3f3!important}
+
+/* Clickable round-relative timestamps in VRF coaching messages. */
+.vrf-time-range-link{display:inline!important;margin:0 2px;padding:1px 5px;border:1px solid #777!important;border-radius:2px!important;background:#27292a!important;color:#f4f4f4!important;font:inherit;font-weight:700!important;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;cursor:pointer;box-shadow:none!important}
+.vrf-time-range-link:hover{background:#3a3d3e!important;border-color:#ddd!important}
+body.vrf-lab-mode .rich-message li{display:list-item;margin:7px 0 11px;line-height:1.65}
+body.vrf-lab-mode .rich-message h3{margin-top:22px;margin-bottom:10px}
+body.vrf-lab-mode .rich-message h4{margin-top:16px;margin-bottom:7px}
+body.vrf-lab-mode .rich-message ul{padding-left:22px;margin:8px 0 16px}
