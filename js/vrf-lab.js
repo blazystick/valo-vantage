@@ -140,8 +140,12 @@
     bundle=event.data.bundle;renderPlayerSelection();startButton.disabled=false;toolbar.hidden=true;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
     if(typeof window.VantageResolveVrfPlayerNames==="function"){
       void window.VantageResolveVrfPlayerNames(bundle).then(names=>{
-        if(!names||!Object.keys(names).length)return;
-        frame.contentWindow?.postMessage({type:"vantage-vrf-player-names",names},location.origin);
+        const resolved=names&&typeof names==="object"?Object.keys(names).length:0;
+        const total=(bundle.players||[]).length;
+        if(resolved)frame.contentWindow?.postMessage({type:"vantage-vrf-player-names",names},location.origin);
+        status.textContent=language==="tr"
+          ? resolved+" / "+total+" oyuncunun Riot ID'si bulundu."
+          : resolved+" / "+total+" player Riot IDs found.";
       });
     }
   });
