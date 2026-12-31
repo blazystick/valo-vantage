@@ -202,7 +202,7 @@ jobs:
           needle = "      ctx.drawImage(image.image, 0, 0, 1, 1)"
           insert = """      ctx.imageSmoothingEnabled = true
                 ctx.imageSmoothingQuality = 'high'
-                ctx.filter = 'contrast(1.1) saturate(1.08)'
+                ctx.filter = 'none'
                 ctx.drawImage(image.image, 0, 0, 1, 1)
                 ctx.filter = 'none'"""
           if needle not in source:
