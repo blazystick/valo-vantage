@@ -5,6 +5,8 @@
   const frame = $("#vrfViewerFrame");
   const fileInput = $("#vrfFileInput");
   const chooseFileButton = $("#vrfChooseFileButton");
+  const fileDropZone = $("#vrfFilePicker");
+  const selectedFileLabel = $("#vrfSelectedFile");
   const toolbar = $("#vrfLabToolbar");
   const status = $("#vrfLabStatus");
   const analyzeButton = $("#vrfAnalyzeButton");
@@ -14,8 +16,8 @@
   const resultText = $("#vrfAnalysisText");
   if (!categorySwitch || !frame || !status || !analyzeButton || !startButton || !stopButton || !fileInput || !chooseFileButton || !toolbar) return;
   const strings = {
-    tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",description:".vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.",analyze:"Analizi başlat",analyzing:"Maç verileri Gemini ile analiz ediliyor…",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
-    en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",description:"Open your .vrf file. Start the analysis after the match data has been decoded.",analyze:"Start analysis",analyzing:"Gemini is analyzing the match data…",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
+    tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",description:".vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.",analyze:"Analizi başlat",analyzing:"Maç verileri inceleniyor…",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
+    en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",description:"Open your .vrf file. Start the analysis after the match data has been decoded.",analyze:"Start analysis",analyzing:"Reviewing match data…",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
   };
   let language="en",loaded=false,bundle=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
   function setLanguage(value){
@@ -36,27 +38,45 @@
   const languageSelect=$("#languageSelect");if(languageSelect)languageSelect.addEventListener("change",()=>setLanguage(languageSelect.value));
   setLanguage(languageSelect?.value||document.documentElement.lang||"en");
   chooseFileButton.addEventListener("click",()=>fileInput.click());
-  fileInput.addEventListener("change",()=>{
-    const file=fileInput.files?.[0];
+  function acceptVrfFile(file){
     if(!file)return;
-    if(!/\.vrf$/i.test(file.name)){status.hidden=false;status.textContent=language==="tr"?"Lütfen .vrf uzantılı bir maç dosyası seç.":"Please choose a .vrf replay file.";fileInput.value="";return;}
+    if(!/\.vrf$/i.test(file.name)){status.hidden=false;status.textContent=language==="tr"?"Lütfen .vrf uzantılı bir dosya seç.":"Choose a .vrf replay file.";return;}
+    if(!file.size||file.size>64*1024*1024){status.hidden=false;status.textContent=language==="tr"?"Dosya boş veya 64 MB sınırını aşıyor.":"The file is empty or larger than 64 MB.";return;}
     pendingFile=file;bundle=null;analyzeButton.disabled=true;toolbar.hidden=true;frame.hidden=false;
+    if(selectedFileLabel){selectedFileLabel.hidden=false;selectedFileLabel.textContent=file.name+" · "+(file.size/1024/1024).toFixed(1)+" MB";}
     status.hidden=false;status.textContent=strings[language].loading;
     loadViewer();
-    if(loaded)handoffFile();
+    if(loaded)void handoffFile();
+  }
+  fileInput.addEventListener("change",()=>acceptVrfFile(fileInput.files?.[0]));
+  for(const eventName of ["dragenter","dragover"]){
+    fileDropZone.addEventListener(eventName,event=>{event.preventDefault();event.stopPropagation();fileDropZone.classList.add("is-dragover");if(event.dataTransfer)event.dataTransfer.dropEffect="copy";});
+  }
+  for(const eventName of ["dragleave","dragend"]){
+    fileDropZone.addEventListener(eventName,event=>{event.preventDefault();if(eventName==="dragend"||!fileDropZone.contains(event.relatedTarget))fileDropZone.classList.remove("is-dragover");});
+  }
+  fileDropZone.addEventListener("drop",event=>{
+    event.preventDefault();event.stopPropagation();fileDropZone.classList.remove("is-dragover");
+    const file=event.dataTransfer?.files?.[0];if(file)acceptVrfFile(file);
   });
-  function handoffFile(){
+  async function handoffFile(){
     if(!pendingFile||!loaded)return;
     try{
-      const picker=frame.contentDocument?.getElementById("file");
-      if(!picker)throw new Error("Viewer file picker is unavailable.");
-      const transfer=new DataTransfer();transfer.items.add(pendingFile);picker.files=transfer.files;
-      picker.dispatchEvent(new Event("change",{bubbles:true}));
+      const child=frame.contentWindow;
+      const picker=child?.document?.getElementById("file");
+      if(!child||!picker)throw new Error("Viewer file picker is unavailable.");
+      // Recreate the selected file in the iframe realm so its Blob/File checks pass.
+      const sourceFile=pendingFile;
+      const bytes=await sourceFile.arrayBuffer();
+      if(pendingFile!==sourceFile)return;
+      const localFile=new child.File([bytes],sourceFile.name,{type:sourceFile.type||"application/octet-stream",lastModified:sourceFile.lastModified});
+      const transfer=new child.DataTransfer();transfer.items.add(localFile);picker.files=transfer.files;
+      picker.dispatchEvent(new child.Event("change",{bubbles:true}));
       pendingFile=null;
-      $("#vrfFilePicker").hidden=true;
-    }catch(error){status.textContent=language==="tr"?"VRF dosyası görüntüleyiciye aktarılamadı. Sayfayı yenileyip tekrar dene.":"Could not pass the VRF file to the viewer. Refresh and try again.";console.error("[VANTAGE] VRF file handoff failed",error);}
+      fileDropZone.hidden=true;
+    }catch(error){status.hidden=false;status.textContent=language==="tr"?"Dosya görüntüleyiciye aktarılamadı. Tekrar seçmeyi dene.":"Could not pass the file to the viewer. Please select it again.";console.error("[VANTAGE] VRF file handoff failed",error);}
   }
-  frame.addEventListener("load",()=>{loaded=true;if(pendingFile)handoffFile();else if(!bundle)status.textContent=strings[language].notReady;});
+  frame.addEventListener("load",()=>{loaded=true;if(pendingFile)void handoffFile();else if(!bundle)status.textContent=strings[language].notReady;});
   frame.addEventListener("error",()=>{status.textContent=strings[language].notReady;});
   window.addEventListener("message",event=>{
     if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
