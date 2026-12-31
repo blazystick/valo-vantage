@@ -95,29 +95,33 @@
   });
   frame.addEventListener("error",()=>{status.textContent=strings[language].notReady;});
   function renderPlayerSelection(){
-    if(!playerSelect||!playerList||!bundle)return;
-    const agentNames={Clay:"Raze",Vampire:"Reyna",Stealth:"Yoru",Grenadier:"KAY/O",Paprika:"Iso",Wushu:"Jett",Smonk:"Clove"};
-    const players=(bundle.players||[]).slice(0,20);
-    playerList.replaceChildren();selectedPlayerId=null;
-    players.forEach((player,index)=>{
-      const id=index+1,agent=agentNames[player.agent]||"Ajan bilinmiyor";
-      const team=player.team==="Blue"?(language==="tr"?"Mavi Takım":"Blue Team"):player.team==="Red"?(language==="tr"?"Kırmızı Takım":"Red Team"):(language==="tr"?"Takım bilinmiyor":"Unknown team");
-      const button=document.createElement("button");button.type="button";button.className="vrf-player-option";button.dataset.playerId=String(id);button.setAttribute("aria-pressed","false");
-      const number=document.createElement("span");number.className="vrf-player-id";number.textContent="ID "+id;
-      const details=document.createElement("span");const name=document.createElement("strong");name.textContent=agent;const side=document.createElement("small");side.textContent=team;details.append(name,side);button.append(number,details);playerList.append(button);
-    });
-    playerSelect.hidden=players.length===0;
-    analyzeButton.disabled=players.length===0;
+    if(playerSelect)playerSelect.hidden=true;
+    if(playerList)playerList.replaceChildren();
+    selectedPlayerId=null;
+    analyzeButton.disabled=!(bundle?.players?.length);
   }
-  playerList?.addEventListener("click",event=>{
-    const button=event.target.closest("button[data-player-id]");if(!button)return;
-    selectedPlayerId=Number(button.dataset.playerId);
-    playerList.querySelectorAll("button[data-player-id]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));
-    status.hidden=false;status.textContent=(language==="tr"?"Seçimin: ":"Your selection: ")+button.querySelector("strong")?.textContent+" · ID "+selectedPlayerId;
-  });
   window.addEventListener("message",event=>{
     if(event.source!==frame.contentWindow||event.origin!==location.origin)return;
     if(event.data?.type==="vantage-vrf-file-drop"&&event.data.file){acceptVrfFile(event.data.file);return;}
+    if(event.data?.type==="vantage-vrf-player-select"){
+      if(!bundle?.players?.length)return;
+      const sourceId=Number(event.data.playerId);
+      const index=bundle.players.findIndex(player=>Number(player.id)===sourceId);
+      if(index<0)return;
+      selectedPlayerId=index+1;
+      const doc=frame.contentDocument;
+      doc?.querySelectorAll(".players .player").forEach(card=>{
+        const active=Number(card.dataset.player)===sourceId;
+        card.classList.toggle("vantage-coach-selected",active);
+        card.setAttribute("aria-pressed",String(active));
+      });
+      const player=bundle.players[index];
+      const agentNames={Clay:"Raze",Vampire:"Reyna",Stealth:"Yoru",Grenadier:"KAY/O",Paprika:"Iso",Wushu:"Jett",Smonk:"Clove"};
+      const agent=agentNames[player.agent]||"Ajan bilinmiyor";
+      status.hidden=false;
+      status.textContent=(language==="tr"?"Seçilen oyuncu: ":"Selected player: ")+agent+" · ID "+selectedPlayerId;
+      return;
+    }
     if(event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
     bundle=event.data.bundle;renderPlayerSelection();startButton.disabled=false;toolbar.hidden=false;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
   });
@@ -130,7 +134,7 @@
   });
   analyzeButton.addEventListener("click",async()=>{
     if(!bundle||analyzeButton.disabled)return;const t=strings[language];
-    if(!selectedPlayerId){status.hidden=false;status.textContent=t.selectPlayer;playerSelect?.scrollIntoView({behavior:"smooth",block:"center"});return;}
+    if(!selectedPlayerId){status.hidden=false;status.textContent=t.selectPlayer;frame.scrollIntoView({behavior:"smooth",block:"center"});return;}
     if(typeof window.VantageAnalyzeVRF!=="function"){status.textContent=t.noBridge;return;}
     analyzeButton.disabled=true;analyzeButton.textContent=t.analyzing;status.textContent=t.analyzing;if(resultBox)resultBox.hidden=true;
     try{const reply=await window.VantageAnalyzeVRF(bundle,selectedPlayerId);if(!reply)throw new Error(t.failed);if(resultText)resultText.textContent=reply;if(resultBox)resultBox.hidden=false;status.textContent=t.ready;}
