@@ -59,6 +59,11 @@ jobs:
             cargo install wasm-bindgen-cli --version 0.2.126 --locked
           fi
 
+      - name: Connect decoded replay data to VANTAGE
+        working-directory: third_party/vrfview
+        run: |
+          python3 ../../.github/scripts/patch-vrf-parser.py
+
       - name: Build local VRF decoder
         working-directory: third_party/vrfkit
         env:
@@ -68,11 +73,6 @@ jobs:
           wasm-pack build crates/vrfkit-wasm --target web --release --out-dir "$RUNNER_TEMP/vrfkit-wasm" --mode no-install
           test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm.js"
           test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm_bg.wasm"
-
-      - name: Connect decoded replay data to VANTAGE
-        working-directory: third_party/vrfview
-        run: |
-          python3 ../../.github/scripts/patch-vrf-parser.py
 
       - name: Make the embedded VRF viewer file-safe and minimal
         run: |
