@@ -240,7 +240,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(!currentAuthUser)throw new Error(lang==="tr"?"Önce hesabına giriş yap.":"Please sign in first.");
    if(!bundle||bundle.format!=="vrfview"||!Array.isArray(bundle.rounds)||!Array.isArray(bundle.events))throw new Error(lang==="tr"?"VRF maç verisi geçersiz.":"Invalid VRF match data.");
    const sourcePlayers=(bundle.players||[]).slice(0,20);
-   if(!Number.isInteger(Number(selectedPlayerId))||Number(selectedPlayerId)<1||Number(selectedPlayerId)>sourcePlayers.length)throw new Error(lang==="tr"?"Analizden önce listeden kendi oyuncunu seç.":"Select your player from the roster before analysis.");
+   if(!Number.isInteger(Number(selectedPlayerId))||Number(selectedPlayerId)<1||Number(selectedPlayerId)>sourcePlayers.length)throw new Error(lang==="tr"?"VRF View ekranında kendi oyuncu kartına sağ tıklayarak seçmelisin.":"Right-click your player card in VRF View to select yourself.");
    const playerIds=new Map(sourcePlayers.map((p,index)=>[p.id,index+1]));
    const idFor=value=>playerIds.get(value)??null;
    const agentNames={Clay:"Raze",Vampire:"Reyna",Stealth:"Yoru",Grenadier:"KAY/O",Paprika:"Iso",Wushu:"Jett",Smonk:"Clove"};
