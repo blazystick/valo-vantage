@@ -153,7 +153,7 @@ jobs:
           terrain.write_text(source.replace(needle, insert, 1))
           roster = Path("third_party/vrfview/src/roster.ts")
           source = roster.read_text()
-          needle = "      card.node.dataset.player = String(id)\\n"
+          needle = "      card.node.dataset.player = String(id)\n"
           insert = """      card.node.dataset.player = String(id)
                 if (window.parent !== window) card.node.addEventListener('click', event => {
                   event.preventDefault()
