@@ -94,10 +94,12 @@ jobs:
               "//! A bundle carries\n//! no account, actor or session identifiers.",
               "//! The VANTAGE build additionally projects validated account UUIDs for Riot ID lookup."
           )
-          player_row = """                agent,
+          player_row = """                label: format!("Player {id}"),
+                agent,
                 team,
             });"""
-          player_row_new = """                agent,
+          player_row_new = """                label: format!("Player {id}"),
+                agent,
                 team,
                 puuid: p.subject.as_ref().map(|subject| subject.as_str().to_owned()),
             });"""
