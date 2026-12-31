@@ -113,7 +113,7 @@ source = source.replace(
 )
 source = source.replace(
     "const title = p.deadAt === undefined ? t('following', info.name(p.id)) : t('deathLocation', info.name(p.id))",
-    "const displayName = (window as any).__vantageRiotNames?.[p.id] || info.name(p.id)\\n    const title = p.deadAt === undefined ? t('following', displayName) : t('deathLocation', displayName)"
+    "const displayName = (window as any).__vantageRiotNames?.[p.id] || info.name(p.id)\n    const title = p.deadAt === undefined ? t('following', displayName) : t('deathLocation', displayName)"
 )
 roster.write_text(source.replace(needle, insert, 1))
 styles.write_text(styles.read_text() + """
