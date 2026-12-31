@@ -42,12 +42,15 @@ if needle not in source:
     raise SystemExit("Could not locate replay installation hook")
 insert = """  const { data } = replay
 if (origin === 'direct-vrf') {
-  const identityProbe = (data.players || []).map(player => ({
-    id: player?.id ?? null,
-    puuid: player?.puuid ?? null,
-    subject: player?.subject ?? null,
-    keys: player && typeof player === 'object' ? Object.keys(player) : [],
-  }))
+  const identityProbe = (data.players || []).map(player => {
+    const rawPlayer = player as unknown as Record<string, unknown>
+    return {
+      id: rawPlayer.id ?? null,
+      puuid: rawPlayer.puuid ?? null,
+      subject: rawPlayer.subject ?? null,
+      keys: Object.keys(rawPlayer),
+    }
+  })
   console.info('[VANTAGE VRF DECODER] Raw identity probe', {
     playerCount: identityProbe.length,
     withPuuid: identityProbe.filter(player => typeof player.puuid === 'string').length,
