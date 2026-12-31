@@ -84,3 +84,14 @@ body.vrf-lab-mode .vrf-lab-status{margin:8px 0 14px}
 .vrf-player-option strong{display:block;font-size:12px}
 .vrf-player-option small{display:block;margin-top:3px;color:#9da0a8;font-size:11px}
 .vrf-player-option .vrf-player-id{color:#c13a42;font-size:12px;font-weight:750}
+
+/* Simplified VRF controls: keep the replay and one clear analysis action. */
+body.vrf-lab-mode .vrf-lab-toolbar,
+body.vrf-lab-mode .vrf-player-select,
+body.vrf-lab-mode .vrf-lab-footnote { display:none !important; }
+body.vrf-lab-mode .vrf-lab-description { margin:0 0 12px; }
+body.vrf-lab-mode .vrf-file-picker { min-height:52px; padding:10px 12px; }
+body.vrf-lab-mode .vrf-file-picker .vrf-drop-title,
+body.vrf-lab-mode .vrf-file-picker small { display:none !important; }
+body.vrf-lab-mode .vrf-viewer-frame { margin-top:10px; }
+body.vrf-lab-mode .vrf-analysis-actions { margin-top:12px; }
