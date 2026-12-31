@@ -18,8 +18,8 @@
   const resultText = $("#vrfAnalysisText");
   if (!categorySwitch || !frame || !status || !analyzeButton || !startButton || !stopButton || !fileInput || !uploadZone || !fileRow || !toolbar) return;
   const strings = {
-    tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",analyze:"Analizi başlat",analyzing:"Maç verileri inceleniyor…",selectPlayer:"Önce VRF View ekranında sol veya sağdaki oyuncu kartına sağ tıkla. Seçilen kart sarı kenarlıkla işaretlenir.",selected:"Seçilen oyuncu",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
-    en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",analyze:"Start analysis",analyzing:"Reviewing match data…",selectPlayer:"Right-click your player card on either side of VRF View first. The selected card will be gets a yellow border.",selected:"Selected player",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
+    tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",analyze:"Analizi başlat",analyzing:"Maç verileri inceleniyor…",selectPlayer:"OYUNCU SEÇİLMEDİ — Analiz başlamadı. Önce VRF View içindeki kendi oyuncu kartına sağ tıkla. Kartın çevresinde sarı kenarlık görünmeli.",selected:"Seçilen oyuncu",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
+    en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",analyze:"Start analysis",analyzing:"Reviewing match data…",selectPlayer:"NO PLAYER SELECTED — Analysis has not started. Right-click your own player card in VRF View. A yellow border should appear around it.",selected:"Selected player",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
   };
   let language="en",loaded=false,bundle=null,selectedPlayerId=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
   window.VantageSeekVRFRange=(roundNumber,startSeconds,endSeconds,expectedMap,expectedRoundCount)=>{
@@ -132,7 +132,7 @@
       const player=bundle.players[index];
       const agentNames={Clay:"Raze",Vampire:"Reyna",Stealth:"Yoru",Grenadier:"KAY/O",Paprika:"Iso",Wushu:"Jett",Smonk:"Clove"};
       const agent=agentNames[player.agent]||"Ajan bilinmiyor";
-      status.hidden=false;
+      status.hidden=false;status.classList.remove("is-error");status.removeAttribute("role");
       status.textContent=(language==="tr"?"Seçildi: ":"Selected: ")+agent+" · ID "+selectedPlayerId;
       return;
     }
@@ -148,7 +148,7 @@
   });
   analyzeButton.addEventListener("click",async()=>{
     if(!bundle||analyzeButton.disabled)return;const t=strings[language];
-    if(!selectedPlayerId){status.hidden=false;status.textContent=t.selectPlayer;frame.scrollIntoView({behavior:"smooth",block:"center"});return;}
+    if(!selectedPlayerId){status.hidden=false;status.classList.add("is-error");status.setAttribute("role","alert");status.textContent=t.selectPlayer;status.scrollIntoView({behavior:"smooth",block:"center"});frame.scrollIntoView({behavior:"smooth",block:"center"});return;}
     if(typeof window.VantageAnalyzeVRF!=="function"){status.textContent=t.noBridge;return;}
     analyzeButton.disabled=true;analyzeButton.textContent=t.analyzing;status.textContent=t.analyzing;if(resultBox)resultBox.hidden=true;
     try{const reply=await window.VantageAnalyzeVRF(bundle,selectedPlayerId);if(!reply)throw new Error(t.failed);if(resultText)resultText.textContent=reply;if(resultBox)resultBox.hidden=false;status.textContent=t.ready;}
