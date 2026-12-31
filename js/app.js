@@ -316,8 +316,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(!session)throw new Error(lang==="tr"?"VRF sohbeti oluşturulamadı.":"Could not open the shared chat.");
    session.title=title;
    session.videoName="VRF";
-   session.analysis={summary:(lang==="tr"?"VRF maçının round bazlı analizi tamamlandı. Aşağıdaki rapor tüm roundları içerir. ":"Round-by-round VRF match analysis completed. The report below covers every round. ")+report,coachMessage:"",rounds,vrfReplay:true,mapName:bundle.map?.name||"unknown",roundCount:rounds.length};
-   session.messages.push({role:"model",text:report,at:new Date().toISOString()});
+   session.analysis={summary:lang==="tr"?"VRF maç analizi tamamlandı. İncelemek istediğin round'u aç.":"VRF match analysis is complete. Open a round to inspect it.",coachMessage:"",rounds,vrfRoundReports:reportParts,vrfReplay:true,mapName:bundle.map?.name||"unknown",roundCount:rounds.length};
+   session.messages.push({role:"model",text:lang==="tr"?"Maç analizi tamamlandı. Hata ve doğru kararları görmek için aşağıdaki round'lara tıkla.":"Match analysis complete. Click a round below to inspect mistakes and good decisions.",at:new Date().toISOString()});
    session.personalityMode=selectedPersonalityMode;
    activeChatId=id;currentVideoChatId=id;latestAnalysisResult=session.analysis;analysisReady=true;
    saveChatSessions();renderChatHistory();renderActiveChat();setChatEnabled(true);
@@ -1304,6 +1304,44 @@ async function savePendingVRFAnalysis(bundle,selectedPlayerId,key,analysisLogId=
     if(found){if(last<value.length)fragment.append(document.createTextNode(value.slice(last)));node.parentNode?.replaceChild(fragment,node);}
   }
 }
+function renderVrfRoundReport(content,session){
+  const analysis=session?.analysis;
+  if(!analysis?.vrfReplay||!Array.isArray(analysis.vrfRoundReports))return false;
+  const intro=document.createElement("p");
+  intro.className="vrf-report-intro";
+  intro.textContent=lang==="tr"?"Round başlığına tıklayarak o round'un hatalarını ve doğru kararlarını inceleyebilirsin.":"Click a round heading to inspect its mistakes and good decisions.";
+  content.append(intro);
+  const list=document.createElement("div");
+  list.className="vrf-round-accordion";
+  analysis.vrfRoundReports.forEach((report,index)=>{
+   const meta=Array.isArray(analysis.rounds)?analysis.rounds[index]||{}:{};
+   const details=document.createElement("details");
+   details.className="vrf-round-item";
+   const summary=document.createElement("summary");
+   summary.className="vrf-round-heading";
+   const title=document.createElement("span");
+   title.className="vrf-round-title";
+   title.textContent="Round "+(meta.number||index+1);
+   const result=document.createElement("span");
+   result.className="vrf-round-meta";
+   const resultParts=[];
+   if(meta.attack)resultParts.push(String(meta.attack));
+   if(meta.winner)resultParts.push(String(meta.winner)+" "+(lang==="tr"?"kazandı":"won"));
+   result.textContent=resultParts.join(" · ");
+   const chevron=document.createElement("span");
+   chevron.className="vrf-round-chevron";
+   chevron.setAttribute("aria-hidden","true");
+   summary.append(title,result,chevron);
+   const panel=document.createElement("div");
+   panel.className="vrf-round-content";
+   panel.innerHTML=renderMarkdown(String(report||""));
+   linkVrfTimeRanges(panel,session);
+   details.append(summary,panel);
+   list.append(details);
+  });
+  content.append(list);
+  return true;
+}
 function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
   $("#chatMessages").querySelectorAll(".chat-empty").forEach(node=>node.remove());
   const row=document.createElement("div");row.className=role==="user"?"coach-message user-message":"coach-message";
@@ -1311,8 +1349,12 @@ function addChatMessage(role,message,save=true,showVideoSource=false,animate=fal
   const avatar=document.createElement("div");avatar.className="coach-avatar";avatar.textContent=role==="user"?"S":"C";
   const body=document.createElement("div");body.className="message-body";
   const name=document.createElement("strong");name.textContent=role==="user"?(currentAuthUser?.user_metadata?.username||"Sen"):"Vantage AI Coach";
-  const content=document.createElement("div");content.className="rich-message";content.innerHTML=animate?"":renderMarkdown(message);if(!animate)linkVrfTimeRanges(content,activeChat());
-  body.append(name,content);row.append(avatar,body);$("#chatMessages").append(row);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
+  const content=document.createElement("div");content.className="rich-message";
+  const currentSession=activeChat();
+  const hasVrfReport=role==="model"&&currentSession?.analysis?.vrfReplay&&Array.isArray(currentSession.analysis.vrfRoundReports);
+  if(hasVrfReport)renderVrfRoundReport(content,currentSession);
+  else{content.innerHTML=animate?"":renderMarkdown(message);if(!animate)linkVrfTimeRanges(content,currentSession);}
+  body.append(name,content);row.append(avatar,body);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
   if(save){const session=activeChat();if(session){session.messages.push({role,text:message,at:new Date().toISOString()});saveChatSessions();}}
   if(animate)animateCoachText(content,message);
   return content;
