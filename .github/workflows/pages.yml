@@ -91,7 +91,7 @@ jobs:
           parser = Path("../vrfkit/crates/vrfkit/src/vrfview.rs")
           parser_source = parser.read_text()
           parser_source = parser_source.replace(
-              "//! A bundle carries\\n//! no account, actor or session identifiers.",
+              "//! A bundle carries\n//! no account, actor or session identifiers.",
               "//! The VANTAGE build additionally projects validated account UUIDs for Riot ID lookup."
           )
           player_row = """                agent,
