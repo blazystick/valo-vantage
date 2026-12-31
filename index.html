@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=key-resume-login-gate-v3">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
-<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-rightclick-simple-3">
+<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-minimal-ui-4">
 </head>
 <body class="auth-required">
 <div id="authGateScreen" class="auth-gate-screen" role="main" aria-labelledby="authGateTitle">
@@ -112,9 +112,14 @@
 
   <section class="vrf-lab-panel" id="vrfLabPanel" aria-labelledby="vrfLabTitle">
     <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF maç analizi</h2>
-    <p class="vrf-lab-description" id="vrfLabDescription">.vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.</p>
     <div class="vrf-file-picker" id="vrfFilePicker">
       <input type="file" id="vrfFileInput" accept=".vrf,application/octet-stream" hidden>
+      <div class="vrf-upload-copy">
+        <span class="vrf-upload-icon" aria-hidden="true">↑</span>
+        <strong>VRF dosyası seç</strong>
+        <span>Dosyanı buraya sürükle veya bilgisayarından seç</span>
+        <small>.vrf dosyası · En fazla 64 MB</small>
+      </div>
       <button type="button" id="vrfChooseFileButton">Dosya seç</button>
       <span id="vrfSelectedFile" class="vrf-selected-file" hidden></span>
     </div>
