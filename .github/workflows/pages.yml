@@ -225,6 +225,10 @@ jobs:
           source = source.replace(class_hook, class_insert, 1)
           if needle not in source:
               raise SystemExit("Could not locate the replay roster player card hook")
+          source = source.replace('<strong>${esc(label)}</strong>', '<strong>${esc(agent !== \'—\' ? agent : label)}</strong>')
+          source = source.replace('<span class="agent">${image(art.roleIcons.get(key), \'role\', role ?? \'\', join(role, profile?.role?.description))}${esc(agent)}</span>', '<span class="agent">${image(art.roleIcons.get(key), \'role\', role ?? \'\', join(role, profile?.role?.description))}${esc(role ?? \'\')}</span>')
+          if '<strong>${esc(agent !== \'—\' ? agent : label)}</strong>' not in source:
+              raise SystemExit("Could not apply agent-name roster label")
           roster.write_text(source.replace(needle, insert, 1))
           styles.write_text(styles.read_text() + """
           .players .player.vantage-coach-selected {
