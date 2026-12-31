@@ -40,3 +40,18 @@ body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode 
 .vrf-selected-file{max-width:100%;overflow-wrap:anywhere;color:#c7c9ce;font-size:12px}
 
 .vrf-file-picker[hidden]{display:none!important}
+
+/* Match the plain, sharp-edged video-analysis interface. */
+.analysis-category-switch,.vrf-lab-panel,.vrf-lab-toolbar,.vrf-file-picker,.vrf-viewer-frame,.vrf-analysis-result,
+.analysis-category-switch button,.vrf-lab-record-actions button,.vrf-file-picker button{border-radius:0!important;box-shadow:none!important;transition:none!important}
+.vrf-lab-panel{padding:14px;background:#111214}
+.analysis-category-switch{padding:0;border:0;border-bottom:1px solid #303238;background:transparent}
+.analysis-category-switch button{border-bottom:2px solid transparent}
+.analysis-category-switch button:hover{transform:none}
+.vrf-file-picker{min-height:76px;padding:12px;border-style:dashed;background:#111214}
+.vrf-file-picker button:hover,.vrf-lab-record-actions button:hover:not(:disabled){transform:none}
+.vrf-viewer-frame{border:0;background:#101112}
+.vrf-lab-toolbar{border-left:0;border-right:0;border-top:0;padding:10px 0;background:transparent}
+.vrf-analysis-result{border:0;border-top:1px solid #303238;padding:12px 0;background:transparent}
+body.vrf-lab-mode .vrf-lab-panel{border:0}
+@media(max-width:760px){.vrf-lab-panel{padding:10px}}
