@@ -120,20 +120,18 @@
       <small>VALORANT .vrf maç tekrarı · En fazla 64 MB</small>
       <span id="vrfSelectedFile" class="vrf-selected-file" hidden></span>
     </div>
+    <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
     <div class="vrf-lab-toolbar" id="vrfLabToolbar" hidden>
-      <div><strong>Maç tekrarı</strong><small>Çözümlenen maç verisini incele veya kaydet.</small></div>
+      <div><strong>Maç tekrarı</strong><small>Çözümlenen tekrar görüntüsünü kaydedebilirsin.</small></div>
       <div class="vrf-lab-record-actions">
-        <button type="button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
         <button type="button" id="vrfVideoStart" disabled>Video kaydını başlat</button>
         <button type="button" id="vrfVideoStop" disabled>Kaydı bitir ve indir</button>
       </div>
     </div>
+    <div class="vrf-analysis-actions">
+      <button type="button" class="analyze-button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
+    </div>
     <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite" hidden></p>
-    <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
-    <section class="vrf-analysis-result" id="vrfAnalysisResult" hidden aria-live="polite">
-      <h3>Maç analizi</h3>
-      <div id="vrfAnalysisText"></div>
-    </section>
     <p class="vrf-lab-footnote">Maç verileri dosyanın içinden okunur. Tekrar görüntüsü 2D taktik haritadır; oyun içi video değildir.</p>
   </section>
 
