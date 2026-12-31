@@ -15,12 +15,15 @@ model_source = model_source.replace("redacted: true,", "redacted: false,", 1)
 model.write_text(model_source)
 
 # Keep the decoder's privacy opt-in strict, but use a typed bool across the
-# wasm-bindgen ABI so the explicit `true` passed by decode.ts cannot
-# be misread as a non-boolean JsValue.
+# wasm-bindgen ABI so the explicit boolean passed by decode.ts is accepted.
 web = Path("../vrfkit/crates/vrfkit-wasm/src/web.rs")
 web_source = web.read_text()
-old_abi = "export function convert_vrf_to_vrfview_json(\\n    fileBytes: number, readAt: ReadAt, progress: Progress, redact?: true\\n): Uint8Array;"
-new_abi = "export function convert_vrf_to_vrfview_json(\\n    fileBytes: number, readAt: ReadAt, progress: Progress, redact: true\\n): Uint8Array;"
+old_abi = """export function convert_vrf_to_vrfview_json(
+    fileBytes: number, readAt: ReadAt, progress: Progress, redact?: true
+): Uint8Array;"""
+new_abi = """export function convert_vrf_to_vrfview_json(
+    fileBytes: number, readAt: ReadAt, progress: Progress, redact: true
+): Uint8Array;"""
 if old_abi not in web_source:
     raise SystemExit("Could not locate decoder privacy ABI declaration")
 web_source = web_source.replace(old_abi, new_abi, 1)
