@@ -253,15 +253,17 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const result=await callAiCoach({action:"chat",language:lang,analysis,question,history:[],personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly"},140000);
    const report=String(result.text||"");
    if(!report)throw new Error(lang==="tr"?"VRF analizi boş yanıt döndürdü.":"The VRF analysis returned an empty reply.");
-   const title=(lang==="tr"?"VRF · ":"VRF · ")+(bundle.map?.name|| (lang==="tr"?"Takım Analizi":"Team Review"));
-   const id=createChatSession(title);
+   const title="VRF · "+(bundle.map?.name||(lang==="tr"?"Takım Analizi":"Team Review"));
+   const sharedSession=activeChat();
+   const id=sharedSession?.id||createChatSession(title);
    const session=chatSessions.find(item=>item.id===id);
-   if(!session)throw new Error(lang==="tr"?"VRF sohbeti oluşturulamadı.":"Could not create the VRF chat.");
+   if(!session)throw new Error(lang==="tr"?"VRF sohbeti oluşturulamadı.":"Could not open the shared chat.");
+   if(!session.messages.length||["Yeni sohbet","New chat","Sohbet"].includes(session.title||""))session.title=title;
    session.videoName="VRF";
    session.analysis=analysis;
    session.messages.push({role:"model",text:report,at:new Date().toISOString()});
    session.personalityMode=selectedPersonalityMode;
-   currentVideoChatId=id;latestAnalysisResult=analysis;analysisReady=true;
+   activeChatId=id;currentVideoChatId=id;latestAnalysisResult=analysis;analysisReady=true;
    saveChatSessions();renderChatHistory();renderActiveChat();setChatEnabled(true);
    return report;
   };
@@ -823,8 +825,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    await deletePendingAnalysis();latestAnalysisResult=result.analysis;analysisContext=JSON.stringify(latestAnalysisResult);
    renderAnalysis(latestAnalysisResult);analysisReady=true;
    const generatedTitle=String(result.analysis.title||"").replace(/[\r\n]+/g," ").replace(/\s+/g," ").replace(/[<>]/g,"").trim().slice(0,48);
-   currentVideoChatId=createChatSession(generatedTitle||(lang==="tr"?"Maç İncelemesi":"Match Review"));
-   const analysedSession=chatSessions.find(item=>item.id===currentVideoChatId);if(analysedSession){analysedSession.analysis=latestAnalysisResult;analysedSession.videoName=file.name;saveChatSessions();}
+   const sharedVrfSession=activeChat()?.videoName==="VRF"?activeChat():null;
+   currentVideoChatId=sharedVrfSession?sharedVrfSession.id:createChatSession(generatedTitle||(lang==="tr"?"Maç İncelemesi":"Match Review"));
+   const analysedSession=chatSessions.find(item=>item.id===currentVideoChatId);if(analysedSession){if(sharedVrfSession&&!analysedSession.messages.length)analysedSession.title=generatedTitle||analysedSession.title;analysedSession.analysis=latestAnalysisResult;analysedSession.videoName=file.name;saveChatSessions();}
    if(file.size<=450*1024*1024){try{await saveVideoArchive(currentVideoChatId,file,result.analysis);}catch(storageError){debugLog("warn","local-save:error",{message:storageError?.message||String(storageError)});notify(lang==="tr"?"Analiz kaydedildi ancak video cihazına kaydedilemedi.":"Analysis saved, but the video could not be stored on this device.");}}else{debugLog("warn","local-save:large-file",{sizeMB:Number((file.size/1048576).toFixed(2))});notify(t("largeVideoArchiveSkipped"));}
    const coachMessage=String(result.analysis.coachMessage||"").trim()||buildCoachOpening(result.analysis);
    addChatMessage("model",coachMessage,true,true,true);
