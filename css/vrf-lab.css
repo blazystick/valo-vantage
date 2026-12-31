@@ -24,3 +24,9 @@ body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode 
 .vrf-analysis-result h3{margin:0 0 12px;font-size:16px}
 .vrf-lab-footnote{margin:10px 0 0;color:#8f929a;font-size:11px;line-height:1.6}
 @media(max-width:760px){.vrf-lab-panel{padding:12px}.vrf-lab-toolbar{align-items:flex-start;flex-direction:column}.vrf-lab-record-actions{width:100%}.vrf-lab-record-actions button{flex:1}.vrf-viewer-frame{height:78vh;min-height:560px}}
+
+.vrf-file-picker{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px;border:1px dashed #454850;border-radius:8px;background:#111214}
+.vrf-file-picker button{min-height:42px;padding:0 18px;border:1px solid #a83238;border-radius:6px;background:#a83238;color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .16s ease,transform .16s ease}
+.vrf-file-picker button:hover{background:#c13a42;transform:translateY(-1px)}
+.vrf-file-picker small{color:#92959e;font-size:12px}
+.vrf-viewer-frame[hidden],.vrf-file-picker[hidden]{display:none!important}
