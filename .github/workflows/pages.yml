@@ -116,31 +116,32 @@ jobs:
           main = Path("src/main.ts")
           source = main.read_text()
           transport_hook = "let transport: Transport, coaching: DeferredReview, evidence: EvidencePanel | undefined"
-          listener = '''window.addEventListener('message', event => {
-            if (event.source !== window.parent || event.origin !== location.origin) return
-            const request = event.data
-            if (request?.type !== 'vantage-vrf-seek-range' ||
-                !Number.isFinite(request.startMs) || !Number.isFinite(request.endMs)) return
-            const index = board.replay.data.rounds.findIndex(round => round.number === Number(request.roundNumber))
-            if (index < 0) return
-            const round = board.replay.data.rounds[index]
-            const start = Math.max(round.start, Math.min(round.end, request.startMs))
-            const end = Math.max(start, Math.min(round.end, request.endMs))
-            transport.jump(start)
-            const scrubber = document.getElementById('scrubber')
-            if (!scrubber) return
-            scrubber.querySelector('.vantage-selected-range')?.remove()
-            const marker = document.createElement('div')
-            marker.className = 'vantage-selected-range'
-            const span = Math.max(1, round.end - round.start)
-            const left = Math.max(0, Math.min(100, (start - round.start) / span * 100))
-            const right = Math.max(left, Math.min(100, (end - round.start) / span * 100))
-            marker.style.left = left + '%'
-            marker.style.width = Math.max(0.7, right - left) + '%'
-            marker.title = 'Selected coaching interval'
-            const seek = document.getElementById('seek')
-            scrubber.insertBefore(marker, seek || null)
-          })'''
+          listener = "\\n".join([
+              "window.addEventListener('message', event => {",
+              "  if (event.source !== window.parent || event.origin !== location.origin) return",
+              "  const request = event.data",
+              "  if (request?.type !== 'vantage-vrf-seek-range' || !Number.isFinite(request.startMs) || !Number.isFinite(request.endMs)) return",
+              "  const index = board.replay.data.rounds.findIndex(round => round.number === Number(request.roundNumber))",
+              "  if (index < 0) return",
+              "  const round = board.replay.data.rounds[index]",
+              "  const start = Math.max(round.start, Math.min(round.end, request.startMs))",
+              "  const end = Math.max(start, Math.min(round.end, request.endMs))",
+              "  transport.jump(start)",
+              "  const scrubber = document.getElementById('scrubber')",
+              "  if (!scrubber) return",
+              "  scrubber.querySelector('.vantage-selected-range')?.remove()",
+              "  const marker = document.createElement('div')",
+              "  marker.className = 'vantage-selected-range'",
+              "  const span = Math.max(1, round.end - round.start)",
+              "  const left = Math.max(0, Math.min(100, (start - round.start) / span * 100))",
+              "  const right = Math.max(left, Math.min(100, (end - round.start) / span * 100))",
+              "  marker.style.left = left + '%'",
+              "  marker.style.width = Math.max(0.7, right - left) + '%'",
+              "  marker.title = 'Selected coaching interval'",
+              "  const seek = document.getElementById('seek')",
+              "  scrubber.insertBefore(marker, seek || null)",
+              "})",
+          ])
           if transport_hook not in source:
               raise SystemExit("Could not locate viewer transport hook")
           source = source.replace(transport_hook, transport_hook + "\n" + listener, 1)
@@ -164,6 +165,14 @@ jobs:
           main.write_text(source)
           styles = Path("third_party/vrfview/web/style.css")
           styles.write_text(styles.read_text() + """
+          .player.vantage-coach-selected,
+          .player[data-vantage-coach-selected="true"] {
+            border: 2px solid #e2bd42 !important;
+            outline: none !important;
+            box-shadow: none !important;
+            background: inherit !important;
+          }
+          """ + """
           /* VANTAGE embedded viewer: minimal, sharp and without decorative motion. */
           *, *::before, *::after {
             border-radius: 2px !important;
