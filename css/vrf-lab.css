@@ -171,3 +171,8 @@ body.vrf-lab-mode .rich-message ul{padding-left:22px;margin:8px 0 16px}
 .vrf-lab-panel .vrf-viewer-frame{margin-top:16px}
 .vrf-lab-panel>.analyze-button{margin-top:16px}
 .vrf-lab-panel .setup-note{margin-top:9px}
+
+
+/* Selected VRF player: subtle yellow outline only. */
+#vrfLabStatus.is-error{display:block!important;margin:14px 0;padding:14px 16px;border:2px solid #c94848;background:#2a1416;color:#fff;font-size:14px;font-weight:750;line-height:1.5}
+#vrfLabStatus:not(.is-error){display:block}
