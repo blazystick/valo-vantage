@@ -63,7 +63,7 @@
     if(loaded)void handoffFile();
   }
   fileInput.addEventListener("change",()=>acceptVrfFile(fileInput.files?.[0]));
-  removeFileButton?.addEventListener("click",()=>{pendingFile=null;bundle=null;selectedPlayerId=null;fileInput.value="";fileRow.hidden=true;selectedFileLabel.textContent="";frame.hidden=true;frame.removeAttribute("src");loaded=false;analyzeButton.disabled=true;toolbar.hidden=true;status.hidden=true;});
+  removeFileButton?.addEventListener("click",()=>{pendingFile=null;bundle=null;selectedPlayerId=null;fileInput.value="";fileRow.hidden=true;selectedFileLabel.textContent="";frame.hidden=true;analyzeButton.disabled=true;toolbar.hidden=true;status.hidden=true;});
   for(const eventName of ["dragenter","dragover"]){
     fileDropZone.addEventListener(eventName,event=>{event.preventDefault();event.stopPropagation();fileDropZone.classList.add("is-dragover");if(event.dataTransfer)event.dataTransfer.dropEffect="copy";});
   }
