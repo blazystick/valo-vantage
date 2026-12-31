@@ -73,14 +73,33 @@
       const transfer=new child.DataTransfer();transfer.items.add(localFile);picker.files=transfer.files;
       picker.dispatchEvent(new child.Event("change",{bubbles:true}));
       pendingFile=null;
-      fileDropZone.hidden=true;
+      fileDropZone.hidden=false;
     }catch(error){status.hidden=false;status.textContent=language==="tr"?"Dosya görüntüleyiciye aktarılamadı. Tekrar seçmeyi dene.":"Could not pass the file to the viewer. Please select it again.";console.error("[VANTAGE] VRF file handoff failed",error);}
   }
-  frame.addEventListener("load",()=>{loaded=true;if(pendingFile)void handoffFile();else if(!bundle)status.textContent=strings[language].notReady;});
+  frame.addEventListener("load",()=>{
+    loaded=true;
+    const viewer=frame.contentWindow;
+    viewer?.addEventListener("dragover",event=>{if(document.body.classList.contains("vrf-lab-mode")&&event.dataTransfer?.types?.includes("Files"))event.preventDefault();});
+    viewer?.addEventListener("drop",event=>{
+      if(!document.body.classList.contains("vrf-lab-mode")||!event.dataTransfer?.files?.length)return;
+      event.preventDefault();event.stopPropagation();
+      viewer.parent.postMessage({type:"vantage-vrf-file-drop",file:event.dataTransfer.files[0]},location.origin);
+    });
+    if(pendingFile)void handoffFile();else if(!bundle)status.textContent=strings[language].notReady;
+  });
   frame.addEventListener("error",()=>{status.textContent=strings[language].notReady;});
   window.addEventListener("message",event=>{
-    if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
+    if(event.source!==frame.contentWindow||event.origin!==location.origin)return;
+    if(event.data?.type==="vantage-vrf-file-drop"&&event.data.file){acceptVrfFile(event.data.file);return;}
+    if(event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
     bundle=event.data.bundle;analyzeButton.disabled=false;startButton.disabled=false;toolbar.hidden=false;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
+  });
+  document.addEventListener("dragover",event=>{
+    if(document.body.classList.contains("vrf-lab-mode")&&event.dataTransfer?.types?.includes("Files"))event.preventDefault();
+  });
+  document.addEventListener("drop",event=>{
+    if(!document.body.classList.contains("vrf-lab-mode")||!event.dataTransfer?.files?.length)return;
+    event.preventDefault();const file=event.dataTransfer.files[0];acceptVrfFile(file);
   });
   analyzeButton.addEventListener("click",async()=>{
     if(!bundle||analyzeButton.disabled)return;const t=strings[language];
