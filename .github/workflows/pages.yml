@@ -41,6 +41,15 @@ jobs:
           toolchain: '1.88.0'
           targets: wasm32-unknown-unknown
 
+      - name: Cache Rust and WASM build tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-wasm-tools-1.88.0-0.13.1-0.2.126
+
       - name: Install wasm toolchain
         run: |
           cargo install wasm-pack --version 0.13.1 --locked
@@ -130,7 +139,11 @@ jobs:
           terrain = Path("third_party/vrfview/src/terrain.ts")
           source = terrain.read_text()
           needle = "      ctx.drawImage(image.image, 0, 0, 1, 1)"
-          insert = "      ctx.imageSmoothingEnabled = true\\n      ctx.imageSmoothingQuality = 'high'\\n      ctx.filter = 'contrast(1.1) saturate(1.08)'\\n      ctx.drawImage(image.image, 0, 0, 1, 1)\\n      ctx.filter = 'none'"
+          insert = """      ctx.imageSmoothingEnabled = true
+                ctx.imageSmoothingQuality = 'high'
+                ctx.filter = 'contrast(1.1) saturate(1.08)'
+                ctx.drawImage(image.image, 0, 0, 1, 1)
+                ctx.filter = 'none'"""
           if needle not in source:
               raise SystemExit("Could not locate official map draw call")
           terrain.write_text(source.replace(needle, insert, 1))
