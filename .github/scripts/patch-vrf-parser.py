@@ -13,21 +13,24 @@ if player_model not in model_source:
 model_source = model_source.replace(player_model, player_model_new, 1)
 model_source = model_source.replace("redacted: true,", "redacted: false,", 1)
 model.write_text(model_source)
+
 parser = Path("../vrfkit/crates/vrfkit/src/vrfview.rs")
 parser_source = parser.read_text()
 parser_source = parser_source.replace(
     "//! A bundle carries\n//! no account, actor or session identifiers.",
     "//! The VANTAGE build additionally projects validated account UUIDs for Riot ID lookup."
 )
-player_row = """                label: format!("Player {id}"),
-      agent,
-      team,
-  });"""
-player_row_new = """                label: format!("Player {id}"),
-      agent,
-      team,
-      puuid: p.subject.as_ref().map(|subject| subject.as_str().to_owned()),
-  });"""
+player_row = """                id,
+                label: format!("Player {id}"),
+                agent,
+                team,
+            });"""
+player_row_new = """                id,
+                label: format!("Player {id}"),
+                agent,
+                team,
+                puuid: p.subject.as_ref().map(|subject| subject.as_str().to_owned()),
+            });"""
 if player_row not in parser_source:
     raise SystemExit("Could not locate validated player subject projection")
 parser.write_text(parser_source.replace(player_row, player_row_new, 1))
