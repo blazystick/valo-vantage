@@ -129,16 +129,8 @@ jobs:
           assets.write_text(source.replace(old_opacity, "this.map = { transform, image, opacity: 1 }", 1))
           terrain = Path("third_party/vrfview/src/terrain.ts")
           source = terrain.read_text()
-          old_draw = """      ctx.globalAlpha = image.opacity
-      ctx.drawImage(image.image, 0, 0, 1, 1)
-      ctx.restore()"""
-          new_draw = """      ctx.globalAlpha = image.opacity
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'high'
-      ctx.filter = 'contrast(1.1) saturate(1.08)'
-      ctx.drawImage(image.image, 0, 0, 1, 1)
-      ctx.filter = 'none'
-      ctx.restore()"""
+          old_draw = "      ctx.globalAlpha = image.opacity\\n      ctx.drawImage(image.image, 0, 0, 1, 1)\\n      ctx.restore()"
+          new_draw = "      ctx.globalAlpha = image.opacity\\n      ctx.imageSmoothingEnabled = true\\n      ctx.imageSmoothingQuality = 'high'\\n      ctx.filter = 'contrast(1.1) saturate(1.08)'\\n      ctx.drawImage(image.image, 0, 0, 1, 1)\\n      ctx.filter = 'none'\\n      ctx.restore()"
           if old_draw not in source:
               raise SystemExit("Could not locate official map drawing block")
           terrain.write_text(source.replace(old_draw, new_draw, 1))
