@@ -95,3 +95,96 @@ body.vrf-lab-mode .vrf-file-picker .vrf-drop-title,
 body.vrf-lab-mode .vrf-file-picker small { display:none !important; }
 body.vrf-lab-mode .vrf-viewer-frame { margin-top:10px; }
 body.vrf-lab-mode .vrf-analysis-actions { margin-top:12px; }
+
+
+/* Minimal VRF file selection, aligned with the video upload pattern. */
+.vrf-file-picker{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:150px;padding:20px 22px;border:1px dashed #555;background:#151718;text-align:left}
+.vrf-upload-copy{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;column-gap:12px;row-gap:4px}
+.vrf-upload-icon{grid-row:1 / 4;display:grid;place-items:center;width:38px;height:38px;border:1px solid #45494b;background:#202324;color:#e7e7e7;font-size:25px;line-height:1}
+.vrf-upload-copy strong{color:#f0f0f0;font-size:14px;font-weight:600}
+.vrf-upload-copy>span:not(.vrf-upload-icon){color:#b8b8b8;font-size:12px}
+.vrf-upload-copy small{color:#888;font-size:11px}
+.vrf-file-picker button#vrfChooseFileButton{min-width:112px;min-height:40px;padding:0 16px;border:1px solid #666;background:#292b2c;color:#f3f3f3;font-size:12px;font-weight:600}
+.vrf-file-picker button#vrfChooseFileButton:hover{background:#353738}
+.vrf-selected-file{flex-basis:100%;color:#ddd;font-size:12px}
+@media(max-width:650px){.vrf-file-picker{align-items:flex-start;flex-direction:column}.vrf-upload-copy{grid-template-columns:32px minmax(0,1fr)}.vrf-upload-icon{width:32px;height:32px}.vrf-file-picker button#vrfChooseFileButton{width:100%}}
+
+/* Full VANTAGE minimal skin for VRF View. The tactical map canvas is left untouched. */
+:root{
+  --bg:#111213;--surface:#171819;--card:#1d1f20;--raised:#262829;
+  --line:#383b3c;--hairline:#2a2c2d;--text:#ededed;--muted:#b2b4b5;
+  --subtle:#898d8e;--mint:#c7c9ca;--coral:#c5c5c5;--aqua:#aeb1b2;--gold:#c5c5c5;
+  font-family:Arial,Helvetica,sans-serif;
+}
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;text-shadow:none!important}
+button,select{border-radius:2px!important;box-shadow:none!important}
+button:enabled:hover,select:hover{background:#303233!important;color:#fff!important}
+button.active,button.active:enabled:hover{background:#303233!important;color:#fff!important;border-color:#626667!important}
+button.primary,button.primary:enabled:hover{background:#dedede!important;color:#151515!important;border-color:#dedede!important}
+:focus-visible{outline:2px solid #d8d8d8!important;outline-offset:2px}
+.attack,.defend,.unknown{--team:#b8babc!important}
+.match,.rounds,footer{background:#171819!important;border-color:#303334!important}
+h1{font-style:normal!important;font-weight:700!important;letter-spacing:-.5px!important}
+h1 span{color:#dedede!important}
+#source.demo,#phase,.round.current,.round.current:enabled:hover{background:#303334!important;color:#eee!important;border-radius:2px!important}
+.score,.team-title h2,.team-title h2::before{color:#c4c6c7!important}
+.score b{font-size:26px!important}
+.clock{border-color:#383b3c!important}
+.team{background:#141617!important}
+.team.attack{border-right:1px solid #303334!important}
+.team.defend{border-left:1px solid #303334!important}
+.players{gap:5px!important}
+.player{border:1px solid #343839!important;border-radius:2px!important;background:#1c1f20!important;color:#bfc2c3!important;box-shadow:none!important}
+.player:enabled:hover,.player.selected{border-color:#777!important;background:#252829!important}
+.player.selected{outline:1px solid #777!important;outline-offset:-2px}
+.player-top strong,.vitals,.credits{color:#e0e1e1!important}
+.badge{border:1px solid #666!important;border-radius:2px!important;background:#292c2d!important;color:#f0f0f0!important}
+.badge b,.badge .carrying{border-radius:2px!important;background:#303334!important;color:#eee!important;border-color:#666!important}
+.weapon-image,.role-image,.ult-image{filter:grayscale(1)!important}
+.ult,.ult.charged,.ult.running{color:#c5c7c8!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+.ult.running .ult-image,.ult.charged .ult-image{filter:grayscale(1)!important}
+.player.last-alive,.player.dead.selected{border-color:#777!important}
+.clutch,.moment-badge{border-radius:2px!important;background:#303334!important;color:#e3e3e3!important}
+.hp{background:#383b3c!important;border-radius:0!important}
+.hp i,.fuse i{background:#bfc1c2!important;border-radius:0!important}
+.hp.low i{background:#999!important}
+.team-buy,.team-buy b{color:#c3c5c6!important;background:transparent!important}
+#objective,.feed-item,.round{border-radius:2px!important;box-shadow:none!important}
+#objective{background:#1b1d1e!important;border-color:#383b3c!important;color:#ddd!important}
+#objective strong,#objective strong small,.feed-item time small,.feed-item>span,.kill-weapon b{color:#d0d0d0!important}
+#feed{scroll-snap-type:none!important}
+.round{background:#222526!important;color:#c5c7c8!important;border:1px solid #393d3e!important}
+.break{background:#4b4e4f!important}
+#tools,.floating,#following,#heat-legend,#inspector,dialog,#tip,#toast{
+  border:1px solid #414546!important;border-radius:2px!important;background:#1b1e1f!important;
+  color:#e6e7e7!important;box-shadow:none!important;text-shadow:none!important;
+}
+#tools{padding:2px!important}
+#tools hr{border-color:#393d3e!important}
+#tools button,#zoom button,#jump-controls button,.dock button,#transport button{
+  border:1px solid transparent!important;border-radius:2px!important;background:transparent!important;color:#d0d2d2!important;box-shadow:none!important
+}
+#tools button:enabled:hover,#zoom button:enabled:hover,#jump-controls button:enabled:hover,.dock button:enabled:hover,#transport button:enabled:hover{
+  background:#303334!important;color:#fff!important
+}
+#transport #play{border:1px solid #777!important;border-radius:2px!important;background:#d5d5d5!important;color:#111!important}
+#following{border-color:#555!important}
+#following strong,#heat-count,#coordinates,#scale{color:#ddd!important}
+#heat-legend i{filter:grayscale(1)!important;opacity:.7}
+#inspector{border-color:#383b3c!important}
+.panel-head{border-color:#383b3c!important}
+.panel h3,.panel label,.panel .line,.panel .metric{color:#e0e1e1!important}
+.panel button:not(.log-row,.primary),.panel select{border:1px solid #444849!important;border-radius:2px!important;background:#242728!important}
+.panel input[type=checkbox]{border-radius:2px!important;background:#555!important}
+.panel input[type=checkbox]::before{border-radius:0!important}
+.panel input[type=checkbox]:checked{background:#bbb!important}
+.panel input[type=checkbox]:checked::before{background:#222!important}
+#tip,#toast{border-color:#444!important}
+a{color:#ddd!important}
+.player.vantage-coach-selected,.players .player.vantage-coach-selected{
+  border:2px solid #eee!important;outline:1px solid #eee!important;outline-offset:1px!important;
+  background:#303233!important;box-shadow:none!important;filter:none!important;transform:none!important
+}
+.players .player.vantage-coach-selected::after{
+  border-radius:0!important;background:#eee!important;color:#111!important;box-shadow:none!important
+}
