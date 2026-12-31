@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=key-resume-login-gate-v3">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
-<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-roster-pick-2">
+<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-rightclick-simple-3">
 </head>
 <body class="auth-required">
 <div id="authGateScreen" class="auth-gate-screen" role="main" aria-labelledby="authGateTitle">
@@ -116,8 +116,6 @@
     <div class="vrf-file-picker" id="vrfFilePicker">
       <input type="file" id="vrfFileInput" accept=".vrf,application/octet-stream" hidden>
       <button type="button" id="vrfChooseFileButton">Dosya seç</button>
-      <strong class="vrf-drop-title">veya dosyayı buraya sürükle</strong>
-      <small>VALORANT .vrf maç tekrarı · En fazla 64 MB</small>
       <span id="vrfSelectedFile" class="vrf-selected-file" hidden></span>
     </div>
     <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
@@ -128,16 +126,10 @@
         <button type="button" id="vrfVideoStop" disabled>Kaydı bitir ve indir</button>
       </div>
     </div>
-    <section class="vrf-player-select" id="vrfPlayerSelect" hidden aria-labelledby="vrfPlayerSelectTitle">
-      <h3 id="vrfPlayerSelectTitle">Bu maçta hangi oyuncusun?</h3>
-      <p id="vrfPlayerSelectHint">Analize devam etmek için listeden kendi ajanını seç.</p>
-      <div class="vrf-player-list" id="vrfPlayerList"></div>
-    </section>
     <div class="vrf-analysis-actions">
       <button type="button" class="analyze-button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
     </div>
     <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite" hidden></p>
-    <p class="vrf-lab-footnote">Maç verileri dosyanın içinden okunur. Tekrar görüntüsü 2D taktik haritadır; oyun içi video değildir.</p>
   </section>
 
   <section class="admin-panel" id="adminPanel" hidden>
@@ -338,6 +330,6 @@
  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/app.js?v=vrf-roster-pick-2" defer></script>
-<script src="js/vrf-lab.js?v=vrf-roster-pick-2" defer></script>
+<script src="js/vrf-lab.js?v=vrf-rightclick-simple-3" defer></script>
 </body>
 </html>
