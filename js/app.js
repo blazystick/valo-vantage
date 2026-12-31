@@ -248,6 +248,19 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
   finally{clearTimeout(timer);}
  }
  // VRF analysis creates a normal, persistent VANTAGE chat with the decoded replay as its context.
+  window.VantageResolveVrfPlayerNames=async function(bundle){
+   if(!supabaseClient||!currentAuthUser||!Array.isArray(bundle?.players))return {};
+   const players=bundle.players.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(player.puuid)).slice(0,20).map(player=>({id:Number(player.id),puuid:player.puuid}));
+   if(!players.length)return {};
+   try{
+    const {data,error}=await supabaseClient.functions.invoke("valorant-player-names",{body:{players}});
+    if(error)throw error;
+    return data?.names&&typeof data.names==="object"?data.names:{};
+   }catch(error){
+    debugLog("warn","vrf-player-names:lookup-failed",{message:error?.message||String(error)});
+    return {};
+   }
+  };
   window.VantageAnalyzeVRF=async function(bundle,selectedPlayerId,resumeOptions={}){
    if(!currentAuthUser)throw new Error(lang==="tr"?"Önce hesabına giriş yap.":"Please sign in first.");
    if(!bundle||bundle.format!=="vrfview"||!Array.isArray(bundle.rounds)||!Array.isArray(bundle.events))throw new Error(lang==="tr"?"VRF maç verisi geçersiz.":"Invalid VRF match data.");
