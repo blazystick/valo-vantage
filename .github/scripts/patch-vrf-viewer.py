@@ -240,8 +240,8 @@ footer {
   #stage { grid-column:1/3; grid-row:1; margin:5px; }
   .team.attack > .team-title { grid-column:1; grid-row:2; }
   #attack-players { grid-column:1; grid-row:3; }
-  .team.defend > .team-title { grid-column:2; grid-row:2; }
-  #defend-players { grid-column:2; grid-row:3; }
+  .team.defend > .team-title { grid-column:2; grid-row:4; }
+  #defend-players { grid-column:2; grid-row:5; }
   .players { grid-template-rows:repeat(5,minmax(52px,auto)); padding:5px; }
   .player { min-height:50px; }
   .team.defend > .team-bottom { grid-column:1/3; grid-row:6; margin:5px; min-height:130px; }
