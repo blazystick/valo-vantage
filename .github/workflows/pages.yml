@@ -116,7 +116,7 @@ jobs:
           main = Path("src/main.ts")
           source = main.read_text()
           transport_hook = "let transport: Transport, coaching: DeferredReview, evidence: EvidencePanel | undefined"
-          listener = "\\n".join([
+          listener = "\n".join([
               "window.addEventListener('message', event => {",
               "  if (event.source !== window.parent || event.origin !== location.origin) return",
               "  const request = event.data",
