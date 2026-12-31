@@ -129,11 +129,11 @@ jobs:
           assets.write_text(source.replace(old_opacity, "this.map = { transform, image, opacity: 1 }", 1))
           terrain = Path("third_party/vrfview/src/terrain.ts")
           source = terrain.read_text()
-          old_draw = "      ctx.globalAlpha = image.opacity\\n      ctx.drawImage(image.image, 0, 0, 1, 1)\\n      ctx.restore()"
-          new_draw = "      ctx.globalAlpha = image.opacity\\n      ctx.imageSmoothingEnabled = true\\n      ctx.imageSmoothingQuality = 'high'\\n      ctx.filter = 'contrast(1.1) saturate(1.08)'\\n      ctx.drawImage(image.image, 0, 0, 1, 1)\\n      ctx.filter = 'none'\\n      ctx.restore()"
-          if old_draw not in source:
-              raise SystemExit("Could not locate official map drawing block")
-          terrain.write_text(source.replace(old_draw, new_draw, 1))
+          needle = "      ctx.drawImage(image.image, 0, 0, 1, 1)"
+          insert = "      ctx.imageSmoothingEnabled = true\\n      ctx.imageSmoothingQuality = 'high'\\n      ctx.filter = 'contrast(1.1) saturate(1.08)'\\n      ctx.drawImage(image.image, 0, 0, 1, 1)\\n      ctx.filter = 'none'"
+          if needle not in source:
+              raise SystemExit("Could not locate official map draw call")
+          terrain.write_text(source.replace(needle, insert, 1))
           PY
 
       - name: Install Node.js for the replay viewer
