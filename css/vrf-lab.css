@@ -5,7 +5,7 @@
 .analysis-category-switch button.is-active{background:#292b31;border-color:#454850;color:#fff}
 .vrf-lab-panel{display:none;margin:0 0 24px;padding:18px;border:1px solid #303238;border-radius:10px;background:#151619}
 body.vrf-lab-mode .vrf-lab-panel{display:block}
-body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode .chat-card{display:none!important}
+body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card{display:none!important}
 .vrf-lab-heading{margin:0 0 7px;color:#fff;font-size:20px;font-weight:650}
 .vrf-lab-description{margin:0 0 16px;color:#a6a8af;font-size:13px;line-height:1.6}
 .vrf-lab-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:12px;border:1px solid #303238;border-radius:8px;background:#111214}
@@ -55,3 +55,20 @@ body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode 
 .vrf-analysis-result{border:0;border-top:1px solid #303238;padding:12px 0;background:transparent}
 body.vrf-lab-mode .vrf-lab-panel{border:0}
 @media(max-width:760px){.vrf-lab-panel{padding:10px}}
+
+
+/* VRF uses the same persistent chat workspace as video analysis. */
+body.vrf-lab-mode .chat-card{display:block!important}
+body.vrf-lab-mode .vrf-lab-panel{display:block;margin:0 0 22px;padding:0;border:0;background:transparent}
+body.vrf-lab-mode .vrf-lab-heading{margin:0 0 8px;font-size:20px}
+body.vrf-lab-mode .vrf-lab-description{margin-bottom:16px}
+body.vrf-lab-mode .vrf-file-picker{min-height:86px;flex-direction:row;justify-content:flex-start;text-align:left;padding:18px}
+body.vrf-lab-mode .vrf-viewer-frame{height:min(76vh,820px);min-height:560px;margin-top:16px;border:1px solid #303238;background:#101112}
+.vrf-analysis-actions{display:flex;justify-content:flex-start;margin:18px 0 8px}
+.vrf-analysis-actions .analyze-button{width:100%;margin:0}
+body.vrf-lab-mode .vrf-lab-toolbar{margin:14px 0 0;padding:10px 0;border-top:1px solid #303238}
+body.vrf-lab-mode .vrf-lab-status{margin:8px 0 14px}
+@media(max-width:760px){
+ body.vrf-lab-mode .vrf-file-picker{align-items:flex-start;flex-direction:column}
+ body.vrf-lab-mode .vrf-viewer-frame{height:70vh;min-height:480px}
+}
