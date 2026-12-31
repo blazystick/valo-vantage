@@ -84,10 +84,18 @@ jobs:
             const tracks = data.tracks.slice(0, 12).map(track => {
               const source = track.samples
               const count = Math.floor(source.length / 6)
-              const step = Math.max(1, Math.ceil(count / 70))
               const samples = []
-              for (let i = 0; i < count; i += step) {
-                for (let j = 0; j < 6; j++) samples.push(source[i * 6 + j])
+              for (const round of data.rounds) {
+                const indices = []
+                for (let i = 0; i < count; i++) {
+                  const time = source[i * 6]
+                  if (time >= round.start && time <= round.end) indices.push(i)
+                }
+                const step = Math.max(1, Math.ceil(indices.length / 10))
+                for (let j = 0; j < indices.length; j += step) {
+                  const i = indices[j]
+                  for (let k = 0; k < 6; k++) samples.push(source[i * 6 + k])
+                }
               }
               return { p: track.p, samples }
             })
@@ -95,9 +103,9 @@ jobs:
               format: data.format,
               map: data.map,
               players: data.players.slice(0, 20),
-              rounds: data.rounds.slice(0, 30),
-              events: data.events.slice(0, 900),
-              states: data.states.slice(0, 700),
+              rounds: data.rounds.slice(0, 40),
+              events: data.events.slice(0, 5000),
+              states: data.states.slice(0, 5000),
               tracks,
               provenance: data.provenance,
             }
@@ -105,6 +113,38 @@ jobs:
           }
           """
           path.write_text(source.replace(needle, insert, 1))
+          main = Path("src/main.ts")
+          source = main.read_text()
+          transport_hook = "let transport: Transport, coaching: DeferredReview, evidence: EvidencePanel | undefined"
+          listener = """window.addEventListener('message', event => {
+            if (event.source !== window.parent || event.origin !== location.origin) return
+            const request = event.data
+            if (request?.type !== 'vantage-vrf-seek-range' ||
+                !Number.isFinite(request.startMs) || !Number.isFinite(request.endMs)) return
+            const index = board.replay.data.rounds.findIndex(round => round.number === Number(request.roundNumber))
+            if (index < 0) return
+            const round = board.replay.data.rounds[index]
+            const start = Math.max(round.start, Math.min(round.end, request.startMs))
+            const end = Math.max(start, Math.min(round.end, request.endMs))
+            transport.jump(start)
+            const scrubber = document.getElementById('scrubber')
+            if (!scrubber) return
+            scrubber.querySelector('.vantage-selected-range')?.remove()
+            const marker = document.createElement('div')
+            marker.className = 'vantage-selected-range'
+            const span = Math.max(1, round.end - round.start)
+            const left = Math.max(0, Math.min(100, (start - round.start) / span * 100))
+            const right = Math.max(left, Math.min(100, (end - round.start) / span * 100))
+            marker.style.left = left + '%'
+            marker.style.width = Math.max(0.7, right - left) + '%'
+            marker.title = 'Selected coaching interval'
+            const seek = document.getElementById('seek')
+            scrubber.insertBefore(marker, seek || null)
+          })
+          if transport_hook not in source:
+              raise SystemExit("Could not locate viewer transport hook")
+          source = source.replace(transport_hook, transport_hook + "\n" + listener, 1)
+          main.write_text(source)
           PY
 
       - name: Make the embedded VRF viewer file-safe and minimal
@@ -133,6 +173,14 @@ jobs:
             scroll-behavior: auto !important;
           }
           h1 { font-style: normal; }
+          #scrubber { position: relative !important; }
+          .vantage-selected-range {
+            position: absolute; z-index: 2; top: 2px; bottom: 2px;
+            min-width: 2px; pointer-events: none;
+            background: rgba(235, 235, 235, .28);
+            border-left: 2px solid #f2f2f2; border-right: 2px solid #f2f2f2;
+          }
+          #scrubber #seek { position: relative; z-index: 3; }
           """)
           assets = Path("third_party/vrfview/src/assets.ts")
           source = assets.read_text()
