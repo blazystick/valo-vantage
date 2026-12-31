@@ -103,9 +103,9 @@ jobs:
               format: data.format,
               map: data.map,
               players: data.players.slice(0, 20),
-              rounds: data.rounds.slice(0, 40),
-              events: data.events.slice(0, 5000),
-              states: data.states.slice(0, 5000),
+              rounds: data.rounds,
+              events: data.events,
+              states: data.states,
               tracks,
               provenance: data.provenance,
             }
