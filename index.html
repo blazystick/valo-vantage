@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=key-resume-login-gate-v3">
 <link rel="stylesheet" href="css/clean-ui.css?v=key-copy-persistent-v1">
-<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-minimal-ui-4">
+<link rel="stylesheet" href="css/vrf-lab.css?v=vrf-upload-match-video-1">
 </head>
 <body class="auth-required">
 <div id="authGateScreen" class="auth-gate-screen" role="main" aria-labelledby="authGateTitle">
@@ -110,31 +110,19 @@
     <button type="button" data-category="vrf" aria-pressed="false">VRF analizi</button>
   </nav>
 
-  <section class="vrf-lab-panel" id="vrfLabPanel" aria-labelledby="vrfLabTitle">
-    <h2 class="vrf-lab-heading" id="vrfLabTitle">VRF maç analizi</h2>
-    <div class="vrf-file-picker" id="vrfFilePicker">
-      <input type="file" id="vrfFileInput" accept=".vrf,application/octet-stream" hidden>
-      <div class="vrf-upload-copy">
-        <span class="vrf-upload-icon" aria-hidden="true">↑</span>
-        <strong>VRF dosyası seç</strong>
-        <span>Dosyanı buraya sürükle veya bilgisayarından seç</span>
-        <small>.vrf dosyası · En fazla 64 MB</small>
-      </div>
-      <button type="button" id="vrfChooseFileButton">Dosya seç</button>
-      <span id="vrfSelectedFile" class="vrf-selected-file" hidden></span>
-    </div>
+  <section class="upload-card vrf-lab-panel" id="vrfLabPanel" aria-label="VRF match analysis">
+    <input type="file" id="vrfFileInput" accept=".vrf,application/octet-stream" hidden>
+    <label class="upload-zone" id="vrfUploadZone" for="vrfFileInput">
+      <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+      <strong id="vrfUploadTitle">VRF dosyası seç</strong>
+      <span id="vrfUploadSubtitle">VRF dosyanı buraya sürükle veya <u>bilgisayarından seç</u></span>
+      <small>.VRF · En fazla 64 MB</small>
+    </label>
+    <div class="file-row" id="vrfFileRow" hidden><div class="file-info"><span class="file-badge">VRF</span><span id="vrfSelectedFile"></span></div><button class="remove-file" id="vrfRemoveFileButton" type="button">Kaldır</button></div>
     <iframe id="vrfViewerFrame" class="vrf-viewer-frame" title="VRF maç tekrar görüntüleyicisi" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
-    <div class="vrf-lab-toolbar" id="vrfLabToolbar" hidden>
-      <div><strong>Maç tekrarı</strong><small>Çözümlenen tekrar görüntüsünü kaydedebilirsin.</small></div>
-      <div class="vrf-lab-record-actions">
-        <button type="button" id="vrfVideoStart" disabled>Video kaydını başlat</button>
-        <button type="button" id="vrfVideoStop" disabled>Kaydı bitir ve indir</button>
-      </div>
-    </div>
-    <div class="vrf-analysis-actions">
-      <button type="button" class="analyze-button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
-    </div>
-    <p class="vrf-lab-status" id="vrfLabStatus" role="status" aria-live="polite" hidden></p>
+    <div class="vrf-lab-toolbar" id="vrfLabToolbar" hidden><div><strong>Maç tekrarı</strong><small>Çözümlenen tekrar görüntüsünü kaydedebilirsin.</small></div><div class="vrf-lab-record-actions"><button type="button" id="vrfVideoStart" disabled>Video kaydını başlat</button><button type="button" id="vrfVideoStop" disabled>Kaydı bitir ve indir</button></div></div>
+    <button type="button" class="analyze-button" id="vrfAnalyzeButton" disabled>Analizi başlat</button>
+    <p class="setup-note" id="vrfLabStatus" role="status" aria-live="polite" hidden></p>
   </section>
 
   <section class="admin-panel" id="adminPanel" hidden>
