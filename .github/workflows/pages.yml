@@ -116,7 +116,7 @@ jobs:
           main = Path("src/main.ts")
           source = main.read_text()
           transport_hook = "let transport: Transport, coaching: DeferredReview, evidence: EvidencePanel | undefined"
-          listener = """window.addEventListener('message', event => {
+          listener = '''window.addEventListener('message', event => {
             if (event.source !== window.parent || event.origin !== location.origin) return
             const request = event.data
             if (request?.type !== 'vantage-vrf-seek-range' ||
@@ -140,7 +140,7 @@ jobs:
             marker.title = 'Selected coaching interval'
             const seek = document.getElementById('seek')
             scrubber.insertBefore(marker, seek || null)
-          })
+          })'''
           if transport_hook not in source:
               raise SystemExit("Could not locate viewer transport hook")
           source = source.replace(transport_hook, transport_hook + "\n" + listener, 1)
@@ -219,32 +219,13 @@ jobs:
           roster.write_text(source.replace(needle, insert, 1))
           styles.write_text(styles.read_text() + """
           .players .player.vantage-coach-selected {
-            position: relative !important;
-            z-index: 8 !important;
-            border: 3px solid #ff303b !important;
-            outline: 3px solid rgba(255, 48, 59, .55) !important;
-            outline-offset: 1px !important;
-            background: #55151c !important;
-            box-shadow: 0 0 18px rgba(255, 48, 59, .8), inset 0 0 0 2px rgba(255,255,255,.24) !important;
-            filter: brightness(1.25) !important;
-            transform: scale(1.025);
+            border: 2px solid #f2c94c !important;
+            outline: none !important;
+            box-shadow: none !important;
+            filter: none !important;
+            transform: none !important;
           }
-          .players .player.vantage-coach-selected::after {
-            content: '✓';
-            position: absolute;
-            top: 4px;
-            right: 5px;
-            display: grid;
-            place-items: center;
-            width: 23px;
-            height: 23px;
-            border-radius: 50%;
-            background: #ff303b;
-            color: #fff;
-            font-size: 16px;
-            font-weight: 900;
-            line-height: 1;
-          }
+          .players .player.vantage-coach-selected::after { display: none !important; }
           """)
           PY
 
