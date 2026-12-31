@@ -52,8 +52,12 @@ jobs:
 
       - name: Install wasm toolchain
         run: |
-          cargo install wasm-pack --version 0.13.1 --locked
-          cargo install wasm-bindgen-cli --version 0.2.126 --locked
+          if ! command -v wasm-pack >/dev/null 2>&1; then
+            cargo install wasm-pack --version 0.13.1 --locked
+          fi
+          if ! command -v wasm-bindgen >/dev/null 2>&1; then
+            cargo install wasm-bindgen-cli --version 0.2.126 --locked
+          fi
 
       - name: Build local VRF decoder
         working-directory: third_party/vrfkit
