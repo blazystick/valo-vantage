@@ -94,6 +94,35 @@ jobs:
           path.write_text(source.replace(needle, insert, 1))
           PY
 
+      - name: Make the embedded VRF viewer file-safe and minimal
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          reader = Path("third_party/vrfview/src/reader.ts")
+          source = reader.read_text()
+          old = "    if (!(blob instanceof Blob) || blob instanceof File || blob.size !== size) return this.reject('rawRead')"
+          new = "    if (!blob || typeof blob.arrayBuffer !== 'function' || blob.size !== size) return this.reject('rawRead')"
+          if old not in source:
+              raise SystemExit("Could not locate the VRF local-file realm check")
+          reader.write_text(source.replace(old, new, 1))
+          main = Path("third_party/vrfview/src/main.ts")
+          source = main.read_text()
+          source = source.replace(" + ' · vrfview'", " + ' · VANTAGE'")
+          main.write_text(source)
+          styles = Path("third_party/vrfview/web/style.css")
+          styles.write_text(styles.read_text() + """
+          /* VANTAGE embedded viewer: minimal, sharp and without decorative motion. */
+          *, *::before, *::after {
+            border-radius: 2px !important;
+            box-shadow: none !important;
+            animation: none !important;
+            transition: none !important;
+            scroll-behavior: auto !important;
+          }
+          h1 { font-style: normal; }
+          """)
+          PY
+
       - name: Install Node.js for the replay viewer
         uses: actions/setup-node@v4
         with:
