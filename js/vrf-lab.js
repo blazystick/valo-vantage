@@ -90,6 +90,11 @@
   frame.addEventListener("error",()=>{status.textContent=strings[language].notReady;});
   function renderPlayerSelection(){
     selectedPlayerId=null;
+    frame.contentDocument?.querySelectorAll(".players .player").forEach(card=>{
+      delete card.dataset.vantageCoachSelected;
+      card.classList.remove("vantage-coach-selected");
+      card.setAttribute("aria-pressed","false");
+    });
     analyzeButton.disabled=!(bundle?.players?.length);
     toolbar.hidden=true;
   }
