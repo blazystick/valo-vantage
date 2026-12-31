@@ -267,11 +267,10 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const report=String(result.text||"");
    if(!report)throw new Error(lang==="tr"?"VRF analizi boş yanıt döndürdü.":"The VRF analysis returned an empty reply.");
    const title="VRF · "+(bundle.map?.name||(lang==="tr"?"Takım Analizi":"Team Review"));
-   const sharedSession=activeChat();
-   const id=sharedSession?.id||createChatSession(title);
+   const id=createChatSession(title);
    const session=chatSessions.find(item=>item.id===id);
    if(!session)throw new Error(lang==="tr"?"VRF sohbeti oluşturulamadı.":"Could not open the shared chat.");
-   if(!session.messages.length||["Yeni sohbet","New chat","Sohbet"].includes(session.title||""))session.title=title;
+   session.title=title;
    session.videoName="VRF";
    session.analysis=analysis;
    session.messages.push({role:"model",text:report,at:new Date().toISOString()});
