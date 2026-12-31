@@ -38,3 +38,5 @@ body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode 
 .vrf-file-picker .vrf-drop-title{color:#e6e7e9;font-size:14px;font-weight:600}
 .vrf-file-picker small{font-size:12px}
 .vrf-selected-file{max-width:100%;overflow-wrap:anywhere;color:#c7c9ce;font-size:12px}
+
+.vrf-file-picker[hidden]{display:none!important}
