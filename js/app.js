@@ -256,7 +256,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      const step=Math.max(1,Math.ceil(indices.length/4)),samples=[];
      for(let j=0;j<indices.length;j+=step){const i=indices[j];for(let k=0;k<6;k++)samples.push(k===0?(Number(source[i*6])-r.start)/1000:Number(source[i*6+k]));}
      return [idFor(track.p),samples];
-    }).filter(track=>track.samples.length);
+    }).filter(track=>track[1].length);
     return {number:r.number,startSeconds:Number(r.start)/1000,endSeconds:Number(r.end)/1000,liveSeconds:Number(r.live)/1000||null,postSeconds:Number(r.post)/1000||null,attack:r.attack,winner:r.winner,result:r.result,events,states,positions,coverage:{events:events.length,states:states.length,playersWithPositions:positions.length}};
    });
    const compact={source:"Valorant VRF replay",map:bundle.map?.name||"unknown",selectedPlayerId:Number(selectedPlayerId),players,rounds:roundDetails,coverage:bundle.provenance?.layers||{},counts:bundle.provenance?.counts||{},notes:(bundle.provenance?.notes||[]).slice(0,20)};
