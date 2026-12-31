@@ -38,7 +38,7 @@ jobs:
       - name: Install Rust and browser target
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: '1.86.0'
+          toolchain: '1.88.0'
           targets: wasm32-unknown-unknown
 
       - name: Install wasm toolchain
@@ -49,7 +49,7 @@ jobs:
       - name: Build local VRF decoder
         working-directory: third_party/vrfkit
         env:
-          RUSTUP_TOOLCHAIN: '1.86.0'
+          RUSTUP_TOOLCHAIN: '1.88.0'
           RUSTFLAGS: '-C link-arg=--max-memory=268435456'
         run: |
           wasm-pack build crates/vrfkit-wasm --target web --release --out-dir "$RUNNER_TEMP/vrfkit-wasm" --mode no-install
