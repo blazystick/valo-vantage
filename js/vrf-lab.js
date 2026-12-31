@@ -3,18 +3,21 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const categorySwitch = $("#analysisCategorySwitch");
   const frame = $("#vrfViewerFrame");
+  const fileInput = $("#vrfFileInput");
+  const chooseFileButton = $("#vrfChooseFileButton");
+  const toolbar = $("#vrfLabToolbar");
   const status = $("#vrfLabStatus");
   const analyzeButton = $("#vrfAnalyzeButton");
   const startButton = $("#vrfVideoStart");
   const stopButton = $("#vrfVideoStop");
   const resultBox = $("#vrfAnalysisResult");
   const resultText = $("#vrfAnalysisText");
-  if (!categorySwitch || !frame || !status || !analyzeButton || !startButton || !stopButton) return;
+  if (!categorySwitch || !frame || !status || !analyzeButton || !startButton || !stopButton || !fileInput || !chooseFileButton || !toolbar) return;
   const strings = {
     tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",description:".vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.",analyze:"Analizi başlat",analyzing:"Maç verileri Gemini ile analiz ediliyor…",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
     en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",description:"Open your .vrf file. Start the analysis after the match data has been decoded.",analyze:"Start analysis",analyzing:"Gemini is analyzing the match data…",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
   };
-  let language="en",loaded=false,bundle=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0;
+  let language="en",loaded=false,bundle=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
   function setLanguage(value){
     language=value==="tr"?"tr":"en";const t=strings[language];
     $('[data-category="video"]',categorySwitch).textContent=t.video;
@@ -23,20 +26,41 @@
     analyzeButton.textContent=t.analyze;startButton.textContent=t.record;stopButton.textContent=t.stop;
     if(!recorder||recorder.state!=="recording")status.textContent=loaded?(bundle?t.ready:t.notReady):t.loading;
   }
-  function loadViewer(){if(frame.src)return;frame.src=new URL("vrf-viewer/index.html?assets=off&lang=en",document.baseURI).href;status.textContent=strings[language].loading;}
+  function loadViewer(){if(frame.getAttribute("src"))return;frame.src=new URL("vrf-viewer/index.html?assets=off&lang="+language,document.baseURI).href;status.hidden=false;status.textContent=strings[language].loading;}
   function setCategory(category){
     const isVrf=category==="vrf";document.body.classList.toggle("vrf-lab-mode",isVrf);
     for(const button of categorySwitch.querySelectorAll("button")){const active=button.dataset.category===category;button.classList.toggle("is-active",active);button.setAttribute("aria-pressed",String(active));}
-    if(isVrf)loadViewer();else if(recorder?.state==="recording")stopRecording();
+    if(!isVrf&&recorder?.state==="recording")stopRecording();
   }
   categorySwitch.addEventListener("click",event=>{const button=event.target.closest("button[data-category]");if(button)setCategory(button.dataset.category);});
   const languageSelect=$("#languageSelect");if(languageSelect)languageSelect.addEventListener("change",()=>setLanguage(languageSelect.value));
   setLanguage(languageSelect?.value||document.documentElement.lang||"en");
-  frame.addEventListener("load",()=>{loaded=true;status.textContent=strings[language].notReady;});
+  chooseFileButton.addEventListener("click",()=>fileInput.click());
+  fileInput.addEventListener("change",()=>{
+    const file=fileInput.files?.[0];
+    if(!file)return;
+    if(!/\.vrf$/i.test(file.name)){status.hidden=false;status.textContent=language==="tr"?"Lütfen .vrf uzantılı bir maç dosyası seç.":"Please choose a .vrf replay file.";fileInput.value="";return;}
+    pendingFile=file;bundle=null;analyzeButton.disabled=true;toolbar.hidden=true;frame.hidden=false;
+    status.hidden=false;status.textContent=strings[language].loading;
+    loadViewer();
+    if(loaded)handoffFile();
+  });
+  function handoffFile(){
+    if(!pendingFile||!loaded)return;
+    try{
+      const picker=frame.contentDocument?.getElementById("file");
+      if(!picker)throw new Error("Viewer file picker is unavailable.");
+      const transfer=new DataTransfer();transfer.items.add(pendingFile);picker.files=transfer.files;
+      picker.dispatchEvent(new Event("change",{bubbles:true}));
+      pendingFile=null;
+      $("#vrfFilePicker").hidden=true;
+    }catch(error){status.textContent=language==="tr"?"VRF dosyası görüntüleyiciye aktarılamadı. Sayfayı yenileyip tekrar dene.":"Could not pass the VRF file to the viewer. Refresh and try again.";console.error("[VANTAGE] VRF file handoff failed",error);}
+  }
+  frame.addEventListener("load",()=>{loaded=true;if(pendingFile)handoffFile();else if(!bundle)status.textContent=strings[language].notReady;});
   frame.addEventListener("error",()=>{status.textContent=strings[language].notReady;});
   window.addEventListener("message",event=>{
     if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
-    bundle=event.data.bundle;analyzeButton.disabled=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
+    bundle=event.data.bundle;analyzeButton.disabled=false;startButton.disabled=false;toolbar.hidden=false;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
   });
   analyzeButton.addEventListener("click",async()=>{
     if(!bundle||analyzeButton.disabled)return;const t=strings[language];
