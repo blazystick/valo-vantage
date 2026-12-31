@@ -22,14 +22,14 @@ body.vrf-lab-mode .upload-card:not(.vrf-lab-panel),body.vrf-lab-mode .review-car
 .vrf-analysis-result{margin-top:16px;padding:16px;border:1px solid #303238;border-radius:8px;background:#111214;color:#e8e8ea;line-height:1.7;white-space:pre-wrap}
 .vrf-analysis-result h3{margin:0 0 12px;font-size:16px}
 .vrf-lab-footnote{margin:10px 0 0;color:#8f929a;font-size:11px;line-height:1.6}
-@media(max-width:760px){.vrf-lab-panel{padding:12px}.vrf-lab-toolbar{align-items:flex-start;flex-direction:column}.vrf-lab-record-actions{width:100%}.vrf-lab-record-actions button{flex:1}.vrf-viewer-frame{height:78vh;min-height:560px}}
+@media(max-width:760px){.vrf-lab-toolbar{align-items:flex-start;flex-direction:column}.vrf-lab-record-actions{width:100%}.vrf-lab-record-actions button{flex:1}.vrf-viewer-frame{height:78vh;min-height:560px}}
 
-@media(max-width:760px){.vrf-lab-panel{padding:10px}}
+
 
 
 /* VRF uses the same persistent chat workspace as video analysis. */
 body.vrf-lab-mode .chat-card{display:block!important}
-body.vrf-lab-mode .vrf-lab-panel{display:block;margin:0 0 22px;padding:0;border:0;background:transparent}
+body.vrf-lab-mode .vrf-lab-panel{display:block}
 body.vrf-lab-mode .vrf-lab-heading{margin:0 0 8px;font-size:20px}
 body.vrf-lab-mode .vrf-lab-description{margin-bottom:16px}
 body.vrf-lab-mode .vrf-file-picker{min-height:86px;flex-direction:row;justify-content:flex-start;text-align:left;padding:18px}
