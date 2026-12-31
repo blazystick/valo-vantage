@@ -1371,7 +1371,7 @@ function addChatMessage(role,message,save=true,showVideoSource=false,animate=fal
   const hasVrfReport=role==="model"&&currentSession?.analysis?.vrfReplay&&Array.isArray(currentSession.analysis.vrfRoundReports);
   if(hasVrfReport)renderVrfRoundReport(content,currentSession);
   else{content.innerHTML=animate?"":renderMarkdown(message);if(!animate)linkVrfTimeRanges(content,currentSession);}
-  body.append(name,content);row.append(avatar,body);$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
+  body.append(name,content);row.append(avatar,body);const chatBox=$("#chatMessages");chatBox.append(row);chatBox.scrollTop=chatBox.scrollHeight;
   if(save){const session=activeChat();if(session){session.messages.push({role,text:message,at:new Date().toISOString()});saveChatSessions();}}
   if(animate)animateCoachText(content,message);
   return content;
