@@ -188,3 +188,7 @@ a{color:#ddd!important}
 .players .player.vantage-coach-selected::after{
   border-radius:0!important;background:#eee!important;color:#111!important;box-shadow:none!important
 }
+
+/* Make coaching labels and key feedback unmistakably bold in the shared chat. */
+body.vrf-lab-mode .coach-message strong{font-weight:850!important;color:#fff!important}
+body.vrf-lab-mode .coach-message h3,body.vrf-lab-mode .coach-message h4,body.vrf-lab-mode .coach-message h5{font-weight:800!important;color:#f3f3f3!important}
