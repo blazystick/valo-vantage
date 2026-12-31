@@ -307,7 +307,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    session.analysis={summary:(lang==="tr"?"VRF maçının round bazlı analizi tamamlandı. Aşağıdaki rapor tüm roundları içerir. ":"Round-by-round VRF match analysis completed. The report below covers every round. ")+report,coachMessage:"",rounds,vrfReplay:true,mapName:bundle.map?.name||"unknown",roundCount:rounds.length};
    session.messages.push({role:"model",text:report,at:new Date().toISOString()});
    session.personalityMode=selectedPersonalityMode;
-   activeChatId=id;currentVideoChatId=id;latestAnalysisResult=analysis;analysisReady=true;
+   activeChatId=id;currentVideoChatId=id;latestAnalysisResult=session.analysis;analysisReady=true;
    saveChatSessions();renderChatHistory();renderActiveChat();setChatEnabled(true);
    const vrfProgress=$("#vrfLabStatus");if(vrfProgress)vrfProgress.hidden=true;
    await writeVrfLog("success");
