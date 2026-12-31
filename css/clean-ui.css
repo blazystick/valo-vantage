@@ -638,3 +638,20 @@ body.admin-panel-open>#adminPanel .admin-head,body.admin-panel-open>#adminPanel 
 
 /* Admin-only VRF Gemini request inspector */
 .admin-vrf-request{margin-top:8px;max-width:min(680px,70vw);font-size:12px}.admin-vrf-request summary{cursor:pointer;color:var(--accent,#d94a50);font-weight:600;padding:5px 0}.admin-vrf-request details{margin:6px 0 6px 10px}.admin-vrf-request pre{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101112;border:1px solid #343638;border-radius:4px;padding:10px;color:#d6d6d6;font:11px/1.5 ui-monospace,Consolas,monospace}
+
+/* VRF per-round expandable report */
+.vrf-report-intro{margin:0 0 12px;color:var(--text-muted,#a6a6a6);font-size:13px}
+.vrf-round-accordion{display:flex;flex-direction:column;gap:7px;margin:8px 0 4px}
+.vrf-round-item{border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.025);overflow:hidden}
+.vrf-round-item[open]{border-color:rgba(217,74,80,.5);background:rgba(255,255,255,.035)}
+.vrf-round-heading{display:flex;align-items:center;gap:10px;min-height:42px;padding:10px 12px;cursor:pointer;list-style:none;user-select:none}
+.vrf-round-heading::-webkit-details-marker{display:none}
+.vrf-round-title{font-weight:700;color:var(--text-primary,#f1f1f1);font-size:13px}
+.vrf-round-meta{margin-left:auto;color:var(--text-muted,#999);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.vrf-round-chevron{width:8px;height:8px;border-right:2px solid #aaa;border-bottom:2px solid #aaa;transform:rotate(45deg);transition:transform .16s ease;flex:none;margin:0 3px 4px 2px}
+.vrf-round-item[open] .vrf-round-chevron{transform:rotate(225deg);margin-top:6px;margin-bottom:0}
+.vrf-round-content{padding:3px 14px 13px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;line-height:1.6}
+.vrf-round-content h3,.vrf-round-content h4,.vrf-round-content h5{margin:12px 0 6px;font-size:13px}
+.vrf-round-content ul,.vrf-round-content ol{padding-left:19px}
+.vrf-round-content p{margin:7px 0}
+@media(max-width:600px){.vrf-round-heading{padding:10px}.vrf-round-meta{font-size:10px}.vrf-round-content{padding:3px 10px 11px}}
