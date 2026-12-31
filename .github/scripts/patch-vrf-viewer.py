@@ -103,8 +103,18 @@ if needle not in source:
     raise SystemExit("Could not locate the replay roster player card hook")
 source = source.replace('<strong>${esc(label)}</strong>', '<strong>${esc(label)}</strong>')
 source = source.replace('<span class="agent">${image(art.roleIcons.get(key), \'role\', role ?? \'\', join(role, profile?.role?.description))}${esc(agent)}</span>', '<span class="agent">${image(art.roleIcons.get(key), \'role\', role ?? \'\', join(role, profile?.role?.description))}${esc(role ?? \'\')}</span>')
-if '<strong>${esc(agent !== \'—\' ? agent : label)}</strong>' not in source:
+if '<strong>${esc(label)}</strong>' not in source:
     raise SystemExit("Could not apply agent-name roster label")
+
+# Use resolved Riot IDs consistently in the kill feed and follow indicator.
+source = source.replace(
+    "const name = (id?: number) => `<span class=\"${side(info.players.get(id ?? 0)?.team, frame.round)}\">${esc(info.name(id))}</span>`",
+    "const name = (id?: number) => `<span class=\"${side(info.players.get(id ?? 0)?.team, frame.round)}\">${esc((window as any).__vantageRiotNames?.[id ?? 0] || info.name(id))}</span>`"
+)
+source = source.replace(
+    "const title = p.deadAt === undefined ? t('following', info.name(p.id)) : t('deathLocation', info.name(p.id))",
+    "const displayName = (window as any).__vantageRiotNames?.[p.id] || info.name(p.id)\\n    const title = p.deadAt === undefined ? t('following', displayName) : t('deathLocation', displayName)"
+)
 roster.write_text(source.replace(needle, insert, 1))
 styles.write_text(styles.read_text() + """
 .players .player.vantage-coach-selected {
