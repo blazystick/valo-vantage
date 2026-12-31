@@ -634,3 +634,7 @@ body.admin-panel-open>header.topbar .brand,body.admin-panel-open>header.topbar .
 body.admin-panel-open>header.topbar .top-actions{margin-left:auto}
 body.admin-panel-open>#adminPanel{display:block!important;position:fixed!important;inset:68px 0 0!important;z-index:1100!important;width:100%!important;height:calc(100dvh - 68px)!important;max-width:none!important;overflow:auto!important;margin:0!important;padding:24px clamp(16px,3vw,48px) 48px!important;border:0!important;border-radius:0!important;background:#111213!important}
 body.admin-panel-open>#adminPanel .admin-head,body.admin-panel-open>#adminPanel .admin-stats,body.admin-panel-open>#adminPanel .admin-view-tabs,body.admin-panel-open>#adminPanel .admin-table-card{max-width:1500px;margin-left:auto;margin-right:auto}
+
+
+/* Admin-only VRF Gemini request inspector */
+.admin-vrf-request{margin-top:8px;max-width:min(680px,70vw);font-size:12px}.admin-vrf-request summary{cursor:pointer;color:var(--accent,#d94a50);font-weight:600;padding:5px 0}.admin-vrf-request details{margin:6px 0 6px 10px}.admin-vrf-request pre{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101112;border:1px solid #343638;border-radius:4px;padding:10px;color:#d6d6d6;font:11px/1.5 ui-monospace,Consolas,monospace}
