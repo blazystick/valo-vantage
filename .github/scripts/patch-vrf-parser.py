@@ -50,7 +50,7 @@ if types_anchor not in types_source:
     raise SystemExit("Could not locate browser Player type")
 types_source = types_source.replace(types_anchor, types_replacement, 1)
 validation_anchor = "(player.agent === null || label(player.agent)) && (player.role === undefined || label(player.role)), 'player fields')"
-validation_replacement = "(player.agent === null || label(player.agent)) &&\n      (player.puuid === undefined || typeof player.puuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(player.puuid)) &&\n      (player.role === undefined || label(player.role)), 'player fields')"
+validation_replacement = "(player.agent === null || label(player.agent)) &&\n      (player.puuid === undefined || typeof player.puuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(player.puuid)) &&\n      (player.role === undefined || label(player.role)), 'player fields')"
 if validation_anchor not in types_source:
     raise SystemExit("Could not locate browser player validation")
 model_types.write_text(types_source.replace(validation_anchor, validation_replacement, 1))
@@ -58,7 +58,7 @@ model_types.write_text(types_source.replace(validation_anchor, validation_replac
 validator = Path("src/wasm-drop/validate.ts")
 validator_source = validator.read_text()
 privacy_anchor = "(player.agent === null || policy.agents.includes(player.agent)))"
-privacy_replacement = "(player.agent === null || policy.agents.includes(player.agent)) &&\n      (player.puuid === undefined || typeof player.puuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(player.puuid)))"
+privacy_replacement = "(player.agent === null || policy.agents.includes(player.agent)) &&\n      (player.puuid === undefined || typeof player.puuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(player.puuid)))"
 if privacy_anchor not in validator_source:
     raise SystemExit("Could not locate strict player privacy validation")
 validator.write_text(validator_source.replace(privacy_anchor, privacy_replacement, 1))
