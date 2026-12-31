@@ -256,7 +256,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     debugLog("warn","vrf-player-names:lookup-skipped",{reason:!supabaseClient?"supabase-client-missing":!currentAuthUser?"user-not-authenticated":"players-array-missing",players:sourcePlayers.length});
     return {};
    }
-   const players=sourcePlayers.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(player.puuid)).map(player=>({id:Number(player.id),puuid:player.puuid}));
+   const players=sourcePlayers.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(player.puuid)).map(player=>({id:Number(player.id),puuid:player.puuid}));
    debugLog("info","vrf-player-names:lookup-start",{rosterCount:sourcePlayers.length,identifiable:players.length,players});
    if(!players.length){
     debugLog("warn","vrf-player-names:no-puuid",{roster});
