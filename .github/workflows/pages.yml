@@ -113,7 +113,6 @@ jobs:
           EOF
           cp ../vrfkit/LICENSE dist/licenses/vrfkit/LICENSE
           cp ../vrfkit/NOTICE.md dist/licenses/vrfkit/NOTICE.md
-          cp ../vrfkit/THIRD-PARTY-NOTICES.md dist/licenses/vrfkit/THIRD-PARTY-NOTICES.md
           cp ../vrfkit/vendor/oozextract/LICENSE dist/licenses/vrfkit/vendor-oozextract-LICENSE
           test -s dist/wasm/vrfkit_wasm_bg.wasm
           test -s dist/wasm-drop/binding.js
