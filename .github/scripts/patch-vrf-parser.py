@@ -14,6 +14,26 @@ model_source = model_source.replace(player_model, player_model_new, 1)
 model_source = model_source.replace("redacted: true,", "redacted: false,", 1)
 model.write_text(model_source)
 
+# Keep the decoder's privacy opt-in strict, but use a typed bool across the
+# wasm-bindgen ABI so the explicit `true` passed by decode.ts cannot
+# be misread as a non-boolean JsValue.
+web = Path("../vrfkit/crates/vrfkit-wasm/src/web.rs")
+web_source = web.read_text()
+old_abi = "export function convert_vrf_to_vrfview_json(\\n    fileBytes: number, readAt: ReadAt, progress: Progress, redact?: true\\n): Uint8Array;"
+new_abi = "export function convert_vrf_to_vrfview_json(\\n    fileBytes: number, readAt: ReadAt, progress: Progress, redact: true\\n): Uint8Array;"
+if old_abi not in web_source:
+    raise SystemExit("Could not locate decoder privacy ABI declaration")
+web_source = web_source.replace(old_abi, new_abi, 1)
+old_guard = """    redact: JsValue,
+) -> Result<Uint8Array, JsValue> {
+    if !redact.is_undefined() && redact.as_bool() != Some(true) {"""
+new_guard = """    redact: bool,
+) -> Result<Uint8Array, JsValue> {
+    if !redact {"""
+if old_guard not in web_source:
+    raise SystemExit("Could not locate strict decoder privacy guard")
+web.write_text(web_source.replace(old_guard, new_guard, 1))
+
 parser = Path("../vrfkit/crates/vrfkit/src/vrfview.rs")
 parser_source = parser.read_text()
 parser_source = parser_source.replace(
