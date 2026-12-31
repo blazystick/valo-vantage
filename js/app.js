@@ -248,12 +248,12 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    const rounds=(bundle.rounds||[]).map(r=>({number:r.number,startSeconds:Number(r.start)/1000,endSeconds:Number(r.end)/1000,liveSeconds:Number(r.live)/1000||null,postSeconds:Number(r.post)/1000||null,attack:r.attack,winner:r.winner,result:r.result,firstKill:r.tactics?.firstKill?{timeSeconds:Number(r.tactics.firstKill.t)/1000,playerId:idFor(r.tactics.firstKill.p),targetPlayerId:idFor(r.tactics.firstKill.target)}:null,clutches:(r.tactics?.clutches||[]).map(c=>({playerId:idFor(c.p),againstPlayerId:idFor(c.against),timeSeconds:Number(c.t)/1000,won:c.won}))}));
    const roundDetails=(bundle.rounds||[]).map(r=>{
     const events=(bundle.events||[]).filter(e=>e.t>=r.start&&e.t<=r.end).map(e=>[(Number(e.t)-r.start)/1000,e.kind,idFor(e.p),idFor(e.target),e.weapon||null,e.site||e.at||null,e.outcome||null,(e.assists||[]).map(a=>[idFor(a.p),a.kind])]);
-    const rawStates=(bundle.states||[]).filter(s=>s.t>=r.start&&s.t<=r.end),stateStep=Math.max(1,Math.ceil(rawStates.length/20));
+    const rawStates=(bundle.states||[]).filter(s=>s.t>=r.start&&s.t<=r.end),stateStep=Math.max(1,Math.ceil(rawStates.length/10));
     const states=rawStates.filter((_,index)=>index%stateStep===0).map(s=>[(Number(s.t)-r.start)/1000,idFor(s.p),s.hp,s.armor,s.weapon,s.magazineAmmo,s.credits,s.ult,s.ultReady]);
     const positions=(bundle.tracks||[]).map(track=>{
      const source=track.samples||[],count=Math.floor(source.length/6),indices=[];
      for(let i=0;i<count;i++){const t=Number(source[i*6]);if(t>=r.start&&t<=r.end)indices.push(i);}
-     const step=Math.max(1,Math.ceil(indices.length/4)),samples=[];
+     const step=Math.max(1,Math.ceil(indices.length/3)),samples=[];
      for(let j=0;j<indices.length;j+=step){const i=indices[j];for(let k=0;k<6;k++)samples.push(k===0?(Number(source[i*6])-r.start)/1000:Number(source[i*6+k]));}
      return [idFor(track.p),samples];
     }).filter(track=>track[1].length);
