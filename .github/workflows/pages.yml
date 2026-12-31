@@ -161,8 +161,8 @@ jobs:
                   window.parent.postMessage({ type: 'vantage-vrf-player-select', playerId: id }, location.origin)
                 })
           """
-          class_hook = "    card.node.className = 'player' + (dead ? ' dead' : '') + (selected ? ' selected' : '')\\n"
-          class_insert = class_hook + "    if (card.node.dataset.vantageCoachSelected === 'true') card.node.classList.add('vantage-coach-selected')\\n"
+          class_hook = "    card.node.className = 'player' + (dead ? ' dead' : '') + (selected ? ' selected' : '')" + chr(10)
+          class_insert = class_hook + "    if (card.node.dataset.vantageCoachSelected === 'true') card.node.classList.add('vantage-coach-selected')" + chr(10)
           if class_hook not in source:
               raise SystemExit("Could not locate replay roster player class hook")
           source = source.replace(class_hook, class_insert, 1)
