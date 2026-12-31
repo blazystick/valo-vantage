@@ -235,6 +235,35 @@ jobs:
           terrain.write_text(source.replace(needle, insert, 1))
           roster = Path("third_party/vrfview/src/roster.ts")
           source = roster.read_text()
+          label_anchor = "    const label = info.name(id), dead = player.deadAt !== undefined, selected = follow === id"
+          if label_anchor not in source:
+              raise SystemExit("Could not locate the replay roster name label")
+          source = source.replace(label_anchor, "    this.installVantageNames()\\n    const label = (window as any).__vantageRiotNames?.[id] || info.name(id), dead = player.deadAt !== undefined, selected = follow === id", 1)
+          update_anchor = "  update(frame: Frame) {"
+          listener = """  private staticNamesInstalled = false
+
+            private installVantageNames() {
+              if (this.staticNamesInstalled) return
+              this.staticNamesInstalled = true
+              window.addEventListener('message', event => {
+                if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== 'vantage-vrf-player-names') return
+                const names = event.data.names
+                if (!names || typeof names !== 'object') return
+                ;(window as any).__vantageRiotNames = names
+                for (const card of document.querySelectorAll<HTMLElement>('.players .player[data-player]')) {
+                  const name = names[Number(card.dataset.player)]
+                  if (typeof name === 'string') {
+                    const label = card.querySelector('strong')
+                    if (label) label.textContent = name
+                  }
+                }
+              })
+            }
+
+          """
+          if update_anchor not in source:
+              raise SystemExit("Could not locate replay roster update method")
+          source = source.replace(update_anchor, listener + update_anchor, 1)
           needle = "      card.node.dataset.player = String(id)\n"
           insert = """      card.node.dataset.player = String(id)
                 if (window.parent !== window) card.node.addEventListener('contextmenu', event => {
