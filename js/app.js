@@ -250,14 +250,18 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  // VRF analysis creates a normal, persistent VANTAGE chat with the decoded replay as its context.
   window.VantageResolveVrfPlayerNames=async function(bundle){
    if(!supabaseClient||!currentAuthUser||!Array.isArray(bundle?.players))return {};
-   const players=bundle.players.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(player.puuid)).slice(0,20).map(player=>({id:Number(player.id),puuid:player.puuid}));
+   const sourcePlayers=bundle.players.slice(0,20);
+   const players=sourcePlayers.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(player.puuid)).map(player=>({id:Number(player.id),puuid:player.puuid}));
+   debugLog("info","vrf-player-names:lookup-start",{players:sourcePlayers.length,identifiable:players.length});
    if(!players.length)return {};
    try{
     const {data,error}=await supabaseClient.functions.invoke("valorant-player-names",{body:{players}});
     if(error)throw error;
-    return data?.names&&typeof data.names==="object"?data.names:{};
+    const names=data?.names&&typeof data.names==="object"?data.names:{};
+    debugLog("info","vrf-player-names:lookup-result",{checked:data?.checked??players.length,resolved:Object.keys(names).length,lookup:data?.lookup||null,providerError:data?.providerError||null});
+    return names;
    }catch(error){
-    debugLog("warn","vrf-player-names:lookup-failed",{message:error?.message||String(error)});
+    debugLog("warn","vrf-player-names:lookup-failed",{message:error?.message||String(error),players:players.length});
     return {};
    }
   };
