@@ -30,3 +30,5 @@ body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card,body.vrf-lab-mode 
 .vrf-file-picker button:hover{background:#c13a42;transform:translateY(-1px)}
 .vrf-file-picker small{color:#92959e;font-size:12px}
 .vrf-viewer-frame[hidden],.vrf-file-picker[hidden]{display:none!important}
+
+.vrf-lab-toolbar[hidden],.vrf-lab-status[hidden]{display:none!important}
