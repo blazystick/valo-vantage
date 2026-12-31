@@ -624,3 +624,13 @@ body.admin-panel-open #adminPanel .admin-head,body.admin-panel-open #adminPanel 
 .announcement-version-impact.impact-major{border-color:#b84c4c;color:#ffb6b6}
 .announcement-version-impact.impact-minor{border-color:#b28a35;color:#f4d58a}
 .announcement-version-impact.impact-patch{border-color:#5c7b69;color:#b9ddc7}
+
+
+/* Management is a standalone page: move the panel to body and hide every site surface. */
+body.admin-panel-open{overflow:hidden!important;background:#111213!important}
+body.admin-panel-open> :not(header):not(#adminPanel){display:none!important}
+body.admin-panel-open>header.topbar{position:fixed;inset:0 0 auto;z-index:1200}
+body.admin-panel-open>header.topbar .brand,body.admin-panel-open>header.topbar .language-label,body.admin-panel-open>header.topbar #languageSelect,body.admin-panel-open>header.topbar #accountWrap,body.admin-panel-open>header.topbar #logoutButton{display:none!important}
+body.admin-panel-open>header.topbar .top-actions{margin-left:auto}
+body.admin-panel-open>#adminPanel{display:block!important;position:fixed!important;inset:68px 0 0!important;z-index:1100!important;width:100%!important;height:calc(100dvh - 68px)!important;max-width:none!important;overflow:auto!important;margin:0!important;padding:24px clamp(16px,3vw,48px) 48px!important;border:0!important;border-radius:0!important;background:#111213!important}
+body.admin-panel-open>#adminPanel .admin-head,body.admin-panel-open>#adminPanel .admin-stats,body.admin-panel-open>#adminPanel .admin-view-tabs,body.admin-panel-open>#adminPanel .admin-table-card{max-width:1500px;margin-left:auto;margin-right:auto}
