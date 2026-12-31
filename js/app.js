@@ -249,19 +249,32 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
  }
  // VRF analysis creates a normal, persistent VANTAGE chat with the decoded replay as its context.
   window.VantageResolveVrfPlayerNames=async function(bundle){
-   if(!supabaseClient||!currentAuthUser||!Array.isArray(bundle?.players))return {};
-   const sourcePlayers=bundle.players.slice(0,20);
-   const players=sourcePlayers.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(player.puuid)).map(player=>({id:Number(player.id),puuid:player.puuid}));
-   debugLog("info","vrf-player-names:lookup-start",{players:sourcePlayers.length,identifiable:players.length});
-   if(!players.length)return {};
+   const sourcePlayers=Array.isArray(bundle?.players)?bundle.players.slice(0,20):[];
+   const roster=sourcePlayers.map(player=>({id:player?.id??null,agent:player?.agent??null,team:player?.team??null,puuid:player?.puuid??null,subject:player?.subject??null,keys:player&&typeof player==="object"?Object.keys(player):[]}));
+   debugLog("info","vrf-player-names:resolver-enter",{format:bundle?.format??null,players:sourcePlayers.length,hasSupabase:!!supabaseClient,authenticated:!!currentAuthUser,roster});
+   if(!supabaseClient||!currentAuthUser||!Array.isArray(bundle?.players)){
+    debugLog("warn","vrf-player-names:lookup-skipped",{reason:!supabaseClient?"supabase-client-missing":!currentAuthUser?"user-not-authenticated":"players-array-missing",players:sourcePlayers.length});
+    return {};
+   }
+   const players=sourcePlayers.filter(player=>typeof player?.puuid==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(player.puuid)).map(player=>({id:Number(player.id),puuid:player.puuid}));
+   debugLog("info","vrf-player-names:lookup-start",{rosterCount:sourcePlayers.length,identifiable:players.length,players});
+   if(!players.length){
+    debugLog("warn","vrf-player-names:no-puuid",{roster});
+    return {};
+   }
    try{
     const {data,error}=await supabaseClient.functions.invoke("valorant-player-names",{body:{players}});
-    if(error)throw error;
+    if(error){
+     let response=null;
+     try{response=await error.context?.clone?.().json();}catch{}
+     debugLog("error","vrf-player-names:invoke-error",{message:error.message||String(error),status:error.context?.status||null,response});
+     throw error;
+    }
     const names=data?.names&&typeof data.names==="object"?data.names:{};
-    debugLog("info","vrf-player-names:lookup-result",{checked:data?.checked??players.length,resolved:Object.keys(names).length,lookup:data?.lookup||null,providerError:data?.providerError||null});
+    debugLog("info","vrf-player-names:lookup-result",{checked:data?.checked??players.length,resolved:Object.keys(names).length,lookup:data?.lookup||null,providerError:data?.providerError||null,names});
     return names;
    }catch(error){
-    debugLog("warn","vrf-player-names:lookup-failed",{message:error?.message||String(error),players:players.length});
+    debugLog("error","vrf-player-names:lookup-failed",{...describeError(error),players});
     return {};
    }
   };
