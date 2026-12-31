@@ -238,7 +238,7 @@ jobs:
           label_anchor = "    const label = info.name(id), dead = player.deadAt !== undefined, selected = follow === id"
           if label_anchor not in source:
               raise SystemExit("Could not locate the replay roster name label")
-          source = source.replace(label_anchor, "    this.installVantageNames()\\n    const label = (window as any).__vantageRiotNames?.[id] || info.name(id), dead = player.deadAt !== undefined, selected = follow === id", 1)
+          source = source.replace(label_anchor, "    this.installVantageNames()\n    const label = (window as any).__vantageRiotNames?.[id] || info.name(id), dead = player.deadAt !== undefined, selected = follow === id", 1)
           update_anchor = "  update(frame: Frame) {"
           listener = """  private staticNamesInstalled = false
 
