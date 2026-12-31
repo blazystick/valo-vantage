@@ -294,6 +294,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    let completedRounds=0;
    const progress=$("#vrfLabStatus");
    if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"0/"+roundDetails.length+" round, en fazla 3 eşzamanlı istekle analiz ediliyor…":"Analyzing "+roundDetails.length+" rounds with up to 3 concurrent requests…";}
+   try{
    const maxConcurrentRounds=3;
    let nextRoundIndex=0;
    const analyzeNextRound=async()=>{while(true){
