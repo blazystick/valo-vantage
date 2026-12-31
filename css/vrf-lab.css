@@ -3,10 +3,9 @@
 .analysis-category-switch button{flex:1;min-height:42px;border:1px solid transparent;border-radius:6px;background:transparent;color:#a9abb2;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease}
 .analysis-category-switch button:hover{color:#fff;background:#24262b;border-color:#44474f;transform:translateY(-1px)}
 .analysis-category-switch button.is-active{background:#292b31;border-color:#454850;color:#fff}
-.vrf-lab-panel{display:none;margin:0 0 24px;padding:18px;border:1px solid #303238;border-radius:10px;background:#151619}
+.vrf-lab-panel{display:none}
 body.vrf-lab-mode .vrf-lab-panel{display:block}
-body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card{display:none!important}
-.vrf-lab-heading{margin:0 0 7px;color:#fff;font-size:20px;font-weight:650}
+body.vrf-lab-mode .upload-card:not(.vrf-lab-panel),body.vrf-lab-mode .review-card{display:none!important}
 .vrf-lab-description{margin:0 0 16px;color:#a6a8af;font-size:13px;line-height:1.6}
 .vrf-lab-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:12px;border:1px solid #303238;border-radius:8px;background:#111214}
 .vrf-lab-toolbar strong,.vrf-lab-toolbar small{display:block}
@@ -25,35 +24,6 @@ body.vrf-lab-mode .upload-card,body.vrf-lab-mode .review-card{display:none!impor
 .vrf-lab-footnote{margin:10px 0 0;color:#8f929a;font-size:11px;line-height:1.6}
 @media(max-width:760px){.vrf-lab-panel{padding:12px}.vrf-lab-toolbar{align-items:flex-start;flex-direction:column}.vrf-lab-record-actions{width:100%}.vrf-lab-record-actions button{flex:1}.vrf-viewer-frame{height:78vh;min-height:560px}}
 
-.vrf-file-picker{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px;border:1px dashed #454850;border-radius:8px;background:#111214}
-.vrf-file-picker button{min-height:42px;padding:0 18px;border:1px solid #a83238;border-radius:6px;background:#a83238;color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .16s ease,transform .16s ease}
-.vrf-file-picker button:hover{background:#c13a42;transform:translateY(-1px)}
-.vrf-file-picker small{color:#92959e;font-size:12px}
-.vrf-viewer-frame[hidden],.vrf-file-picker[hidden]{display:none!important}
-
-.vrf-lab-toolbar[hidden],.vrf-lab-status[hidden]{display:none!important}
-
-.vrf-file-picker{min-height:142px;justify-content:center;flex-direction:column;gap:8px;text-align:center;border:1px dashed #555a64;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
-.vrf-file-picker.is-dragover{border-color:#d64b52;background:#241719;box-shadow:inset 0 0 0 1px rgba(214,75,82,.22)}
-.vrf-file-picker .vrf-drop-title{color:#e6e7e9;font-size:14px;font-weight:600}
-.vrf-file-picker small{font-size:12px}
-.vrf-selected-file{max-width:100%;overflow-wrap:anywhere;color:#c7c9ce;font-size:12px}
-
-.vrf-file-picker[hidden]{display:none!important}
-
-/* Match the plain, sharp-edged video-analysis interface. */
-.analysis-category-switch,.vrf-lab-panel,.vrf-lab-toolbar,.vrf-file-picker,.vrf-viewer-frame,.vrf-analysis-result,
-.analysis-category-switch button,.vrf-lab-record-actions button,.vrf-file-picker button{border-radius:0!important;box-shadow:none!important;transition:none!important}
-.vrf-lab-panel{padding:14px;background:#111214}
-.analysis-category-switch{padding:0;border:0;border-bottom:1px solid #303238;background:transparent}
-.analysis-category-switch button{border-bottom:2px solid transparent}
-.analysis-category-switch button:hover{transform:none}
-.vrf-file-picker{min-height:76px;padding:12px;border-style:dashed;background:#111214}
-.vrf-file-picker button:hover,.vrf-lab-record-actions button:hover:not(:disabled){transform:none}
-.vrf-viewer-frame{border:0;background:#101112}
-.vrf-lab-toolbar{border-left:0;border-right:0;border-top:0;padding:10px 0;background:transparent}
-.vrf-analysis-result{border:0;border-top:1px solid #303238;padding:12px 0;background:transparent}
-body.vrf-lab-mode .vrf-lab-panel{border:0}
 @media(max-width:760px){.vrf-lab-panel{padding:10px}}
 
 
@@ -181,13 +151,6 @@ h1 span{color:#dedede!important}
 .panel input[type=checkbox]:checked::before{background:#222!important}
 #tip,#toast{border-color:#444!important}
 a{color:#ddd!important}
-.player.vantage-coach-selected,.players .player.vantage-coach-selected{
-  border:2px solid #eee!important;outline:1px solid #eee!important;outline-offset:1px!important;
-  background:#303233!important;box-shadow:none!important;filter:none!important;transform:none!important
-}
-.players .player.vantage-coach-selected::after{
-  border-radius:0!important;background:#eee!important;color:#111!important;box-shadow:none!important
-}
 
 /* Make coaching labels and key feedback unmistakably bold in the shared chat. */
 body.vrf-lab-mode .coach-message strong{font-weight:850!important;color:#fff!important}
@@ -200,3 +163,11 @@ body.vrf-lab-mode .rich-message li{display:list-item;margin:7px 0 11px;line-heig
 body.vrf-lab-mode .rich-message h3{margin-top:22px;margin-bottom:10px}
 body.vrf-lab-mode .rich-message h4{margin-top:16px;margin-bottom:7px}
 body.vrf-lab-mode .rich-message ul{padding-left:22px;margin:8px 0 16px}
+
+.vrf-lab-panel .upload-zone{min-height:210px}
+.vrf-lab-panel .upload-zone.is-dragover{border-color:var(--red);background:#1c181a}
+.vrf-lab-panel .file-row{display:flex}
+.vrf-lab-panel .file-row[hidden],.vrf-lab-panel .vrf-viewer-frame[hidden]{display:none!important}
+.vrf-lab-panel .vrf-viewer-frame{margin-top:16px}
+.vrf-lab-panel>.analyze-button{margin-top:16px}
+.vrf-lab-panel .setup-note{margin-top:9px}
