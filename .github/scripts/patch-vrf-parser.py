@@ -11,31 +11,7 @@ player_model_new = """    pub agent: Option<&'static str>,
 if player_model not in model_source:
     raise SystemExit("Could not locate the redacted VRF player model")
 model_source = model_source.replace(player_model, player_model_new, 1)
-model_source = model_source.replace("redacted: true,", "redacted: false,", 1)
 model.write_text(model_source)
-
-# Keep the decoder's privacy opt-in strict, but use a typed bool across the
-# wasm-bindgen ABI so the explicit boolean passed by decode.ts is accepted.
-web = Path("../vrfkit/crates/vrfkit-wasm/src/web.rs")
-web_source = web.read_text()
-old_abi = """export function convert_vrf_to_vrfview_json(
-    fileBytes: number, readAt: ReadAt, progress: Progress, redact?: true
-): Uint8Array;"""
-new_abi = """export function convert_vrf_to_vrfview_json(
-    fileBytes: number, readAt: ReadAt, progress: Progress, redact: true
-): Uint8Array;"""
-if old_abi not in web_source:
-    raise SystemExit("Could not locate decoder privacy ABI declaration")
-web_source = web_source.replace(old_abi, new_abi, 1)
-old_guard = """    redact: JsValue,
-) -> Result<Uint8Array, JsValue> {
-    if !redact.is_undefined() && redact.as_bool() != Some(true) {"""
-new_guard = """    redact: bool,
-) -> Result<Uint8Array, JsValue> {
-    if !redact {"""
-if old_guard not in web_source:
-    raise SystemExit("Could not locate strict decoder privacy guard")
-web.write_text(web_source.replace(old_guard, new_guard, 1))
 
 parser = Path("../vrfkit/crates/vrfkit/src/vrfview.rs")
 parser_source = parser.read_text()
@@ -57,6 +33,35 @@ player_row_new = """                id,
 if player_row not in parser_source:
     raise SystemExit("Could not locate validated player subject projection")
 parser.write_text(parser_source.replace(player_row, player_row_new, 1))
+
+# Permit exactly one validated UUID field in the browser's strict direct-import schema.
+import json
+policy_path = Path("scripts/browser-policy.json")
+policy = json.loads(policy_path.read_text())
+if "puuid" not in policy["keys"]["player"]:
+    policy["keys"]["player"].append("puuid")
+policy_path.write_text(json.dumps(policy, indent=2) + "\n")
+
+model_types = Path("src/model.ts")
+types_source = model_types.read_text()
+types_anchor = "  agent: string | null\n  role?: string"
+types_replacement = "  agent: string | null\n  puuid?: string\n  role?: string"
+if types_anchor not in types_source:
+    raise SystemExit("Could not locate browser Player type")
+types_source = types_source.replace(types_anchor, types_replacement, 1)
+validation_anchor = "(player.agent === null || label(player.agent)) && (player.role === undefined || label(player.role)), 'player fields')"
+validation_replacement = "(player.agent === null || label(player.agent)) &&\n      (player.puuid === undefined || typeof player.puuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(player.puuid)) &&\n      (player.role === undefined || label(player.role)), 'player fields')"
+if validation_anchor not in types_source:
+    raise SystemExit("Could not locate browser player validation")
+model_types.write_text(types_source.replace(validation_anchor, validation_replacement, 1))
+
+validator = Path("src/wasm-drop/validate.ts")
+validator_source = validator.read_text()
+privacy_anchor = "(player.agent === null || policy.agents.includes(player.agent)))"
+privacy_replacement = "(player.agent === null || policy.agents.includes(player.agent)) &&\n      (player.puuid === undefined || typeof player.puuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(player.puuid)))"
+if privacy_anchor not in validator_source:
+    raise SystemExit("Could not locate strict player privacy validation")
+validator.write_text(validator_source.replace(privacy_anchor, privacy_replacement, 1))
 
 path = Path("src/main.ts")
 source = path.read_text()
