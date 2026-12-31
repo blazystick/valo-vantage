@@ -115,8 +115,10 @@
     <p class="vrf-lab-description" id="vrfLabDescription">.vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.</p>
     <div class="vrf-file-picker" id="vrfFilePicker">
       <input type="file" id="vrfFileInput" accept=".vrf,application/octet-stream" hidden>
-      <button type="button" id="vrfChooseFileButton">.vrf dosyası seç</button>
-      <small>Önce maç tekrar dosyanı seç. Görüntüleyici dosya seçildikten sonra açılır.</small>
+      <button type="button" id="vrfChooseFileButton">Dosya seç</button>
+      <strong class="vrf-drop-title">veya dosyayı buraya sürükle</strong>
+      <small>VALORANT .vrf maç tekrarı · En fazla 64 MB</small>
+      <span id="vrfSelectedFile" class="vrf-selected-file" hidden></span>
     </div>
     <div class="vrf-lab-toolbar" id="vrfLabToolbar" hidden>
       <div><strong>Maç tekrarı</strong><small>Çözümlenen maç verisini incele veya kaydet.</small></div>
@@ -132,7 +134,7 @@
       <h3>Maç analizi</h3>
       <div id="vrfAnalysisText"></div>
     </section>
-    <p class="vrf-lab-footnote">VRF verileri Gemini tarafından değerlendirilir. Görüntüleyici 2D taktik tekrar sunar; 3D oyun videosu değildir.</p>
+    <p class="vrf-lab-footnote">Maç verileri dosyanın içinden okunur. Tekrar görüntüsü 2D taktik haritadır; oyun içi video değildir.</p>
   </section>
 
   <section class="admin-panel" id="adminPanel" hidden>
