@@ -14,14 +14,10 @@
   const stopButton = $("#vrfVideoStop");
   const resultBox = $("#vrfAnalysisResult");
   const resultText = $("#vrfAnalysisText");
-  const playerSelect = $("#vrfPlayerSelect");
-  const playerList = $("#vrfPlayerList");
-  const playerSelectTitle = $("#vrfPlayerSelectTitle");
-  const playerSelectHint = $("#vrfPlayerSelectHint");
   if (!categorySwitch || !frame || !status || !analyzeButton || !startButton || !stopButton || !fileInput || !chooseFileButton || !toolbar) return;
   const strings = {
-    tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",description:".vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.",analyze:"Analizi başlat",analyzing:"Maç verileri inceleniyor…",selectPlayer:"Analizden önce listeden kendi oyuncunu seçmelisin.",selected:"Seçilen oyuncu",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
-    en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",description:"Open your .vrf file. Start the analysis after the match data has been decoded.",analyze:"Start analysis",analyzing:"Reviewing match data…",selectPlayer:"Select your player from the roster before starting the analysis.",selected:"Selected player",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
+    tr:{video:"Video analizi",vrf:"VRF analizi",title:"VRF maç analizi",description:".vrf dosyanı aç. Maç verileri çözümlendikten sonra analizi başlat.",analyze:"Analizi başlat",analyzing:"Maç verileri inceleniyor…",selectPlayer:"Önce VRF View ekranında sol veya sağdaki oyuncu kartına sağ tıkla. Seçilen kart kırmızı çerçeveyle belirginleşir.",selected:"Seçilen oyuncu",ready:"VRF dosyası çözümlendi. Analizi başlatabilirsin.",loading:"Görüntüleyici yükleniyor…",record:"Video kaydını başlat",stop:"Kaydı bitir ve indir",recording:"Kayıt sürüyor. Oynatma tamamlanınca kaydı bitir.",saved:"Video kaydı indirildi.",notReady:"Önce görüntüleyicide bir .vrf dosyası aç.",failed:"Analiz başlatılamadı.",noBridge:"Analiz bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.",unsupported:"Bu tarayıcı video kaydını desteklemiyor."},
+    en:{video:"Video analysis",vrf:"VRF analysis",title:"VRF match analysis",description:"Open your .vrf file. Start the analysis after the match data has been decoded.",analyze:"Start analysis",analyzing:"Reviewing match data…",selectPlayer:"Right-click your player card on either side of VRF View first. The selected card will be highlighted in red.",selected:"Selected player",ready:"VRF file decoded. You can start the analysis.",loading:"Loading replay viewer…",record:"Start video recording",stop:"Stop and download",recording:"Recording. Stop the recording when playback is finished.",saved:"Video recording downloaded.",notReady:"Open a .vrf file in the viewer first.",failed:"Could not start the analysis.",noBridge:"The analysis connection is not ready. Refresh and try again.",unsupported:"This browser does not support video recording."}
   };
   let language="en",loaded=false,bundle=null,selectedPlayerId=null,recorder=null,chunks=[],stream=null,outputCanvas=null,outputContext=null,animationFrame=0,pendingFile=null;
   function setLanguage(value){
@@ -30,8 +26,6 @@
     $('[data-category="vrf"]',categorySwitch).textContent=t.vrf;
     $("#vrfLabTitle").textContent=t.title;$("#vrfLabDescription").textContent=t.description;
     analyzeButton.textContent=t.analyze;startButton.textContent=t.record;stopButton.textContent=t.stop;
-    if(playerSelectTitle)playerSelectTitle.textContent=language==="tr"?"Bu maçta hangi oyuncusun?":"Which player are you in this match?";
-    if(playerSelectHint)playerSelectHint.textContent=language==="tr"?"Analize devam etmek için listeden kendi ajanını seç.":"Select your agent from the roster to continue.";
     if(!recorder||recorder.state!=="recording")status.textContent=loaded?(bundle?t.ready:t.notReady):t.loading;
   }
   function loadViewer(){if(frame.getAttribute("src"))return;frame.src=new URL("vrf-viewer/index.html?assets=off&lang="+language,document.baseURI).href;status.hidden=false;status.textContent=strings[language].loading;}
@@ -48,7 +42,7 @@
     if(!file)return;
     if(!/\.vrf$/i.test(file.name)){status.hidden=false;status.textContent=language==="tr"?"Lütfen .vrf uzantılı bir dosya seç.":"Choose a .vrf replay file.";return;}
     if(!file.size||file.size>64*1024*1024){status.hidden=false;status.textContent=language==="tr"?"Dosya boş veya 64 MB sınırını aşıyor.":"The file is empty or larger than 64 MB.";return;}
-    pendingFile=file;bundle=null;selectedPlayerId=null;analyzeButton.disabled=true;toolbar.hidden=true;frame.hidden=false;if(playerSelect)playerSelect.hidden=true;if(playerList)playerList.replaceChildren();
+    pendingFile=file;bundle=null;selectedPlayerId=null;analyzeButton.disabled=true;toolbar.hidden=true;frame.hidden=false;
     if(selectedFileLabel){selectedFileLabel.hidden=false;selectedFileLabel.textContent=file.name+" · "+(file.size/1024/1024).toFixed(1)+" MB";}
     status.hidden=false;status.textContent=strings[language].loading;
     loadViewer();
@@ -95,10 +89,9 @@
   });
   frame.addEventListener("error",()=>{status.textContent=strings[language].notReady;});
   function renderPlayerSelection(){
-    if(playerSelect)playerSelect.hidden=true;
-    if(playerList)playerList.replaceChildren();
     selectedPlayerId=null;
     analyzeButton.disabled=!(bundle?.players?.length);
+    toolbar.hidden=true;
   }
   window.addEventListener("message",event=>{
     if(event.source!==frame.contentWindow||event.origin!==location.origin)return;
@@ -112,6 +105,7 @@
       const doc=frame.contentDocument;
       doc?.querySelectorAll(".players .player").forEach(card=>{
         const active=Number(card.dataset.player)===sourceId;
+        card.dataset.vantageCoachSelected=String(active);
         card.classList.toggle("vantage-coach-selected",active);
         card.setAttribute("aria-pressed",String(active));
       });
@@ -119,11 +113,11 @@
       const agentNames={Clay:"Raze",Vampire:"Reyna",Stealth:"Yoru",Grenadier:"KAY/O",Paprika:"Iso",Wushu:"Jett",Smonk:"Clove"};
       const agent=agentNames[player.agent]||"Ajan bilinmiyor";
       status.hidden=false;
-      status.textContent=(language==="tr"?"Seçilen oyuncu: ":"Selected player: ")+agent+" · ID "+selectedPlayerId;
+      status.textContent=(language==="tr"?"Seçildi: ":"Selected: ")+agent+" · ID "+selectedPlayerId;
       return;
     }
     if(event.data?.type!=="vantage-vrf-replay"||!event.data.bundle)return;
-    bundle=event.data.bundle;renderPlayerSelection();startButton.disabled=false;toolbar.hidden=false;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
+    bundle=event.data.bundle;renderPlayerSelection();startButton.disabled=false;toolbar.hidden=true;status.hidden=false;status.textContent=strings[language].ready;if(resultBox)resultBox.hidden=true;
   });
   document.addEventListener("dragover",event=>{
     if(document.body.classList.contains("vrf-lab-mode")&&event.dataTransfer?.types?.includes("Files"))event.preventDefault();
