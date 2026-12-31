@@ -215,6 +215,18 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
      response=await supabaseClient.functions.invoke("ai-coach",{body:payload});
      if(stopped||activeAnalysisController?.signal.aborted)throw new DOMException("Cancelled","AbortError");
+     if(response.error?.context?.status===429){
+      let quotaBody=null;try{quotaBody=await response.error.context.clone().json();}catch{}
+      if(quotaBody?.code==="AI_MINUTE_QUOTA_EXCEEDED"){
+       const quotaRetry=Number(quotaBody.retryAfterSeconds)||60;
+       debugLog("warn","edge:quota-wait",{action,retryAfterSeconds:quotaRetry,attempt:attempt+1});
+       const statusNode=$("#vrfLabStatus");
+       if(statusNode&&payload?.analysis?.vrfReplay)statusNode.textContent=lang==="tr"?"Gemini kotası dolu. "+quotaRetry+" saniye bekleniyor; analiz otomatik devam edecek…":"Gemini quota reached. Waiting "+quotaRetry+" seconds; analysis will resume automatically…";
+       await new Promise(resolve=>setTimeout(resolve,(quotaRetry+3)*1000));
+       attempt--;
+       continue;
+      }
+     }
      if(response.data?.status!=="processing")return response;
      debugLog("info","edge:wait",{action,attempt:attempt+1});
      await new Promise(resolve=>setTimeout(resolve,2000));
