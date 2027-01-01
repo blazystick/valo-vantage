@@ -1320,8 +1320,10 @@ old_player_name = "<strong>${esc(agent !== '—' ? agent : label)}</strong>"
 new_player_name = """<strong class="player-name"><span class="riot-name">${esc(label)}</span>${tag ? '<span class="riot-tag">#' + esc(tag) + '</span>' : ''}</strong>"""
 if old_player_name in roster_src:
     roster_src = roster_src.replace(old_player_name, new_player_name, 1)
+elif "<strong>${esc(label)}</strong>" in roster_src:
+    roster_src = roster_src.replace("<strong>${esc(label)}</strong>", new_player_name, 1)
 elif 'class="player-name"' not in roster_src:
-    raise SystemExit("Could not replace the agent-only player label")
+    raise SystemExit("Could not replace the final player label")
 roster.write_text(roster_src)
 
 # The kill marker uses replay-relative time. Define elapsed inside kill() so
