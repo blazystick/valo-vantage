@@ -899,7 +899,7 @@ marker_src = markers.read_text()
 old = """        disc(ctx, hit, 11, '#141820', color(victim), 1.7)
         text(ctx, '×', ...hit, 17, '#ffede5')
         sideCue(ctx, victim, [hit[0] + 8, hit[1] - 8], 4)"""
-new = """        const pulse = board.reduceMotion ? 0 : (elapsed % 760) / 760
+new = """        const pulse = board.reduceMotion ? 0 : ((frame.t - event.t) % 760) / 760
         if (pulse > 0) {
           ctx.save()
           ctx.globalAlpha = (1 - pulse) * .42
