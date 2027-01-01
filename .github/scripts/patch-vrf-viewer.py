@@ -313,5 +313,47 @@ ui_patch = ui_patch.replace(
     "</style>",
     'html[lang="tr"] #language [lang="tr"],html[lang="en"] #language [lang="en"]{color:var(--text);font-weight:800}#language span{color:var(--subtle)}\\n</style>'
 )
+animation_css = r"""
+/* VANTAGE MOTION SYSTEM — lively match broadcast, never an AI dashboard. */
+@keyframes v-enter{from{opacity:0;transform:translateY(9px) scale(.985);filter:blur(3px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes v-drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes v-pulse{0%,100%{box-shadow:0 0 0 rgba(255,70,85,0)}50%{box-shadow:0 0 18px rgba(255,70,85,.18)}}
+@keyframes v-blue-pulse{0%,100%{box-shadow:0 0 0 rgba(86,180,239,0)}50%{box-shadow:0 0 16px rgba(86,180,239,.16)}}
+@keyframes v-scan{0%{background-position:0 -120%}100%{background-position:0 220%}}
+@keyframes v-glint{0%{background-position:180% 0}100%{background-position:-180% 0}}
+@keyframes v-track{0%,100%{filter:brightness(.9)}50%{filter:brightness(1.35)}}
+@keyframes v-spin{to{transform:rotate(360deg)}}
+@keyframes v-number{0%,100%{text-shadow:0 0 0 transparent}50%{text-shadow:0 0 12px currentColor}}
+*,*::before,*::after{transition:color .22s ease,background-color .22s ease,border-color .22s ease,opacity .22s ease,filter .22s ease,box-shadow .22s ease,transform .22s ease!important;scroll-behavior:smooth!important}
+body>*{animation:v-enter .65s cubic-bezier(.2,.75,.25,1) both}
+.match,.rounds,footer,.team-title{position:relative;overflow:hidden}
+.match::after,.rounds::after,footer::after,.team-title::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 0%,rgba(255,255,255,.035) 48%,transparent 100%);background-size:100% 220%;animation:v-scan 7s linear infinite}
+.identity h1{animation:v-drift 4s ease-in-out infinite}
+.score b{animation:v-number 2.8s ease-in-out infinite}
+.team.defend .team-title{animation:v-blue-pulse 4s ease-in-out infinite}
+.team.attack .team-title{animation:v-pulse 4s ease-in-out infinite}
+.player{animation:v-enter .55s both,v-drift 5s ease-in-out infinite;animation-delay:calc(var(--v-i,0)*65ms),calc(var(--v-i,0)*65ms)}
+.team.defend .player{animation-name:v-enter,v-blue-pulse}
+.team.attack .player{animation-name:v-enter,v-pulse}
+.player:nth-child(1){--v-i:1}.player:nth-child(2){--v-i:2}.player:nth-child(3){--v-i:3}.player:nth-child(4){--v-i:4}.player:nth-child(5){--v-i:5}
+.player-top strong{color:#f2f6fb;text-shadow:0 0 10px rgba(255,255,255,.12);animation:v-number 4s ease-in-out infinite}
+.player-top .agent{color:#f0bd67!important;font-weight:750;letter-spacing:.035em;text-transform:uppercase}
+.player-top .agent img{filter:drop-shadow(0 0 5px rgba(240,189,103,.4))}
+.credits{color:#8be0b1!important;font-weight:800;font-variant-numeric:tabular-nums}
+.credits::before{content:"◈";display:inline-block;margin-right:4px;color:#f3c969;font-size:12px;text-shadow:0 0 8px rgba(243,201,105,.5);animation:v-drift 2.8s ease-in-out infinite}
+.hp i{animation:v-track 2.4s ease-in-out infinite}
+#stage{animation:v-blue-pulse 5s ease-in-out infinite}
+#board{animation:v-track 8s ease-in-out infinite}
+#transport button,.dock button,.rounds #strip button,#speeds{position:relative;overflow:hidden;animation:v-drift 3.5s ease-in-out infinite}
+#transport button:hover,.dock button:hover,.rounds #strip button:hover{transform:translateY(-3px) scale(1.04)!important;filter:brightness(1.3);box-shadow:0 7px 22px rgba(255,70,85,.18)!important}
+#vantage-kill-feed{animation:v-pulse 2.4s ease-in-out infinite}
+#draw{animation:v-blue-pulse 3s ease-in-out infinite}
+#scrubber,#seek{animation:v-track 3s ease-in-out infinite}
+#scrubber canvas{filter:drop-shadow(0 0 4px rgba(86,180,239,.18))}
+#inspector:not([hidden]){animation:v-enter .35s ease both}
+button:active{transform:scale(.96)!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+"""
+ui_patch = ui_patch.replace("</style>", animation_css + "\n</style>", 1)
 html = html.replace("</head>", ui_patch + "\n</head>", 1)
 viewer_html.write_text(html)
