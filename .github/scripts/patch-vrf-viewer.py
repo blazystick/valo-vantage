@@ -1790,7 +1790,7 @@ const vantageDrawObserver = new ResizeObserver(vantageDrawPublishRect)
 vantageDrawObserver.observe(drawControl)
 window.addEventListener('resize', vantageDrawPublishRect, { passive: true })
 requestAnimationFrame(vantageDrawPublishRect)"""
-src = src.slice(0, start) + rebuilt + src.slice(end)
+src = src[:start] + rebuilt + src[end:]
 main.write_text(src)
 
 # Give the parent page an exact hit target for the Draw button inside the iframe.
