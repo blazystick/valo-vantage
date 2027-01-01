@@ -1546,3 +1546,41 @@ precision_style = r"""
 html = re.sub(r'<style id="vantage-precision-identity-motion">.*?</style>', '', html, count=1, flags=re.S)
 html = html.replace("</head>", precision_style + "\n</head>", 1)
 viewer_html.write_text(html)
+
+
+# VANTAGE_RIOT_TAG_LATE_RESOLVE_20270102
+# The upstream polish pass restores a simple <strong> after our first pass;
+# reapply the split name/tag markup to the final source and preserve it when
+# Riot ID resolution arrives asynchronously after the roster was first drawn.
+roster = Path("third_party/vrfview/src/roster.ts")
+roster_src = roster.read_text()
+if 'class="player-name"' not in roster_src:
+    old_markup = "<strong>\${esc(label)}</strong>"
+    new_markup = """<strong class="player-name"><span class="riot-name">\${esc(label)}</span>\${tag ? '<span class="riot-tag">#' + esc(tag) + '</span>' : ''}</strong>"""
+    if old_markup not in roster_src:
+        raise SystemExit("Could not locate the final player-name markup")
+    roster_src = roster_src.replace(old_markup, new_markup, 1)
+
+old_late_update = """          const label = card.querySelector('strong')
+          if (label) label.textContent = name"""
+new_late_update = """          const label = card.querySelector<HTMLElement>('.player-name')
+          if (label) {
+            const separator = name.lastIndexOf('#')
+            const displayName = separator > 0 ? name.slice(0, separator) : name
+            const displayTag = separator > 0 ? name.slice(separator + 1) : ''
+            const namePart = document.createElement('span')
+            namePart.className = 'riot-name'
+            namePart.textContent = displayName
+            label.replaceChildren(namePart)
+            if (displayTag) {
+              const tagPart = document.createElement('span')
+              tagPart.className = 'riot-tag'
+              tagPart.textContent = '#' + displayTag
+              label.append(tagPart)
+            }
+          }"""
+if old_late_update in roster_src:
+    roster_src = roster_src.replace(old_late_update, new_late_update, 1)
+elif "label.replaceChildren(namePart)" not in roster_src:
+    raise SystemExit("Could not preserve name/tag styling after Riot ID resolution")
+roster.write_text(roster_src)
