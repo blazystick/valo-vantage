@@ -1113,3 +1113,104 @@ a { color:#aaa !important; }
 html = re.sub(r'<style id="vantage-complete-black-theme">.*?</style>', '', html, count=1, flags=re.S)
 html = html.replace("</head>", black_skin + "\n</head>", 1)
 viewer_html.write_text(html)
+
+
+# VANTAGE_DRAW_BUTTON_AND_SINGLE_ROUND_LINE_20270102
+# Bind Draw directly on the button in capture phase. The old onclick path was
+# vulnerable to the embedded viewer's delegated UI handlers and focus routing.
+main = Path("third_party/vrfview/src/main.ts")
+main_src = main.read_text()
+main_src = main_src.replace(
+    "button('draw').onclick = () => drawing(el('tools').hidden, true)",
+    """button('draw').onclick = null
+button('draw').addEventListener('click', event => {
+  event.preventDefault()
+  const tools = el('tools')
+  drawing(tools.hidden, true)
+}, true)""",
+    1
+)
+if "const tools = el('tools')\n  drawing(tools.hidden, true)" not in main_src:
+    raise SystemExit("Could not install the direct Draw button handler")
+main.write_text(main_src)
+
+# Keep exactly one winner stripe: the lower stripe only.
+viewer_html = Path("third_party/vrfview/web/index.html")
+html = viewer_html.read_text()
+html = html.replace(
+    '#strip button.round::before,#strip button.round::after {',
+    '#strip button.round::after {'
+)
+html = re.sub(r'#strip button.round::before \{[^}]*\}\n?', '', html)
+html = html.replace(
+    '#strip button.round[data-winner="Blue"]::before,\n#strip button.round[data-winner="Blue"]::after {',
+    '#strip button.round[data-winner="Blue"]::after {'
+)
+html = html.replace(
+    '#strip button.round[data-winner="Red"]::before,\n#strip button.round[data-winner="Red"]::after {',
+    '#strip button.round[data-winner="Red"]::after {'
+)
+viewer_html.write_text(html)
+
+# Add a replay-time impact pulse to each kill marker on the actual map canvas.
+markers = Path("third_party/vrfview/src/markers.ts")
+marker_src = markers.read_text()
+old = """        disc(ctx, hit, 11, '#141820', color(victim), 1.7)
+        text(ctx, '×', ...hit, 17, '#ffede5')
+        sideCue(ctx, victim, [hit[0] + 8, hit[1] - 8], 4)"""
+new = """        if (!board.reduceMotion) {
+          const pulse = (elapsed % 900) / 900
+          ctx.save()
+          ctx.globalAlpha = (1 - pulse) * .48
+          ring(ctx, hit, 12 + pulse * 24, 1, '#f4f4f4', 1.5)
+          ctx.restore()
+        }
+        disc(ctx, hit, 11, '#111', color(victim), 1.7)
+        text(ctx, '×', ...hit, 17, '#fff')
+        sideCue(ctx, victim, [hit[0] + 8, hit[1] - 8], 4)"""
+if old in marker_src:
+    marker_src = marker_src.replace(old, new, 1)
+elif "const pulse = board.reduceMotion ? 0 : ((frame.t - event.t) % 760) / 760" in marker_src:
+    marker_src = marker_src.replace(
+        "const pulse = board.reduceMotion ? 0 : ((frame.t - event.t) % 760) / 760",
+        "const pulse = board.reduceMotion ? 0 : (elapsed % 900) / 900",
+        1
+    ).replace("12 + pulse * 17", "12 + pulse * 24", 1)
+else:
+    raise SystemExit("Could not locate kill marker block for map animation")
+markers.write_text(marker_src)
+
+# Add subtle motion to map overlays and player/ability markers without animating
+# the map texture itself, keeping the tactical view readable.
+styles = Path("third_party/vrfview/web/style.css")
+css = styles.read_text()
+css += """
+/* VANTAGE tactical motion: layered, restrained and tied to replay state. */
+#board { transform:translateZ(0); }
+#stage { position:relative; isolation:isolate; }
+#stage::after {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:2;
+  border:1px solid #ffffff08;
+  box-shadow:inset 0 0 42px #0005;
+}
+#tools button, .dock button, #transport button, #strip button.round {
+  transition:background-color .18s ease,border-color .18s ease,
+    color .18s ease,transform .18s cubic-bezier(.2,.8,.2,1),
+    box-shadow .18s ease !important;
+}
+#tools button:active, .dock button:active, #transport button:active {
+  transform:scale(.96) !important;
+}
+#strip button.round.current {
+  animation:vantage-round-focus .38s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes vantage-round-focus {
+  0% { transform:translateY(3px); filter:brightness(.72); }
+  100% { transform:translateY(0); filter:brightness(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #tools button,.dock button,#transport button,#strip button.round { transition:none!important; }
+  #strip button.round.current { animation:none!important; }
+}
+"""
+styles.write_text(css)
