@@ -357,7 +357,7 @@ Deno.serve(async (req) => {
           return json({ code: "AI_DAILY_QUOTA_EXCEEDED", error: language === "Turkish" ? "VANTAGE'ın günlük AI analiz kotası doldu. Kota yenilendiğinde tekrar deneyebilirsin." : "VANTAGE's daily AI analysis quota has been reached. Please try again when it resets." }, 429);
         }
         if (response?.status === 429) {
-          return json({ code: "AI_QUOTA_OR_CAPACITY_EXCEEDED", error: language === "Turkish" ? "VANTAGE'ın AI kullanım kapasitesi şu anda dolu. Lütfen biraz sonra tekrar dene." : "VANTAGE's AI capacity is currently exhausted. Please try again shortly." }, 429);
+          return json({ code: "AI_GEMINI_RATE_LIMITED", model: selectedModel, httpStatus: 429, error: language === "Turkish" ? "Google Gemini şu anda kullanılabilir modellerde istek sınırına takılıyor. Bu, VANTAGE'ın kendi kullanıcı limitinin dolduğu anlamına gelmez. Biraz sonra tekrar dene." : "Google Gemini is rate-limiting the available models. This does not mean VANTAGE's own user limit has been reached. Please try again shortly." }, 429);
         }
         return json({ code: diagnostic.code, model: diagnostic.model, httpStatus: diagnostic.httpStatus, elapsedMs: diagnostic.elapsedMs, error: "Gemini modellerinin hiçbiri şu anda yanıt vermedi. Son denenen model: " + selectedModel + ". HTTP " + (response?.status || "NETWORK") + ": " + (lastError || "Bilinmeyen hata") + ". Biraz sonra tekrar deneyin." }, 502);
       }
