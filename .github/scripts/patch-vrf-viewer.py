@@ -652,3 +652,106 @@ trim_html = trim_html.replace("</head>", """
 </head>
 """, 1)
 viewer_html.write_text(trim_html)
+
+
+# VANTAGE_FINAL_ROUND_DRAW_FIX_20270101
+# Remove the stray literal backslash-n left by the previous HTML injection.
+viewer_html = Path("third_party/vrfview/web/index.html")
+final_ui_html = viewer_html.read_text()
+final_ui_html = final_ui_html.replace("\\n</body>", "</body>")
+final_ui_html = final_ui_html.replace("\\n</html>", "</html>")
+
+final_controls_css = r"""
+<style id="vantage-final-round-draw">
+/* Keep the round rail clickable and centered; only the numbered rounds remain. */
+.rounds { display:flex!important; align-items:center!important; justify-content:center!important; gap:0!important; position:relative!important; z-index:140!important; }
+.rounds > strong, #previous, #next, #round-buy, #round-trades { display:none!important; }
+.rounds #strip { flex:0 1 auto!important; width:max-content!important; max-width:100%!important; min-width:0!important; margin:0 auto!important; display:flex!important; align-items:center!important; justify-content:center!important; gap:6px!important; overflow-x:auto!important; overflow-y:hidden!important; pointer-events:auto!important; position:relative!important; z-index:141!important; }
+.rounds #strip button[data-round] { position:relative!important; z-index:142!important; pointer-events:auto!important; cursor:pointer!important; flex:0 0 auto!important; }
+.rounds #strip span { flex:0 0 1px!important; }
+#round-tip { pointer-events:none!important; }
+#round-number, #phase, #clock, .clock { display:none!important; }
+#attack-count, #defend-count, #attack-alive, #defend-alive,
+.team-title > span { display:none!important; }
+.team-title { justify-content:center!important; text-align:center!important; }
+.team-title h2 { width:100%!important; margin:0!important; text-align:center!important; }
+.scoreboard { justify-content:center!important; }
+.scoreboard .clock { display:none!important; }
+/* The upstream .floating display rule must never override the native hidden state. */
+[hidden] { display:none!important; }
+#tools[hidden] { display:none!important; }
+#tools:not([hidden]) {
+  display:flex!important; flex-direction:column!important; align-items:stretch!important;
+  position:fixed!important; z-index:10050!important; right:20px!important; bottom:150px!important;
+  width:min(260px,calc(100vw - 32px))!important; max-height:min(58vh,520px)!important;
+  overflow:auto!important; padding:10px!important; gap:5px!important;
+  border:1px solid #405366!important; border-radius:7px!important;
+  background:#111923!important; color:#edf3f8!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.52)!important;
+}
+#tools:not([hidden]) button { display:flex!important; align-items:center!important; gap:9px!important; min-height:34px!important; }
+#draw { position:relative!important; z-index:10051!important; pointer-events:auto!important; cursor:pointer!important; }
+#vantage-kill-feed { position:relative!important; z-index:10051!important; }
+</style>
+"""
+if 'id="vantage-final-round-draw"' in final_ui_html:
+    final_ui_html = re.sub(r'<style id="vantage-final-round-draw">.*?</style>', lambda _: final_controls_css.strip(), final_ui_html, count=1, flags=re.S)
+else:
+    final_ui_html = final_ui_html.replace("</head>", final_controls_css + "\n</head>", 1)
+
+final_controls_script = r"""
+<script id="vantage-final-round-draw-script">
+(() => {
+  const hide = node => {
+    if (!node || node.dataset.vantageFinalHidden === '1') return;
+    node.dataset.vantageFinalHidden = '1';
+    node.style.setProperty('display','none','important');
+    node.setAttribute('aria-hidden','true');
+  };
+  const clean = () => {
+    const nav = document.querySelector('.rounds');
+    if (nav) {
+      nav.querySelectorAll(':scope > strong,:scope > #previous,:scope > #next,:scope > #round-buy,:scope > #round-trades')
+        .forEach(hide);
+      nav.querySelectorAll('button').forEach(button => {
+        const text = (button.textContent || '').trim();
+        const label = [button.id,button.title,button.getAttribute('aria-label')].join(' ').toLowerCase();
+        if (/^(<|>|‹|›|«|»|←|→)$/.test(text) || /previous|next/.test(label) || /round-buy|round-trades/.test(label)) hide(button);
+      });
+      const strip = nav.querySelector('#strip');
+      if (strip) {
+        strip.style.setProperty('margin-inline','auto','important');
+        strip.style.setProperty('justify-content','center','important');
+        strip.querySelectorAll('button[data-round]').forEach(button => {
+          button.style.setProperty('pointer-events','auto','important');
+          button.style.setProperty('cursor','pointer','important');
+          button.style.setProperty('position','relative','important');
+          button.style.setProperty('z-index','142','important');
+        });
+      }
+    }
+    ['#round-number','#phase','#clock','.clock','#attack-count','#defend-count','#attack-alive','#defend-alive']
+      .forEach(selector => document.querySelectorAll(selector).forEach(hide));
+    document.querySelectorAll('.team-title > span').forEach(hide);
+    document.querySelectorAll('.team-title h2').forEach(title => {
+      title.style.setProperty('width','100%','important');
+      title.style.setProperty('text-align','center','important');
+    });
+    const draw = document.getElementById('draw');
+    const tools = document.getElementById('tools');
+    if (draw && tools) {
+      draw.setAttribute('aria-controls','tools');
+      draw.style.setProperty('pointer-events','auto','important');
+      // Keep the original upstream click handler; it controls tools.hidden.
+      if (tools.hidden) draw.setAttribute('aria-expanded','false');
+      else draw.setAttribute('aria-expanded','true');
+    }
+  };
+  clean();
+  new MutationObserver(clean).observe(document.documentElement,{subtree:true,childList:true});
+})();
+</script>
+"""
+if 'id="vantage-final-round-draw-script"' not in final_ui_html:
+    final_ui_html = final_ui_html.replace("</body>", final_controls_script + "\n</body>", 1)
+viewer_html.write_text(final_ui_html)
