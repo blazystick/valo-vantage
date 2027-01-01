@@ -178,5 +178,5 @@ body.vrf-lab-mode .rich-message ul{padding-left:22px;margin:8px 0 16px}
 #vrfLabStatus:not(.is-error){display:block}
 
 /* Keep the replay viewer's complete transport dock inside the visible iframe. */
-body.vrf-lab-mode .vrf-lab-panel .vrf-viewer-frame{height:88vh!important;min-height:700px!important;max-height:none!important;}
-@media(max-width:760px){body.vrf-lab-mode .vrf-lab-panel .vrf-viewer-frame{height:82vh!important;min-height:620px!important;}}
+body.vrf-lab-mode .vrf-lab-panel .vrf-viewer-frame{height:100vh!important;min-height:900px!important;max-height:none!important;}
+@media(max-width:760px){body.vrf-lab-mode .vrf-lab-panel .vrf-viewer-frame{height:100vh!important;min-height:820px!important;}}
