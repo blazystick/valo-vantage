@@ -914,3 +914,202 @@ if old not in marker_src:
 if "const pulse = board.reduceMotion ? 0 : (elapsed % 760) / 760" not in marker_src:
     marker_src = marker_src.replace(old, new, 1)
 markers.write_text(marker_src)
+
+
+# VANTAGE_RELIABLE_CONTROLS_AND_BLACK_SKIN_20270101
+# Round selection is wired directly to the existing Transport instance.
+# Do not intercept document-level clicks: the upstream viewer uses those for
+# panels, tools, players, and timeline actions.
+rounds = Path("third_party/vrfview/src/round-strip.ts")
+round_src = rounds.read_text()
+property_anchor = "  private previewed?: HTMLElement\n"
+if "onSelect?: (index: number) => void" not in round_src:
+    if property_anchor not in round_src:
+        raise SystemExit("Could not locate RoundStrip state")
+    round_src = round_src.replace(property_anchor, property_anchor + "  onSelect?: (index: number) => void\n", 1)
+button_anchor = "      node.dataset.round = String(i)\n"
+button_hook = """      node.dataset.round = String(i)
+      node.addEventListener('click', event => {
+        if (!this.onSelect) return
+        event.stopPropagation()
+        this.onSelect(i)
+      })
+"""
+if "this.onSelect(i)" not in round_src:
+    if button_anchor not in round_src:
+        raise SystemExit("Could not locate RoundStrip button creation")
+    round_src = round_src.replace(button_anchor, button_hook, 1)
+rounds.write_text(round_src)
+
+main = Path("third_party/vrfview/src/main.ts")
+main_src = main.read_text()
+main_src, removed = re.subn(
+    r"\n// VANTAGE: route round and Draw actions directly before other UI layers can swallow them\.\ndocument\.addEventListener\('click', event => \{.*?\n\}, true\)\n",
+    "\n",
+    main_src,
+    count=1,
+    flags=re.S
+)
+# Bind the strip after Transport exists; this survives round-strip rebuilds.
+wire_anchor = "  }, start)\n  bookmarks = new BookmarkControls(board, transport, message)"
+wire = "  }, start)\n  hud.strip.onSelect = index => transport.round(index)\n  bookmarks = new BookmarkControls(board, transport, message)"
+if "hud.strip.onSelect = index => transport.round(index)" not in main_src:
+    if wire_anchor not in main_src:
+        raise SystemExit("Could not locate Transport initialization for round binding")
+    main_src = main_src.replace(wire_anchor, wire, 1)
+# Keep Draw on its native target handler; do not stop its event before it reaches the button.
+main_src = main_src.replace(
+    "button('draw').onclick = e => drawing(el('tools').hidden, e.detail === 0)",
+    "button('draw').onclick = () => drawing(el('tools').hidden, true)",
+    1
+)
+main.write_text(main_src)
+
+# The former page-wide reset disabled every animation and transition, including
+# the requested player-death and selection motion. Remove only those two rules.
+styles = Path("third_party/vrfview/web/style.css")
+css = styles.read_text()
+css = css.replace("  animation: none !important;\n  transition: none !important;\n", "")
+styles.write_text(css)
+
+# The old inline MutationObserver scripts were blocked by the viewer CSP.
+# Their layout responsibilities are now handled by deterministic CSS below.
+viewer_html = Path("third_party/vrfview/web/index.html")
+html = viewer_html.read_text()
+html = re.sub(r'<script id="vantage-ui-trim">.*?</script>', '', html, count=1, flags=re.S)
+html = re.sub(r'<script id="vantage-final-round-draw-script">.*?</script>', '', html, count=1, flags=re.S)
+black_skin = r"""
+<style id="vantage-complete-black-theme">
+:root {
+  color-scheme: dark !important;
+  --bg:#050505 !important; --surface:#0b0b0b !important; --card:#111 !important;
+  --raised:#191919 !important; --line:#303030 !important; --hairline:#242424 !important;
+  --text:#f4f4f4 !important; --muted:#aaa !important; --subtle:#777 !important;
+  --mint:#d7d7d7 !important; --coral:#ff4655 !important; --aqua:#4aa3ff !important;
+  --gold:#e4e4e4 !important; --team:#aaa !important;
+  background:#050505 !important; color:#f4f4f4 !important;
+}
+html,body { background:#050505 !important; color:#f4f4f4 !important; }
+body { background:#050505 !important; }
+.match,.rounds,footer,.team,.team-title,.players,#workspace,#stage,
+#inspector,.panel,.panel-head,.floating,#tools,#zoom,#heat-legend,
+#player-choices,#following,.dock,#transport,#jump-controls,
+.track-wrap,.recording,.review-result,.analysis,.filters,#log,
+#objective,#feed,.team-bottom,.team-buy,.scoreboard,.clock {
+  background-color:#080808 !important;
+  color:#ededed !important;
+  border-color:#292929 !important;
+}
+.match { border-bottom:1px solid #303030 !important; }
+.rounds { border-bottom:1px solid #292929 !important; }
+footer { border-top:1px solid #303030 !important; }
+#workspace { background:#030303 !important; }
+.team { background:#080808 !important; }
+.team.attack { --team:#ff4655 !important; border-color:#252525 !important; }
+.team.defend { --team:#409dff !important; border-color:#252525 !important; }
+.team-title { background:#0b0b0b !important; border-bottom:1px solid #282828 !important; }
+.team.attack .team-title h2 { color:#ff5965 !important; }
+.team.defend .team-title h2 { color:#55aaff !important; }
+.players { background:#070707 !important; }
+.player,.player.selected,.player.dead {
+  background:#111 !important; color:#ddd !important;
+  border:1px solid #292929 !important; border-radius:5px !important;
+}
+.team.attack .player { border-left:3px solid #a8323c !important; }
+.team.defend .player { border-left:3px solid #286cae !important; }
+.player.selected:not(.dead) {
+  background:#191919 !important; border-color:#d7d7d7 !important;
+  box-shadow:inset 0 0 0 1px #555,0 0 14px #ffffff12 !important;
+}
+.player.dead {
+  filter:grayscale(1) brightness(.46) !important; opacity:.72 !important;
+  background:linear-gradient(110deg,#090909,#171717 55%,#080808) !important;
+  border-color:#252525 !important;
+}
+.player-top strong,.player-line,.vitals,.credits,.ammo,.gun-name { color:#e4e4e4 !important; }
+.player .agent,.player .ult,.player .kda,.player .armor { color:#999 !important; }
+.badge { background:#0c0c0c !important; border-color:#555 !important; }
+.hp { background:#292929 !important; }
+.hp i { background:#ddd !important; }
+.hp.low i { background:#999 !important; }
+.score { color:#ddd !important; }
+.score.attack { --team:#ff4655 !important; }
+.score.defend { --team:#409dff !important; }
+.score b { color:#f5f5f5 !important; }
+button,select,input,summary {
+  background:#151515 !important; color:#eee !important;
+  border:1px solid #363636 !important; border-radius:4px !important;
+}
+button:enabled:hover,select:hover {
+  background:#242424 !important; color:#fff !important; border-color:#777 !important;
+}
+button:disabled { opacity:.35 !important; }
+button.active,.dock button.active,#tools button.active {
+  background:#292929 !important; color:#fff !important; border-color:#aaa !important;
+  box-shadow:inset 0 -2px #ddd !important;
+}
+#transport #play,.actions #open {
+  background:#e8e8e8 !important; color:#080808 !important; border-color:#fff !important;
+}
+#stage { background:#030303 !important; border:1px solid #303030 !important; }
+#board { filter:contrast(1.04) saturate(.82) !important; }
+#tools:not([hidden]),.floating,#inspector {
+  background:#090909 !important; border:1px solid #444 !important;
+  box-shadow:0 12px 32px #000b !important;
+}
+.panel-head { border-bottom:1px solid #333 !important; }
+input[type="range"] { accent-color:#ddd !important; }
+a { color:#aaa !important; }
+#toast,#tip,#round-tip,#round-banner {
+  background:#111 !important; color:#eee !important; border-color:#555 !important;
+}
+#previous,#next,#round-buy,#round-trades,
+#live,#first-hit,#lead-in,#next-kill,#loop,
+.team-buy,.team-bottom,.spike-card,#objective,#feed,#all-kills {
+  display:none !important;
+}
+#strip { justify-content:center !important; gap:8px !important; }
+#strip button.round {
+  position:relative !important; overflow:visible !important;
+  min-width:31px !important; height:31px !important; margin-block:5px !important;
+  background:#111 !important; border:1px solid #363636 !important;
+  color:#ddd !important; border-radius:4px !important;
+}
+#strip button.round::before,#strip button.round::after {
+  content:""; position:absolute; left:2px; right:2px; height:2px;
+  border-radius:2px; background:#555; pointer-events:none;
+}
+#strip button.round::before { top:-5px; }
+#strip button.round::after { bottom:-5px; }
+#strip button.round[data-winner="Blue"]::before,
+#strip button.round[data-winner="Blue"]::after { background:#409dff !important; }
+#strip button.round[data-winner="Red"]::before,
+#strip button.round[data-winner="Red"]::after { background:#ff4655 !important; }
+#strip button.round.current {
+  background:#242424 !important; border-color:#eee !important;
+  color:#fff !important; box-shadow:inset 0 0 0 1px #888 !important;
+}
+.break { background:#555 !important; }
+.overtime { color:#999 !important; }
+#draw { position:relative !important; z-index:10051 !important; pointer-events:auto !important; }
+#tools:not([hidden]) { z-index:10050 !important; }
+.players .player { transition:filter .45s ease,opacity .45s ease,background-color .35s ease,border-color .35s ease !important; }
+.players .player.dead .badge::after {
+  content:""; position:absolute; inset:-3px; border:1px solid #888;
+  border-radius:50%; animation:vantage-death-ring .72s ease-out 1 !important;
+}
+.players .player.selected:not(.dead) { animation:vantage-select-in .3s ease both !important; }
+#tools:not([hidden]),#spotlight:not([hidden]),#player-choices:not([hidden]) {
+  animation:vantage-panel-in .2s ease both !important;
+}
+@keyframes vantage-death-ring { 0%{opacity:.8;transform:scale(.6)} 100%{opacity:0;transform:scale(1.7)} }
+@keyframes vantage-select-in { 0%{transform:translateY(3px)} 100%{transform:translateY(0)} }
+@keyframes vantage-panel-in { 0%{opacity:0;transform:translateY(6px)} 100%{opacity:1;transform:translateY(0)} }
+@media (prefers-reduced-motion:reduce) {
+  .players .player,#tools,#spotlight,#player-choices { animation:none !important; transition:none !important; }
+}
+</style>
+"""
+html = re.sub(r'<style id="vantage-complete-black-theme">.*?</style>', '', html, count=1, flags=re.S)
+html = html.replace("</head>", black_skin + "\n</head>", 1)
+viewer_html.write_text(html)
