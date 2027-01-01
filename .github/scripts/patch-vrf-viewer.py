@@ -358,3 +358,196 @@ ui_patch = ui_patch.replace("</style>", animation_css + "\n\n/* Stronger broadca
 ui_patch = ui_patch.replace("</script>", "</script>\n" + "\n<script id=\"vantage-custom-vector-ui\">\n(()=> {\n const splitRiotTags=()=>{\n   document.querySelectorAll('.players .player-top strong').forEach(el=>{\n     if(el.dataset.vantageTagStyled==='1') return;\n     const raw=(el.textContent||'').trim();\n     if(!raw) return;\n     const at=raw.lastIndexOf('#');\n     if(at>0 && at<raw.length-1){\n       const name=raw.slice(0,at),tag=raw.slice(at+1);\n       el.textContent='';\n       const n=document.createElement('span');n.className='v-riot-name';n.textContent=name;\n       const t=document.createElement('span');t.className='v-riot-tag';t.textContent='#'+tag;\n       el.append(n,t);\n     } else {\n       const n=document.createElement('span');n.className='v-riot-name';n.textContent=raw;\n       el.textContent='';el.append(n);\n     }\n     el.dataset.vantageTagStyled='1';\n   });\n };\n const start=()=>{\n   splitRiotTags();\n   const root=document.querySelector('.players')||document.body;\n   new MutationObserver(()=>splitRiotTags()).observe(root,{subtree:true,childList:true,characterData:true});\n   const kill=document.querySelector('#vantage-kill-feed');\n   if(kill) kill.setAttribute('aria-label','Open kill feed');\n };\n if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();\n})();\n</script>" + "\n", 1)
 html = html.replace("</head>", ui_patch + "\n</head>", 1)
 viewer_html.write_text(html)
+
+
+# VANTAGE_REPLAY_POLISH_20270101
+roster = Path("third_party/vrfview/src/roster.ts")
+roster_source = roster.read_text()
+roster_source = roster_source.replace(
+    "<strong>${esc(agent !== '—' ? agent : label)}</strong>",
+    "<strong>${esc(label)}</strong>"
+)
+roster_source = roster_source.replace(
+    """<span class="agent">${image(art.roleIcons.get(key), 'role', role ?? '', join(role, profile?.role?.description))}${esc(role ?? '')}</span>""",
+    """<span class="agent">${image(art.roleIcons.get(key), 'role', role ?? '', join(role, profile?.role?.description))}${esc(agent)}</span>"""
+)
+roster_source = roster_source.replace(
+    """${image(art.credits, 'credit', art.creditsName ?? t('credits')) || '₡'} """,
+    ""
+)
+if "<strong>${esc(label)}</strong>" not in roster_source:
+    raise SystemExit("Could not restore persistent player Riot ID labels")
+if "|| '₡'" in roster_source:
+    raise SystemExit("Could not remove the legacy credit glyph")
+roster.write_text(roster_source)
+
+# A restrained pulse around the selected player on the real tactical canvas.
+board_file = Path("third_party/vrfview/src/board.ts")
+board_source = board_file.read_text()
+pulse_anchor = "    const tint = color(role)\n"
+if pulse_anchor not in board_source:
+    raise SystemExit("Could not locate player rendering accent")
+board_source = board_source.replace(
+    pulse_anchor,
+    pulse_anchor + "    const selectionPulse = 0.5 + 0.5 * Math.sin(performance.now() / 720)\n",
+    1
+)
+dead_ring = "      if (selected) ring(ctx, q, radius + 5, 1, '#fff', 1.5)"
+dead_replacement = """      if (selected) {
+        ring(ctx, q, radius + 9 + selectionPulse * 1.5, 1,
+          'rgba(235, 245, 255, ' + (0.18 + selectionPulse * 0.12) + ')', 4)
+        ring(ctx, q, radius + 5, 1, '#f4f8ff', 1.8)
+      }"""
+if dead_ring not in board_source:
+    raise SystemExit("Could not locate selected dead-player marker")
+board_source = board_source.replace(dead_ring, dead_replacement, 1)
+live_ring = "    if (selected) ring(ctx, q, r + 9, 1, '#fff', 1.5)"
+live_replacement = """    if (selected) {
+      ring(ctx, q, r + 13 + selectionPulse * 1.6, 1,
+        'rgba(235, 245, 255, ' + (0.18 + selectionPulse * 0.12) + ')', 4)
+      ring(ctx, q, r + 9, 1, '#f4f8ff', 1.8)
+    }"""
+if live_ring not in board_source:
+    raise SystemExit("Could not locate selected live-player marker")
+board_source = board_source.replace(live_ring, live_replacement, 1)
+board_file.write_text(board_source)
+
+# Replace the decorative dashboard-like skin with a restrained broadcast skin.
+viewer_html = Path("third_party/vrfview/web/index.html")
+final_html = viewer_html.read_text()
+clean_css = r'''
+:root {
+  --bg: #0b1118; --surface: #111923; --card: #17212c; --raised: #202c39;
+  --line: #2b3948; --hairline: #202b37; --text: #edf3f8; --muted: #a9b8c6;
+  --subtle: #7d91a3; --mint: #c5d9e9; --coral: #f06a77; --aqua: #65b4e8;
+  --gold: #e5bd77;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+html, body { background: var(--bg); color: var(--text); }
+.match, .rounds, footer { background: #111923 !important; border-color: #2a3745 !important; }
+h1 { font-style: normal !important; letter-spacing: -.04em !important; }
+h1 span { color: #f06a77 !important; }
+.score b { font-variant-numeric: tabular-nums; }
+.team { background: #0f1720 !important; }
+.team.attack { border-right: 1px solid #263443 !important; }
+.team.defend { border-left: 1px solid #263443 !important; }
+.team.attack .team-title h2 { color: #f07882 !important; }
+.team.defend .team-title h2 { color: #76bde9 !important; }
+.players { gap: 6px !important; }
+.players .player {
+  border: 1px solid #2c3b4b !important; border-radius: 5px !important;
+  background: #151f2a !important;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease !important;
+}
+.players .player:hover {
+  background: #1c2936 !important; border-color: #52687c !important; transform: translateY(-1px);
+}
+.players .player.selected {
+  background: #1a2835 !important; border-color: #b6d3e8 !important;
+  box-shadow: inset 0 0 0 1px rgba(210, 235, 250, .12) !important;
+}
+.players .player.vantage-coach-selected,
+.players .player[data-vantage-coach-selected="true"] {
+  border: 1px solid rgba(239, 248, 255, .96) !important;
+  outline: 1px solid rgba(216, 237, 250, .58) !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 1px rgba(235, 247, 255, .12), 0 0 12px rgba(220, 241, 255, .2) !important;
+  filter: none !important;
+}
+.player-top strong { color: #f2f6fa !important; font-weight: 750 !important; }
+.player-top strong .v-riot-name { color: #f4f7fa !important; }
+.team.attack .player-top strong .v-riot-tag { color: #ff7885 !important; font-weight: 750; }
+.team.defend .player-top strong .v-riot-tag { color: #76c5f4 !important; font-weight: 750; }
+.player-top .agent { color: #aebdca !important; font-size: 11px; }
+.credits {
+  display: inline-flex !important; align-items: center; gap: 5px;
+  color: #a9d6bc !important; font-weight: 700 !important; font-variant-numeric: tabular-nums;
+}
+.credits::before {
+  content: ""; display: inline-block; flex: 0 0 15px; width: 15px; height: 15px;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 21.5 8v8L12 21.5 2.5 16V8z' fill='%23e5bd77' fill-opacity='.12' stroke='%23e5bd77' stroke-width='1.6'/%3E%3Cpath d='M16 8.5c-.8-.7-2-1.1-3.6-1.1-1.8 0-3 .7-3 1.9 0 2.9 6.6 1.1 6.6 4.1 0 1.3-1.2 2.2-3.5 2.2-1.7 0-3-.5-4-1.4M12 5.8v12.4' fill='none' stroke='%23f0ce8f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+#stage { border: 1px solid #2a3948 !important; background: #080d13 !important; }
+#board { filter: none !important; }
+.floating, #following, #heat-legend, #player-choices {
+  border: 1px solid #344657 !important; border-radius: 6px !important;
+  background: rgba(15, 23, 32, .96) !important; box-shadow: 0 5px 18px rgba(0, 0, 0, .28) !important;
+}
+#tools button, #zoom button, .dock button, #transport button,
+#jump-controls button, .rounds > button, .rounds #strip button {
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease, transform .14s ease !important;
+}
+#tools button:enabled:hover, #zoom button:enabled:hover, .dock button:enabled:hover,
+#transport button:enabled:hover, #jump-controls button:enabled:hover, .rounds button:enabled:hover {
+  background: #263746 !important; border-color: #526a7e !important; color: #fff !important;
+}
+#transport #play { background: #dceaf4 !important; color: #101a22 !important; border: 1px solid #eaf4fb !important; }
+#transport #play:enabled:hover { background: #fff !important; }
+.dock button.active, #tools button.active, #jump-controls button.active {
+  background: #243748 !important; border-color: #66849b !important; color: #f3f8fc !important;
+}
+.rounds #strip { gap: 5px; }
+.rounds #strip button {
+  min-width: 31px; border: 1px solid #334354; border-radius: 4px !important; background: #17222d;
+}
+.rounds #strip button.current, .rounds #strip button[aria-current="true"] {
+  border-color: #e8f2f9 !important; background: #2a3b4a !important; color: #fff !important;
+  box-shadow: inset 0 -2px #e8f2f9 !important;
+}
+.rounds #strip .break, .rounds #strip .overtime { color: #a8bac8; }
+footer {
+  position: relative !important; z-index: 100 !important; isolation: isolate; overflow: visible !important;
+}
+#workspace { position: relative; z-index: 1; }
+.timeline-stack, .track-wrap, #scrubber { position: relative !important; overflow: visible !important; }
+#scrubber { z-index: 101; }
+#tip {
+  position: absolute !important; z-index: 10000 !important; bottom: calc(100% + 9px) !important;
+  max-width: min(86vw, 460px) !important; white-space: nowrap;
+  border: 1px solid #60788d !important; border-radius: 5px !important;
+  background: #101a24 !important; color: #f4f8fc !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .48) !important;
+}
+#round-tip, #round-banner { z-index: 10001 !important; }
+#inspect, #zoom #inspect, #map-inspection { display: none !important; }
+#draw { font-size: inherit !important; }
+#draw::after { content: none !important; }
+#vantage-kill-feed { display: none !important; }
+:focus-visible { outline: 2px solid #c9dfef !important; outline-offset: 2px; }
+button:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  .players .player, #tools button, #zoom button, .dock button,
+  #transport button, #jump-controls button, .rounds button { transition-duration: .01ms !important; }
+}
+'''
+style_tag = '<style id="vantage-fixed-replay-ui">\n' + clean_css + '\n</style>'
+final_html, style_count = re.subn(
+    r'<style id="vantage-fixed-replay-ui">.*?</style>',
+    lambda _: style_tag, final_html, count=1, flags=re.S
+)
+if style_count != 1:
+    raise SystemExit("Could not replace the over-animated replay skin")
+
+# Remove the page-wide MutationObserver and its repeated defaults/change events.
+script_start = final_html.find("<script>\n(() => {")
+if script_start >= 0:
+    script_end = final_html.find("</script>", script_start)
+    if script_end < 0:
+        raise SystemExit("Could not find the end of the old replay setup script")
+    final_html = final_html[:script_start] + final_html[script_end + len("</script>"):]
+if "Keep watching: the upstream viewer can rebuild the dock" in final_html:
+    raise SystemExit("The replay setup MutationObserver is still present")
+viewer_html.write_text(final_html)
+
+# Override earlier yellow selection styling after all legacy CSS additions.
+styles = Path("third_party/vrfview/web/style.css")
+styles.write_text(styles.read_text() + """
+.players .player.vantage-coach-selected,
+.players .player[data-vantage-coach-selected="true"] {
+  border: 1px solid rgba(239, 248, 255, .96) !important;
+  outline: 1px solid rgba(216, 237, 250, .58) !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 1px rgba(235, 247, 255, .12),
+    0 0 12px rgba(220, 241, 255, .2) !important;
+}
+""")
