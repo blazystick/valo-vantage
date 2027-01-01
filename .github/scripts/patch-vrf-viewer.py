@@ -45,6 +45,7 @@ for relative in ("assets.ts", "coaching/strings.ts", "main.ts"):
 
 main = Path("third_party/vrfview/src/main.ts")
 main_source = main.read_text().replace(" + ' · vrfview'", " + ' · VANTAGE'")
+main_source = main_source.replace("language === 'ko' ? 'en' : 'ko'", "language === 'tr' ? 'en' : 'tr'")
 main.write_text(main_source)
 styles = Path("third_party/vrfview/web/style.css")
 styles.write_text(styles.read_text() + """
@@ -216,8 +217,8 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
 #vantage-kill-feed{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #3b4b5e;border-radius:5px;background:#182331;color:#e9f0f7;font-weight:700}
 #inspector:not([hidden]){display:flex!important;z-index:30}
 #compact,.heat-toggle,#heat,#heat-settings,#heat-panel,#layers-panel,#map-panel,#review{display:none!important}
-@media(max-width:900px){body{grid-template-rows:54px 40px minmax(0,1fr) 100px}.match{height:54px;padding-inline:8px}.scoreboard{gap:8px}.score b{font-size:19px}#workspace{grid-template-columns:minmax(155px,25vw) minmax(0,1fr) minmax(155px,25vw)}.player{grid-template-columns:30px minmax(0,1fr);padding:3px 5px;gap:1px 5px}.badge{width:28px;height:28px}.player-top strong{font-size:10px}.player-top .agent,.player-line{font-size:9px}.credits{display:none!important}}
-@media(max-width:640px){body{grid-template-rows:50px 36px minmax(0,1fr) 58px}.match{height:50px}.identity .match-name{display:none}.scoreboard{position:static;transform:none;margin-left:auto}.score b{font-size:16px}#workspace{grid-template-columns:minmax(112px,1fr) minmax(0,1.5fr) minmax(112px,1fr)}.team-title{height:28px;min-height:28px;padding:0 3px}.team-title h2{font-size:9px}.players{padding:4px 3px;gap:4px}.player{grid-template-columns:1fr;grid-template-rows:22px 15px 4px;padding:3px;gap:1px}.badge,.ult,.credits{display:none!important}.player-top{grid-area:1/1}.player-top strong{font-size:9px}.player-top .agent{font-size:8px}.player-line{grid-area:2/1}.vitals{grid-area:3/1}.armor,.kda{display:none!important}footer{height:90px;min-height:90px;padding:5px 6px;gap:5px}#transport button{min-width:34px;height:32px}#speeds{min-width:54px;height:32px}.track-wrap{grid-template-columns:28px minmax(0,1fr) 28px;gap:4px}}
+@media(max-width:900px){body{grid-template-rows:54px 40px minmax(0,1fr) 120px}footer{height:120px;min-height:120px;grid-template-columns:1fr;grid-template-rows:36px 42px 30px;gap:3px}#transport{justify-content:center}#jump-controls{justify-content:center;flex-wrap:wrap}.dock{justify-content:center}.match{height:54px;padding-inline:8px}.scoreboard{gap:8px}.score b{font-size:19px}#workspace{grid-template-columns:minmax(155px,25vw) minmax(0,1fr) minmax(155px,25vw)}.player{grid-template-columns:30px minmax(0,1fr);padding:3px 5px;gap:1px 5px}.badge{width:28px;height:28px}.player-top strong{font-size:10px}.player-top .agent,.player-line{font-size:9px}.credits{display:none!important}}
+@media(max-width:640px){body{grid-template-rows:50px 36px minmax(0,1fr) 140px}footer{height:140px;min-height:140px;grid-template-columns:1fr;grid-template-rows:36px 46px 38px;gap:4px;padding:5px 6px}#transport{justify-content:center;flex-wrap:wrap}#jump-controls{justify-content:center;flex-wrap:wrap}.dock{justify-content:center;flex-wrap:wrap}.match{height:50px}.identity .match-name{display:none}.scoreboard{position:static;transform:none;margin-left:auto}.score b{font-size:16px}#workspace{grid-template-columns:minmax(112px,1fr) minmax(0,1.5fr) minmax(112px,1fr)}.team-title{height:28px;min-height:28px;padding:0 3px}.team-title h2{font-size:9px}.players{padding:4px 3px;gap:4px}.player{grid-template-columns:1fr;grid-template-rows:22px 15px 4px;padding:3px;gap:1px}.badge,.ult,.credits{display:none!important}.player-top{grid-area:1/1}.player-top strong{font-size:9px}.player-top .agent{font-size:8px}.player-line{grid-area:2/1}.vitals{grid-area:3/1}.armor,.kda{display:none!important}footer{height:90px;min-height:90px;padding:5px 6px;gap:5px}#transport button{min-width:34px;height:32px}#speeds{min-width:54px;height:32px}.track-wrap{grid-template-columns:28px minmax(0,1fr) 28px;gap:4px}}
 </style>
 <script>
 (() => {
@@ -243,11 +244,6 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
       b.id="vantage-kill-feed"; b.type="button"; b.textContent="Kill Feed";
       b.addEventListener("click",()=>{const original=$('button[data-panel="events"]');if(original)original.click();});
       nav.appendChild(b);
-    }
-    const language=$("#language");
-    if(language && !language.dataset.vantageBound){
-      language.dataset.vantageBound="1";
-      language.addEventListener("click",event=>{event.preventDefault();event.stopImmediatePropagation();lang=lang==="en"?"tr":"en";applyLanguage();},true);
     }
     const defaults=()=>{
       const set=(id,value)=>{const e=$("#"+id);if(e){e.checked=value;e.disabled=true;e.dispatchEvent(new Event("change",{bubbles:true}));}};
