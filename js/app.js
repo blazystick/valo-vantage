@@ -320,48 +320,41 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     }catch(error){debugLog("warn","vrf-analysis-log:error",{status,message:error?.message||String(error)});}
    };
    await writeVrfLog("processing");
-   const reportParts=new Array(roundDetails.length);
-   let completedRounds=0;
    const progress=$("#vrfLabStatus");
-   if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"0/"+roundDetails.length+" round, en fazla 3 eşzamanlı istekle analiz ediliyor…":"Analyzing "+roundDetails.length+" rounds with up to 3 concurrent requests…";}
+   if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"Tüm round verileri tek istekte analiz ediliyor…":"Analyzing the complete match in one request…";}
    try{
-   const maxConcurrentRounds=3;
-   let nextRoundIndex=0;
-   const analyzeNextRound=async()=>{while(true){
-    const roundIndex=nextRoundIndex++;
-    if(roundIndex>=roundDetails.length)return;
-    const roundData=roundDetails[roundIndex];
-     const roundMeta=rounds[roundIndex];
-     const roundAnalysis={
-      summary:"DECODED VRF MATCH DATA (COMPACT ARRAYS). Timestamps are round-relative tenths of a second. events=[t,kind,player,target,weapon,site,outcome,assists]; players=[id,team,agent]; states=[t,player,hp,armor,weapon,ammo,ult,ultReady]; positions=[player,flatSamples]. "+JSON.stringify({source:compact.source,map:compact.map,selectedPlayerId:compact.selectedPlayerId,players:compact.players,round:roundData}),
-      coachMessage:"",rounds:[{number:roundMeta.number,attack:roundMeta.attack,winner:roundMeta.winner,result:roundMeta.result}],vrfReplay:true,mapName:compact.map,roundCount:rounds.length,roundNumber:roundMeta.number
-     };
-     const roundQuestion=lang==="tr"
-      ?"Round "+roundMeta.number+" için yalnızca seçili oyuncuyu (kullanıcıyı) değerlendir ve doğrudan 'sen' diye hitap et. Oyuncu ID'si veya ham veri dizisi gösterme. Ajan adlarını kullan; aynı ajandan birden fazla varsa takım bilgisini kullan, takım bilgisi belirsizse yalnızca 'rakibin/takım arkadaşın' de. OLAY SEMANTİĞİ: events dizisi [round içi saniye, tür, oyuncu, hedef, silah, konum, sonuç, asistler] biçimindedir. 'kill' olayında oyuncu öldüren, hedef öldürülendir. Seçili oyuncu hedef ise 'sen öldürüldün'; seçili oyuncu oyuncu alanındaysa 'sen rakibi öldürdün'. Takım ilişkisini roster içindeki team alanından doğrula; aynı takımdaki kişiyi rakip diye adlandırma. 'shot' yalnızca ateş edildiğini gösterir; isabet, hasar, baskı veya alan kontrolü kanıtlamaz. Hasar/sonuç verisi yoksa atıştan olumlu etki çıkarma. Yalnızca seçili oyuncunun doğrudan dahil olduğu ve verinin desteklediği olayları değerlendir. **HATALAR** ve **DOĞRULAR** başlıklarını ayrı kullan; her bulguda gerçek round-relative zamanı, takım oyununa etkisini ve uygulanabilir öneriyi yaz. **Kaynak:** ham JSON, ID, tuple veya teknik kayıt KESİNLİKLE yazma; olayı doğal dille açıkla. Kanıtlanmayan olaydan bulgu üretme; veri yetersizse bunu açıkça söyle. Trade, spacing, rotasyon, giriş/retake, site ve Spike kararlarına odaklan. Aim/ses çıkarımı veya uydurma zaman yok. Samimi modda doğal arkadaşça, profesyonel modda ölçülü konuş."
-      :"Review round "+roundMeta.number+" from the selected player's (the user's) perspective and address them as 'you'. Never show player IDs or raw data arrays. Use agent names; when agents are duplicated, use verified team information, otherwise avoid guessing teammate/opponent. EVENT SEMANTICS: each event is [round-relative seconds, kind, player, target, weapon, location, outcome, assists]. For a 'kill' event, player is the killer and target is the victim. If the selected player is target, say they were killed; if selected player is player, say they killed the target. Verify team relation from roster team fields; never call a same-team player an opponent. A 'shot' event proves only that a shot was fired; it does NOT prove a hit, damage, pressure, or map control. Do not infer a positive effect from a shot without hit/damage evidence. Discuss only events directly involving the selected player and supported by the data. Use separate **MISTAKES** and **GOOD DECISIONS** headings; include real round-relative time, team-play impact and practical advice. Under **Source:** NEVER print raw JSON, IDs, tuples or technical records; describe the event naturally. Do not invent findings; say plainly when evidence is insufficient. Focus on trades, spacing, rotations, entry/retake, site and Spike decisions. Do not infer aim/audio or invent timestamps. Keep friendly mode relaxed and conversational, professional mode composed and precise.";
-     try{
-      const roundResult=await callAiCoach({action:"chat",language:lang,analysis:roundAnalysis,question:roundQuestion,history:[],personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly",analysisLogId:vrfLogId,vrfRoundNumber:roundMeta.number},148000);
-      let roundText=String(roundResult.text||"").trim();
-      if(!roundText)throw new Error(lang==="tr"?"boş yanıt döndü.":"returned an empty reply.");
-      // Older Edge Function deployments may still return the JSON envelope; unwrap it here too.
-      const rawRoundText=roundText.replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"").trim();
-      try{const parsed=JSON.parse(rawRoundText);if(parsed&&typeof parsed.reply==="string")roundText=parsed.reply.trim();}
-      catch{const start=rawRoundText.indexOf("{"),end=rawRoundText.lastIndexOf("}");if(start>=0&&end>start){try{const parsed=JSON.parse(rawRoundText.slice(start,end+1));if(parsed&&typeof parsed.reply==="string")roundText=parsed.reply.trim();}catch{}}}
-      if(!roundText)throw new Error(lang==="tr"?"boş yanıt döndü.":"returned an empty reply.");
-      reportParts[roundIndex]=roundText;
-     }catch(roundError){
-      throw new Error((lang==="tr"?"Round "+roundMeta.number+" analizi başarısız: ":"Round "+roundMeta.number+" analysis failed: ")+(roundError?.message||String(roundError)));
-     }finally{
-      completedRounds++;
-      if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?completedRounds+"/"+roundDetails.length+" round tamamlandı (en fazla 3 eşzamanlı)…":"Completed "+completedRounds+"/"+roundDetails.length+" rounds (up to 3 concurrent)…";}
-     }
-    }};
-    await Promise.all(Array.from({length:Math.min(maxConcurrentRounds,roundDetails.length)},()=>analyzeNextRound()));
+    const matchQuestion=lang==="tr"
+     ? "Bu VRF maçının TAMAMINI tek bir bütün olarak analiz et. Aşağıdaki rounds dizisindeki HER round'u numara sırasıyla ayrı başlık altında incele; hiçbir round'u atlama veya birleştirme. Her round başlığında önce **HATALAR**, sonra **DOĞRULAR** olsun. Her bulgu ayrı madde; seçili oyuncunun (kullanıcının) kararlarına odaklan ve doğrudan 'sen' diye hitap et. Oyuncu ID'si, Player 1/2 gibi adlar, ham JSON, tuple veya teknik kayıt yazma; ajan adlarını kullan, aynı ajandan birden fazla varsa takım/rol ya da 'takım arkadaşın/rakibin' de. Events kayıtları [round içi saniye, tür, oyuncu, hedef, silah, konum, sonuç, asistler] şeklindedir; kill'de oyuncu öldüren, hedef öldürülendir. 'shot' isabet/hasar kanıtı değildir. Takım ilişkisini roster'dan doğrula. Yalnızca verinin desteklediği olayları değerlendir; eksik veriyi hata/başarı sayma. Aim, ses veya iletişim çıkarımı yapma. Trade, spacing, rotasyon, giriş/retake, site ve Spike kararlarına odaklan. Her bulgunun sonuna tıklanabilir zaman ekle: Round N · 00:59–01:01; round içi saniyeyi doğru dakika:saniyeye çevir, yaklaşık 2 saniyelik aralıkla gerçek olayı kapsa ve round süresini aşma. Zaman uydurma. Bütün round'ları tamamladıktan sonra kısa takım özeti ekle. Yanıtın tamamı Türkçe olsun."
+     : "Review this ENTIRE VRF match as one connected match. Inspect EVERY round in the rounds array in numerical order; do not skip or merge rounds. Give each round its own heading and separate **MISTAKES** then **GOOD DECISIONS** sections. Each finding gets its own bullet and focuses on the selected player (the user), addressing them as 'you'. Never print player IDs, Player 1 labels, raw JSON, tuples or technical records; use agent names, and distinguish duplicate agents by team/role or teammate/opponent. Events are [round-relative seconds, kind, player, target, weapon, location, outcome, assists]; for kills player is killer and target is victim. A shot does not prove a hit or damage. Verify team relation from roster. Discuss only supported evidence; missing data is neither a mistake nor success. Do not infer aim, audio or comms. Focus on trades, spacing, rotations, entry/retake, site and Spike decisions. End each finding with a clickable time range: Round N · 00:59–01:01, converted from round-relative seconds, about two seconds around the real event, never beyond the round duration. Never invent timestamps. Finish with a concise team summary. Write entirely in English.";
+    const matchAnalysis={
+     summary:"FULL VRF MATCH DATA. All rounds are included together. Event tuples: [roundLocalSeconds,eventKind,playerId,targetPlayerId,weapon,site,outcome,assists]. State tuples: [roundLocalSeconds,playerId,hp,armor,weapon,ammo,ult,ultReady]. Position tuples: [playerId,flatSixNumberSamples]. "+JSON.stringify(compact),
+     coachMessage:"",
+     rounds,
+     vrfReplay:true,
+     mapName:bundle.map?.name||"unknown",
+     roundCount:rounds.length
+    };
+    const matchResult=await callAiCoach({
+     action:"chat",language:lang,analysis:matchAnalysis,question:matchQuestion,history:[],
+     personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly",
+     analysisLogId:vrfLogId,vrfMatchReview:true
+    },148000);
+    const report=String(matchResult.text||"").trim();
+    if(!report)throw new Error(lang==="tr"?"Maç analizi boş yanıt döndürdü.":"The match analysis returned an empty reply.");
+    const reportParts=rounds.map(round=>{
+     const heading=new RegExp("^#{1,4}\\s*(?:Round|Raunt)\\s*"+Number(round.number)+"\\b[^\\n]*\\n?","im");
+     const match=report.match(heading);
+     if(!match)return "";
+     const begin=match.index+match[0].length;
+     const next=report.slice(begin).search(/^#{1,4}\\s*(?:Round|Raunt)\\s*\\d+\\b/m);
+     return report.slice(begin,next>=0?begin+next:report.length).trim();
+    });
+    if(reportParts.every(part=>!part)) {
+     throw new Error(lang==="tr"?"Gemini round başlıklarını oluşturamadı; analiz güvenli şekilde kaydedilmedi.":"Gemini did not return round headings; the report was not saved.");
+    }
+    if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"Tüm "+rounds.length+" round tek Gemini isteğiyle tamamlandı.":"All "+rounds.length+" rounds completed in one Gemini request.";}
    }catch(error){await writeVrfLog("failed",error?.message||"VRF analysis failed");throw error;}
-
-
-   const report=reportParts.join("\n\n");
-   if(!report)throw new Error(lang==="tr"?"VRF analizi boş yanıt döndürdü.":"The VRF analysis returned an empty reply.");
+   
    const title="VRF · "+(bundle.map?.name||(lang==="tr"?"Takım Analizi":"Team Review"));
    const id=createChatSession(title);
    const session=chatSessions.find(item=>item.id===id);
