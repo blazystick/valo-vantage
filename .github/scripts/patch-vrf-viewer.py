@@ -243,13 +243,19 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
     if(defend) defend.textContent=t.defend;
     if(button) button.textContent=t.feed;
     const toggle=$("#language");
-    if(toggle) { toggle.textContent=lang==="en"?"EN / TR":"TR / EN"; toggle.title=lang==="en"?"Switch language":"Dili değiştir"; }
+    if(toggle) {
+      const activeLanguage=document.documentElement.lang==="tr"?"tr":lang;
+      const label=activeLanguage==="tr"?"TR / EN":"EN / TR";
+      if(toggle.textContent.trim()!==label) toggle.textContent=label;
+      toggle.title=activeLanguage==="tr"?"Dili değiştir":"Switch language";
+      toggle.setAttribute("aria-label",label);
+    }
   };
   const setup=()=>{
     const languageButton=$("#language");
     if(languageButton && !languageButton.dataset.vantageLabelBound){
       languageButton.dataset.vantageLabelBound="1";
-      languageButton.addEventListener("click",()=>{queueMicrotask(()=>{lang=new URLSearchParams(location.search).get("lang")==="tr"?"tr":"en";applyLanguage();});});
+      languageButton.addEventListener("click",()=>{setTimeout(()=>{lang=document.documentElement.lang==="tr"?"tr":"en";applyLanguage();},0);});
     }
     const nav=$(".dock");
     if(nav && !$("#vantage-kill-feed")){
