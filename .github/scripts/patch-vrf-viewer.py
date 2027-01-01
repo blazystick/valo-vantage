@@ -235,6 +235,17 @@ footer{height:70px;display:grid;grid-template-columns:auto minmax(0,1fr);align-i
 })();
 </script>
 """
+
+# Correct exact upstream layout selectors after composing the base presentation patch.
+ui_patch = ui_patch.replace(
+    '.team.attack{grid-column:3;grid-row:1}.team.defend{grid-column:1;grid-row:1}',
+    '.team.attack{grid-column:1;grid-row:1}.team.defend{grid-column:3;grid-row:1}'
+)
+ui_patch = ui_patch.replace(
+    '#source,.clock,#round-number,#clock,#phase{display:none!important}',
+    '#source,.clock,#round-number,#clock,#phase,#attack-count,#defend-count{display:none!important}'
+)
+
 if "</head>" not in html:
     raise SystemExit("Could not find replay viewer head closing tag")
 html = html.replace("</head>", ui_patch + "\n</head>", 1)
