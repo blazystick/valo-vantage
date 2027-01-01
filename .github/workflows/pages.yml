@@ -68,7 +68,7 @@ jobs:
         working-directory: third_party/vrfkit
         env:
           RUSTUP_TOOLCHAIN: '1.88.0'
-          RUSTFLAGS: '-C link-arg=--max-memory=268435456'
+          RUSTFLAGS: '-C link-arg=--max-memory=1073741824'
         run: |
           wasm-pack build crates/vrfkit-wasm --target web --release --out-dir "$RUNNER_TEMP/vrfkit-wasm" --mode no-install
           test -s "$RUNNER_TEMP/vrfkit-wasm/vrfkit_wasm.js"
