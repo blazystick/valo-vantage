@@ -1214,3 +1214,335 @@ css += """
 }
 """
 styles.write_text(css)
+
+
+# VANTAGE_DEEP_REPAIR_DRAW_IDENTITY_COMPACT_20270102
+# This final pass runs after every earlier compatibility patch so it can repair
+# the actual code that is bundled into the iframe, not just decorate its HTML.
+viewer_root = Path("third_party/vrfview")
+main = viewer_root / "src/main.ts"
+main_src = main.read_text()
+
+# Replace the Draw state transition with a guarded, explicit visibility update.
+old_drawing = """function drawing(show: boolean, moveFocus = false) {
+  if (show && maps.calibrating) return
+  if (show) { transport.play(false); inspector.show(); showStage() }
+  el('tools').hidden = !show
+  button('draw').setAttribute('aria-expanded', String(show))
+  button('draw').classList.toggle('active', show)
+  setTool(show ? 'pen' : 'pan')
+  if (moveFocus) {
+    if (show) focusDrawingTool()
+    else button('draw').focus({ preventScroll: true })
+  }
+}"""
+new_drawing = """function drawing(show: boolean, moveFocus = false) {
+  // Draw is available only after a replay has installed its board/input stack.
+  if (!board || !transport || !pointer || !maps) {
+    if (show) {
+      const toast = el('toast')
+      toast.hidden = false
+      toast.textContent = 'Load a replay before opening drawing tools.'
+    }
+    return
+  }
+  // A stale map-calibration state must not silently swallow the Draw action.
+  if (show && maps.calibrating) {
+    maps.cancel(false)
+    syncLayers()
+  }
+  const panel = el('tools')
+  if (show) {
+    transport.play(false)
+    inspector.show()
+    showStage()
+  }
+  panel.hidden = !show
+  panel.toggleAttribute('hidden', !show)
+  if (show) panel.style.setProperty('display', 'flex', 'important')
+  else panel.style.setProperty('display', 'none', 'important')
+  button('draw').setAttribute('aria-expanded', String(show))
+  button('draw').classList.toggle('active', show)
+  setTool(show ? 'pen' : 'pan')
+  if (moveFocus) {
+    if (show) focusDrawingTool()
+    else button('draw').focus({ preventScroll: true })
+  }
+}"""
+if old_drawing in main_src:
+    main_src = main_src.replace(old_drawing, new_drawing, 1)
+elif "A stale map-calibration state must not silently swallow the Draw action." not in main_src:
+    raise SystemExit("Could not find the original Draw state transition")
+
+# Use a dedicated capture listener on the Draw button only. This avoids the
+# page-wide capture interception that previously broke other viewer controls.
+main_src = re.sub(r"^button\('draw'\)\.onclick = .*?\\n", "", main_src, count=1, flags=re.M)
+if "VANTAGE_DRAW_DIRECT_BUTTON_HANDLER" not in main_src:
+    draw_anchor = "button('help').onclick = help"
+    direct_handler = """button('help').onclick = help
+// VANTAGE_DRAW_DIRECT_BUTTON_HANDLER
+const drawControl = button('draw')
+drawControl.type = 'button'
+drawControl.onclick = null
+drawControl.addEventListener('click', event => {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  try {
+    const panel = el('tools')
+    drawing(panel.hidden || panel.hasAttribute('hidden'), false)
+  } catch (reason) {
+    console.error('[VANTAGE DRAW] Could not toggle drawing tools', reason)
+    const toast = el('toast')
+    toast.hidden = false
+    toast.textContent = 'Draw error: ' + (reason instanceof Error ? reason.message : String(reason))
+  }
+}, true)"""
+    if draw_anchor not in main_src:
+        raise SystemExit("Could not find the Draw handler insertion point")
+    main_src = main_src.replace(draw_anchor, direct_handler, 1)
+main.write_text(main_src)
+
+# Keep the Riot ID as the primary identity; show name and hashtag as separate
+# visual fields instead of replacing the player name with the agent name.
+roster = viewer_root / "src/roster.ts"
+roster_src = roster.read_text()
+old_identity = "    const label = (window as any).__vantageRiotNames?.[id] || info.name(id), dead = player.deadAt !== undefined, selected = follow === id"
+new_identity = """    const identity = String((window as any).__vantageRiotNames?.[id] || info.name(id))
+    const tagAt = identity.lastIndexOf('#')
+    const label = tagAt > 0 ? identity.slice(0, tagAt) : identity
+    const tag = tagAt > 0 ? identity.slice(tagAt + 1) : ''
+    const dead = player.deadAt !== undefined, selected = follow === id"""
+if old_identity in roster_src:
+    roster_src = roster_src.replace(old_identity, new_identity, 1)
+elif "const tagAt = identity.lastIndexOf('#')" not in roster_src:
+    raise SystemExit("Could not locate the Riot ID field in the replay roster")
+old_player_name = "<strong>${esc(agent !== '—' ? agent : label)}</strong>"
+new_player_name = """<strong class="player-name"><span class="riot-name">${esc(label)}</span>${tag ? '<span class="riot-tag">#' + esc(tag) + '</span>' : ''}</strong>"""
+if old_player_name in roster_src:
+    roster_src = roster_src.replace(old_player_name, new_player_name, 1)
+elif 'class="player-name"' not in roster_src:
+    raise SystemExit("Could not replace the agent-only player label")
+roster.write_text(roster_src)
+
+# The kill marker uses replay-relative time. Define elapsed inside kill() so
+# the animation is type-safe and remains deterministic during scrubbing.
+markers = viewer_root / "src/markers.ts"
+marker_src = markers.read_text()
+kill_start = "  const { ctx, replay, info, layers, art, labels } = board\n  const guide ="
+if kill_start in marker_src and "  const elapsed = Math.max(0, frame.t - event.t)\n  const guide =" not in marker_src:
+    marker_src = marker_src.replace(kill_start, "  const { ctx, replay, info, layers, art, labels } = board\n  const elapsed = Math.max(0, frame.t - event.t)\n  const guide =", 1)
+if "const pulse = (elapsed % 900) / 900" not in marker_src and "const pulse = board.reduceMotion ? 0 : (elapsed % 900) / 900" not in marker_src:
+    raise SystemExit("Could not verify the replay-time kill pulse")
+markers.write_text(marker_src)
+
+# Add a travelling pulse to live ability/projectile trails on the map canvas.
+effects = viewer_root / "src/effects.ts"
+effects_src = effects.read_text()
+trail_end = """    ctx.restore()
+  })
+  return head
+}"""
+trail_motion = """    if (!ended && !board.reduceMotion && visible(board.camera, head, 22)) {
+      const phase = ((frame.t - e.t) % 860) / 860
+      ctx.save()
+      ctx.globalAlpha = .38 * (1 - phase)
+      ring(ctx, head, 4 + phase * 10, 1, tint, 1.35)
+      ctx.globalAlpha = .92
+      disc(ctx, head, 2.2, tint, '#0b1320', 1)
+      ctx.restore()
+    }
+    ctx.restore()
+  })
+  return head
+}"""
+if trail_end in effects_src:
+    effects_src = effects_src.replace(trail_end, trail_motion, 1)
+elif "const phase = ((frame.t - e.t) % 860) / 860" not in effects_src:
+    raise SystemExit("Could not locate the map ability-trail renderer")
+effects.write_text(effects_src)
+
+# Compact roster controls and create a distinct identity hierarchy. The real
+# Riot name/tag and agent/role remain visible, but cards no longer fill the rail.
+viewer_html = viewer_root / "web/index.html"
+html = viewer_html.read_text()
+precision_style = r"""
+<style id="vantage-precision-identity-motion">
+#workspace {
+  grid-template-columns:minmax(178px,min(20vw,240px)) minmax(0,1fr) minmax(178px,min(20vw,240px)) !important;
+}
+.team { min-width:0 !important; }
+.players {
+  align-content:start !important;
+  grid-template-rows:repeat(5,minmax(60px,72px)) !important;
+  gap:6px !important;
+  overflow-y:auto !important;
+  padding:7px 5px !important;
+}
+.player {
+  width:calc(100% - 8px) !important;
+  max-width:232px !important;
+  min-width:0 !important;
+  min-height:60px !important;
+  max-height:72px !important;
+  margin-inline:auto !important;
+  padding:4px 6px !important;
+  grid-template-columns:32px minmax(0,1fr) auto !important;
+  grid-template-rows:minmax(0,1fr) 14px 4px !important;
+  gap:1px 6px !important;
+  border-radius:5px !important;
+  overflow:hidden !important;
+  position:relative !important;
+  isolation:isolate !important;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1),
+    border-color .22s ease,background .22s ease,filter .28s ease !important;
+}
+.player > * { position:relative; z-index:1; }
+.badge { width:28px !important; height:28px !important; grid-area:1/1/3 !important; }
+.player-top {
+  grid-area:1/2 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  justify-content:center !important;
+  min-width:0 !important;
+  gap:1px !important;
+}
+.player-name {
+  display:flex !important;
+  align-items:baseline !important;
+  gap:4px !important;
+  max-width:100% !important;
+  min-width:0 !important;
+  overflow:hidden !important;
+  white-space:nowrap !important;
+  line-height:1.1 !important;
+  font-size:10.5px !important;
+  font-weight:760 !important;
+  letter-spacing:.005em !important;
+}
+.riot-name {
+  min-width:0 !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  color:#f1f1f1 !important;
+}
+.riot-tag {
+  flex:none !important;
+  color:#ff6570 !important;
+  font-size:9px !important;
+  font-weight:850 !important;
+  letter-spacing:.045em !important;
+  text-shadow:0 0 10px #ff465522 !important;
+}
+.player-top .agent {
+  display:flex !important;
+  align-items:center !important;
+  gap:4px !important;
+  max-width:100% !important;
+  overflow:hidden !important;
+  color:#8f9ba7 !important;
+  font-size:8.5px !important;
+  letter-spacing:.07em !important;
+  text-transform:uppercase !important;
+  line-height:1 !important;
+}
+.player-top .role-image { width:10px !important; height:10px !important; }
+.player-line {
+  grid-area:2/2/3/4 !important;
+  display:flex !important;
+  align-items:center !important;
+  gap:4px !important;
+  min-width:0 !important;
+  font-size:8.5px !important;
+}
+.player-line .weapon-image { max-width:25px !important; max-height:13px !important; }
+.player-line .gun-name { font-size:8.5px !important; }
+.player-line .ammo,.player-line .credits { font-size:8px !important; }
+.vitals {
+  grid-area:3/2/4/4 !important;
+  gap:4px !important;
+  margin:0 !important;
+  font-size:8px !important;
+}
+.vitals .hp { height:3px !important; }
+.ult { font-size:8px !important; }
+.team.attack .player { border-left:2px solid #b83d49 !important; }
+.team.defend .player { border-left:2px solid #347fbd !important; }
+.player:hover {
+  transform:translateX(2px) !important;
+  border-color:#777 !important;
+  background:#191919 !important;
+}
+.player.selected:not(.dead) {
+  transform:translateX(3px) !important;
+  border-color:#e8e8e8 !important;
+  box-shadow:inset 0 0 0 1px #ffffff20,0 5px 18px #0008 !important;
+}
+.player.selected:not(.dead)::after {
+  content:"" !important;
+  position:absolute !important;
+  z-index:0 !important;
+  inset:0 !important;
+  pointer-events:none !important;
+  background:linear-gradient(105deg,#ffffff0d,transparent 62%) !important;
+  animation:vantage-card-focus .52s ease-out both !important;
+}
+#strip button.round::before { display:none !important; }
+#strip button.round::after {
+  display:block !important;
+  left:3px !important; right:3px !important;
+  bottom:-5px !important; height:2px !important;
+  opacity:.95 !important;
+}
+#strip button.round[data-winner="Blue"]::after { background:#409dff !important; }
+#strip button.round[data-winner="Red"]::after { background:#ff4655 !important; }
+#tools[hidden] { display:none !important; }
+#tools:not([hidden]) { display:flex !important; }
+.dock { position:relative !important; z-index:60 !important; gap:5px !important; }
+.dock button {
+  min-width:0 !important;
+  min-height:30px !important;
+  padding:5px 8px !important;
+  font-size:10px !important;
+  letter-spacing:.015em !important;
+  border-radius:4px !important;
+}
+#draw { z-index:2147483000 !important; pointer-events:auto !important; touch-action:manipulation !important; }
+#draw.active { border-color:#d8d8d8 !important; color:#fff !important; }
+#tools:not([hidden]) { transform-origin:left center !important; animation:vantage-tools-open .24s cubic-bezier(.2,.8,.2,1) both !important; }
+@keyframes vantage-card-focus {
+  0% { opacity:0; transform:translateX(-12px); }
+  45% { opacity:1; }
+  100% { opacity:.42; transform:translateX(0); }
+}
+@keyframes vantage-tools-open {
+  0% { opacity:0; transform:translate(-7px,-50%) scale(.985); }
+  100% { opacity:1; transform:translate(0,-50%) scale(1); }
+}
+@media(max-width:900px) {
+  #workspace { grid-template-columns:minmax(145px,20vw) minmax(0,1fr) minmax(145px,20vw) !important; }
+  .players { grid-template-rows:repeat(5,minmax(56px,68px)) !important; }
+  .player { max-width:210px !important; min-height:56px !important; max-height:68px !important; }
+}
+@media(max-width:640px) {
+  #workspace { grid-template-columns:minmax(105px,1fr) minmax(0,1.45fr) minmax(105px,1fr) !important; }
+  .players { grid-template-rows:repeat(5,minmax(48px,58px)) !important; padding:4px 2px !important; gap:4px !important; }
+  .player { width:100% !important; max-width:none !important; min-height:48px !important; max-height:58px !important; padding:3px !important; grid-template-columns:1fr !important; grid-template-rows:19px 12px 3px !important; gap:1px !important; }
+  .badge,.ult,.credits { display:none !important; }
+  .player-top { grid-area:1/1 !important; }
+  .player-name { font-size:8.5px !important; gap:2px !important; }
+  .riot-tag { font-size:7.5px !important; }
+  .player-top .agent { font-size:7px !important; }
+  .player-line { grid-area:2/1/3/2 !important; font-size:7px !important; }
+  .player-line .gun-name { font-size:7px !important; }
+  .vitals { grid-area:3/1/4/2 !important; font-size:7px !important; }
+  .dock button { min-height:28px !important; padding:4px 5px !important; font-size:9px !important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .player,#tools:not([hidden]),#strip button.round.current { transition:none!important;animation:none!important; }
+}
+</style>
+"""
+html = re.sub(r'<style id="vantage-precision-identity-motion">.*?</style>', '', html, count=1, flags=re.S)
+html = html.replace("</head>", precision_style + "\\n</head>", 1)
+viewer_html.write_text(html)
