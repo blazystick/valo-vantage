@@ -238,6 +238,11 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
     if(toggle) { toggle.textContent=lang==="en"?"EN / TR":"TR / EN"; toggle.title=lang==="en"?"Switch language":"Dili değiştir"; }
   };
   const setup=()=>{
+    const languageButton=$("#language");
+    if(languageButton && !languageButton.dataset.vantageLabelBound){
+      languageButton.dataset.vantageLabelBound="1";
+      languageButton.addEventListener("click",()=>{queueMicrotask(()=>{lang=new URLSearchParams(location.search).get("lang")==="tr"?"tr":"en";applyLanguage();});});
+    }
     const nav=$(".dock");
     if(nav && !$("#vantage-kill-feed")){
       const b=document.createElement("button");
