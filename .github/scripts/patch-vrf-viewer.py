@@ -222,6 +222,7 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
 #jump-controls{display:flex!important;align-items:center;gap:4px}
 .dock{display:flex;align-items:center;gap:6px}
 .dock .heat-toggle,.dock button[data-panel="layers"],.dock #map-settings,.dock button[data-panel="events"]{display:none!important}
+#live,#first-hit,#lead-in,#next-kill{display:none!important}
 #vantage-kill-feed{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #3b4b5e;border-radius:5px;background:#182331;color:#e9f0f7;font-weight:700}
 #inspector:not([hidden]){display:flex!important;z-index:30}
 #compact,.heat-toggle,#heat,#heat-settings,#heat-panel,#layers-panel,#map-panel,#review{display:none!important}
@@ -263,8 +264,10 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
     if(nav && !$("#vantage-kill-feed")){
       const b=document.createElement("button");
       b.id="vantage-kill-feed"; b.type="button"; b.textContent="Kill Feed";
-      b.addEventListener("click",()=>{const original=$('button[data-panel="events"]');if(original)original.click();});
-      nav.appendChild(b);
+      b.addEventListener("click",()=>{const original=$('button[data-panel="events"]');if(original)original.click();const filter=$("#event-filter");if(filter){const option=[...filter.options].find(o=>o.value==="kill"||/kill/i.test(o.textContent||""));if(option){filter.value=option.value;filter.dispatchEvent(new Event("change",{bubbles:true}));}}});
+      const draw=$("#draw");
+      if(draw) draw.insertAdjacentElement("afterend",b);
+      else nav.appendChild(b);
     }
     const defaults=()=>{
       const set=(id,value)=>{const e=$("#"+id);if(e){e.checked=value;e.disabled=true;e.dispatchEvent(new Event("change",{bubbles:true}));}};
@@ -301,7 +304,7 @@ ui_patch = ui_patch.replace(
 
 if "</head>" not in html:
     raise SystemExit("Could not find replay viewer head closing tag")
-// Highlight the selected TR/EN label without destroying the native language spans.
+# Highlight the selected TR/EN label without destroying the native language spans.
 ui_patch = ui_patch.replace(
     "</style>",
     'html[lang="tr"] #language [lang="tr"],html[lang="en"] #language [lang="en"]{color:var(--text);font-weight:800}#language span{color:var(--subtle)}\\n</style>'
