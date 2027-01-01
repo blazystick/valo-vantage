@@ -1912,7 +1912,6 @@ clean_drawing = """function drawing(show: boolean, moveFocus = false) {
   const tools = el('tools')
   const control = button('draw')
   if (show && (!board || !transport || !pointer || !maps)) {
-    message('loadFirst')
     return
   }
   if (show && maps.calibrating) {
@@ -1934,7 +1933,7 @@ clean_drawing = """function drawing(show: boolean, moveFocus = false) {
   }
 }"""
 draw_src, drawing_count = re.subn(
-    r"function drawing\\(show: boolean, moveFocus = false\\) \\{.*?^\\}",
+    r"function drawing\(show: boolean, moveFocus = false\) \{.*?^\}",
     clean_drawing,
     draw_src,
     count=1,
@@ -1943,7 +1942,7 @@ draw_src, drawing_count = re.subn(
 if drawing_count != 1:
     raise SystemExit("Could not replace the Draw state function cleanly")
 draw_src = re.sub(
-    r"// VANTAGE_DRAW_REBUILT_20270102.*?requestAnimationFrame\\(vantageDrawPublishRect\\)\\n?",
+    r"// VANTAGE_DRAW_REBUILT_20270102.*?requestAnimationFrame\(vantageDrawPublishRect\)\n?",
     "",
     draw_src,
     count=1,
@@ -1967,14 +1966,14 @@ draw_main.write_text(draw_src)
 parent_file = Path("js/vrf-lab.js")
 parent_src = parent_file.read_text()
 parent_src = re.sub(
-    r"\\s*// VANTAGE_DRAW_PARENT_BRIDGE_20270102.*?\\}, true\\);\\n?",
+    r"\s*// VANTAGE_DRAW_PARENT_BRIDGE_20270102.*?\}, true\);\n?",
     "\\n",
     parent_src,
     count=1,
     flags=re.S
 )
 parent_src = re.sub(
-    r"\\s*if\\(event\\.source===frame\\.contentWindow&&event\\.origin===location\\.origin&&event\\.data\\?\\.type===\\"vantage-vrf-draw-rect\\"\\)\\{.*?return;\\}",
+    r"\s*if\(event\.source===frame\.contentWindow&&event\.origin===location\.origin&&event\.data\?\.type===\"vantage-vrf-draw-rect\"\)\{.*?return;\}",
     "",
     parent_src,
     count=1,
