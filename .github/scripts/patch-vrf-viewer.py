@@ -127,7 +127,7 @@ ui_patch = r"""
 :root{--v-bg:#090d13;--v-panel:#101720;--v-line:#273343;--v-red:#ff4655;--v-blue:#56b4ef;font-family:Inter,"Segoe UI",Arial,sans-serif}
 html,body{width:100%;height:100%;min-width:0;overflow:hidden;background:var(--v-bg)}
 body{display:grid;grid-template-rows:58px 44px minmax(0,1fr) 70px}
-.match{height:58px;min-width:0;padding:0 16px;background:#101720;border-bottom:1px solid var(--v-line)}
+.match{position:relative;height:58px;min-width:0;padding:0 16px;background:#101720;border-bottom:1px solid var(--v-line)}
 .identity h1{font-size:18px;font-weight:850;letter-spacing:.07em}
 .identity h1:before{content:"V";display:inline-grid;place-items:center;width:25px;height:25px;margin-right:8px;border:1px solid var(--v-red);color:var(--v-red)}
 .identity h1 span{color:var(--v-red)}
@@ -211,7 +211,7 @@ footer{height:70px;display:grid;grid-template-columns:auto minmax(0,1fr);align-i
     const language=$("#language");
     if(language && !language.dataset.vantageBound){
       language.dataset.vantageBound="1";
-      language.addEventListener("click",()=>{lang=lang==="en"?"tr":"en";applyLanguage();});
+      language.addEventListener("click",event=>{event.preventDefault();event.stopImmediatePropagation();lang=lang==="en"?"tr":"en";applyLanguage();},true);
     }
     const defaults=()=>{
       const set=(id,value)=>{const e=$("#"+id);if(e){e.checked=value;e.disabled=true;e.dispatchEvent(new Event("change",{bubbles:true}));}};
