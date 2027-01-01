@@ -1728,6 +1728,7 @@ rebuilt = """// VANTAGE_DRAW_REBUILT_20270102
 const drawControl = button('draw')
 const drawPanel = el('tools')
 drawControl.type = 'button'
+drawControl.onclick = null
 let vantageDrawOpen = false
 let vantageDrawRectKey = ''
 function vantageDrawPublishRect() {
@@ -1735,26 +1736,13 @@ function vantageDrawPublishRect() {
   const next = [rect.left, rect.top, rect.width, rect.height].map(value => Math.round(value * 10) / 10).join(',')
   if (next === vantageDrawRectKey) return
   vantageDrawRectKey = next
-  window.parent.postMessage({
-    type: 'vantage-vrf-draw-rect',
-    rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
-  }, location.origin)
+  window.parent.postMessage({ type: 'vantage-vrf-draw-rect', rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height } }, location.origin)
 }
 function vantageDrawSet(open: boolean, source: string, focus = false) {
   try {
-    if (!board || !transport || !pointer || !maps) {
-      console.warn('[VANTAGE DRAW] replay input stack is not ready', { source, board: !!board, transport: !!transport, pointer: !!pointer, maps: !!maps })
-      return
-    }
-    if (open && maps.calibrating) {
-      maps.cancel(false)
-      syncLayers()
-    }
-    if (open) {
-      transport.play(false)
-      inspector.show()
-      showStage()
-    }
+    if (!board || !transport || !pointer || !maps) throw new Error('Replay controls are not ready')
+    if (open && maps.calibrating) { maps.cancel(false); syncLayers() }
+    if (open) { transport.play(false); inspector.show(); showStage() }
     vantageDrawOpen = open
     drawPanel.hidden = !open
     drawPanel.toggleAttribute('hidden', !open)
@@ -1764,7 +1752,7 @@ function vantageDrawSet(open: boolean, source: string, focus = false) {
     drawControl.classList.toggle('active', open)
     drawControl.setAttribute('aria-expanded', String(open))
     setTool(open ? 'pen' : 'pan')
-    console.info('[VANTAGE DRAW] state', { source, open, tool: board.sketch.tool, panelDisplay: getComputedStyle(drawPanel).display })
+    console.info('[VANTAGE DRAW] state', { source, open, tool: board.sketch.tool })
     if (focus) {
       if (open) focusDrawingTool()
       else drawControl.focus({ preventScroll: true })
@@ -1777,17 +1765,20 @@ function vantageDrawSet(open: boolean, source: string, focus = false) {
     toast.textContent = 'Draw error: ' + (error instanceof Error ? error.message : String(error))
   }
 }
-function vantageDrawToggle(source: string) {
-  vantageDrawSet(!vantageDrawOpen, source)
-}
+function vantageDrawToggle(source: string, focus = false) { vantageDrawSet(!vantageDrawOpen, source, focus) }
 drawControl.addEventListener('click', event => {
   event.preventDefault()
   event.stopImmediatePropagation()
-  vantageDrawToggle('button-click')
+  vantageDrawToggle('iframe-button', true)
 }, true)
+drawControl.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  vantageDrawToggle('keyboard', true)
+})
 window.addEventListener('message', event => {
   if (event.source !== window.parent || event.origin !== location.origin) return
-  if (event.data?.type === 'vantage-vrf-draw-toggle') vantageDrawToggle('parent-iframe-bridge')
+  if (event.data?.type === 'vantage-vrf-draw-toggle') vantageDrawToggle('parent-bridge', true)
 })
 const vantageDrawObserver = new ResizeObserver(vantageDrawPublishRect)
 vantageDrawObserver.observe(drawControl)
