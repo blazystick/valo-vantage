@@ -40,7 +40,7 @@ names_module = Path("third_party/vrfview/src/names.ts")
 names_source = names_module.read_text()
 names_source = names_source.replace("lang: 'ko' | 'en' = 'en'", "lang: 'tr' | 'en' = 'en'")
 names_source = names_source.replace("lang === 'ko'", "lang === 'tr'")
-names_source = names_source.replace("lang: 'tr' | 'en' = 'en'", "lang: 'en' = 'en'")
+names_source = names_source.replace("lang: 'tr' | 'en' = 'en'", "_lang: 'en' = 'en'")
 names_source = names_source.replace("lang === 'tr' ? 1 : 0", "0")
 names_module.write_text(names_source)
 
@@ -51,7 +51,9 @@ for relative in ("assets.ts", "coaching/strings.ts", "main.ts"):
     module_source = module_source.replace("lang === 'ko'", "lang === 'tr'")
     module_source = module_source.replace("language === 'ko'", "language === 'tr'")
     module_source = module_source.replace("'ko' : 'en'", "'tr' : 'en'")
-    module_source = module_source.replace("? 'en' : 'ko'", "? 'en' : 'tr'")
+    module_source = module_source.replace("? 'en' : 'ko'", "? 'en' : 'en'")
+    # The embedded viewer is English-only; normalize all stale Turkish branches.
+    module_source = module_source.replace("'tr'", "'en'")
     module.write_text(module_source)
 
 main = Path("third_party/vrfview/src/main.ts")
