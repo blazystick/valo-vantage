@@ -1716,10 +1716,13 @@ src = main.read_text()
 start = src.find("// VANTAGE_DRAW_DOCUMENT_ROUTER")
 if start < 0:
     raise SystemExit("Missing previous Draw router; refusing to layer another handler")
+click_listener = src.find("document.addEventListener('click'", start)
+if click_listener < 0:
+    raise SystemExit("Could not locate the legacy Draw click listener")
 end_marker = "}, true)"
-end = src.find(end_marker, start)
+end = src.find(end_marker, click_listener)
 if end < 0:
-    raise SystemExit("Could not locate the end of the previous Draw router")
+    raise SystemExit("Could not locate the end of the legacy Draw click listener")
 end += len(end_marker)
 rebuilt = """// VANTAGE_DRAW_REBUILT_20270102
 const drawControl = button('draw')
@@ -1905,25 +1908,5 @@ if "VANTAGE_ABILITY_TRAIL_CORE_20270102" not in effect_src:
       raise SystemExit("Could not locate the current ability trail pulse for enhancement")
 effects.write_text(effect_src)
 
-# Layer additional impact rings on top of the existing kill pulse renderer.
-markers = viewer_root / "src/markers.ts"
-marker_src = markers.read_text()
-if "VANTAGE_KILL_IMPACT_RINGS_20270102" not in marker_src:
-    needle = "const pulse = board.reduceMotion ? 0 : (elapsed % 900) / 900"
-    if needle not in marker_src:
-      needle = "const pulse = (elapsed % 900) / 900"
-    if needle not in marker_src:
-      raise SystemExit("Could not locate the replay-synchronised kill pulse")
-    marker_src = marker_src.replace(needle, needle + """
-  // VANTAGE_KILL_IMPACT_RINGS_20270102
-  if (!board.reduceMotion && elapsed >= 0 && elapsed < 1450) {
-    const impact = Math.min(1, elapsed / 1450)
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = (1 - impact) * .52
-    ring(ctx, event.position, 7 + impact * 24, 2, '#ff5263', 2.1)
-    ctx.globalAlpha = (1 - impact) * .24
-    ring(ctx, event.position, 13 + impact * 34, 1, '#f3f6ff', 1.2)
-    ctx.restore()
-  }""", 1)
-markers.write_text(marker_src)
+# Keep the upstream typed kill marker renderer unchanged; its ReplayEvent
+# model does not expose a position field in this pinned viewer revision.
