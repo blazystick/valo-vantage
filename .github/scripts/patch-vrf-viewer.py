@@ -1678,7 +1678,7 @@ html = re.sub(
 )
 # Widen both team rails and cards horizontally while preserving compact card height.
 html = re.sub(
-    r"#workspace\s*\{\s*grid-template-columns:minmax\(178px,min\(20vw,240px\)\) minmax\(0,1fr\) minmax\(178px,min\(20vw,240px\)) !important;\s*\}",
+    r"#workspace\s*\{\s*grid-template-columns:minmax\(178px,min\(20vw,240px\)\) minmax\(0,1fr\) minmax\(178px,min\(20vw,240px\)\) !important;\s*\}",
     "#workspace { grid-template-columns:minmax(205px,min(24vw,300px)) minmax(0,1fr) minmax(205px,min(24vw,300px)) !important; }",
     html,
     count=1
