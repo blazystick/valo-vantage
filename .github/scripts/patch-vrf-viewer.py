@@ -6,25 +6,28 @@ new = "    if (!blob || typeof blob.arrayBuffer !== 'function' || blob.size !== 
 if old not in source:
     raise SystemExit("Could not locate the VRF local-file realm check")
 reader.write_text(source.replace(old, new, 1))
-// Switch the upstream viewer language system from English/Korean to English/Turkish.
-const lang = Path("third_party/vrfview/src/i18n.ts")
-let i18n = lang.read_text()
-i18n = i18n.replace("export type Language = 'en' | 'ko'", "export type Language = 'en' | 'tr'")
-i18n = i18n.replace("export const locales = { en: 'en-US', ko: 'ko-KR' } as const", "export const locales = { en: 'en-US', tr: 'tr-TR' } as const")
-i18n = i18n.replace("if (query === 'ko' || query === 'en') return query", "if (query === 'tr' || query === 'en') return query")
-i18n = i18n.replace("if (saved === 'ko' || saved === 'en') return saved", "if (saved === 'tr' || saved === 'en') return saved")
-i18n = i18n.replace("return browser?.toLowerCase().startsWith('ko') ? 'ko' : 'en'", "return browser?.toLowerCase().startsWith('tr') ? 'tr' : 'en'")
-i18n = i18n.replace("type Pair = readonly [en: string, ko: string]", "type Pair = readonly [en: string, tr: string]")
-i18n = i18n.replace("pair[lang === 'ko' ? 1 : 0]", "pair[lang === 'tr' ? 1 : 0]")
-i18n = i18n.replace("language: ['Switch to Korean', '영어로 전환']", "language: ['Switch to Turkish', 'Türkçeye geç']")
-if "export type Language = 'en' | 'tr'" not in i18n or "pair[lang === 'tr' ? 1 : 0]" not in i18n:
+# Convert the viewer's language identifiers to English/Turkish.
+lang = Path("third_party/vrfview/src/i18n.ts")
+i18n = lang.read_text()
+replacements = {
+    "export type Language = 'en' | 'ko'": "export type Language = 'en' | 'tr'",
+    "export const locales = { en: 'en-US', ko: 'ko-KR' } as const": "export const locales = { en: 'en-US', tr: 'tr-TR' } as const",
+    "if (query === 'ko' || query === 'en') return query": "if (query === 'tr' || query === 'en') return query",
+    "if (saved === 'ko' || saved === 'en') return saved": "if (saved === 'tr' || saved === 'en') return saved",
+    "return browser?.toLowerCase().startsWith('ko') ? 'ko' : 'en'": "return browser?.toLowerCase().startsWith('tr') ? 'tr' : 'en'",
+    "type Pair = readonly [en: string, ko: string]": "type Pair = readonly [en: string, tr: string]",
+    "pair[lang === 'ko' ? 1 : 0]": "pair[lang === 'tr' ? 1 : 0]",
+    "language: ['Switch to Korean', '영어로 전환']": "language: ['Switch to Turkish', 'Türkçeye geç']",
+}
+for old, new in replacements.items():
+    i18n = i18n.replace(old, new)
+if "export type Language = 'en' | 'tr'" not in i18n:
     raise SystemExit("Could not convert viewer language system to English/Turkish")
 lang.write_text(i18n)
 
 main = Path("third_party/vrfview/src/main.ts")
-source = main.read_text()
-source = source.replace(" + ' · vrfview'", " + ' · VANTAGE'")
-main.write_text(source)
+main_source = main.read_text().replace(" + ' · vrfview'", " + ' · VANTAGE'")
+main.write_text(main_source)
 styles = Path("third_party/vrfview/web/style.css")
 styles.write_text(styles.read_text() + """
 .player.vantage-coach-selected,
