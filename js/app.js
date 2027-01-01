@@ -322,6 +322,8 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    await writeVrfLog("processing");
    const progress=$("#vrfLabStatus");
    if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"Tüm round verileri tek istekte analiz ediliyor…":"Analyzing the complete match in one request…";}
+   let report="";
+   let reportParts=[];
    try{
     const matchQuestion=lang==="tr"
      ? "Bu VRF maçının TAMAMINI tek bir bütün olarak analiz et. Aşağıdaki rounds dizisindeki HER round'u numara sırasıyla ayrı başlık altında incele; hiçbir round'u atlama veya birleştirme. Her round başlığında önce **HATALAR**, sonra **DOĞRULAR** olsun. Her bulgu ayrı madde; seçili oyuncunun (kullanıcının) kararlarına odaklan ve doğrudan 'sen' diye hitap et. Oyuncu ID'si, Player 1/2 gibi adlar, ham JSON, tuple veya teknik kayıt yazma; ajan adlarını kullan, aynı ajandan birden fazla varsa takım/rol ya da 'takım arkadaşın/rakibin' de. Events kayıtları [round içi saniye, tür, oyuncu, hedef, silah, konum, sonuç, asistler] şeklindedir; kill'de oyuncu öldüren, hedef öldürülendir. 'shot' isabet/hasar kanıtı değildir. Takım ilişkisini roster'dan doğrula. Yalnızca verinin desteklediği olayları değerlendir; eksik veriyi hata/başarı sayma. Aim, ses veya iletişim çıkarımı yapma. Trade, spacing, rotasyon, giriş/retake, site ve Spike kararlarına odaklan. Her bulgunun sonuna tıklanabilir zaman ekle: Round N · 00:59–01:01; round içi saniyeyi doğru dakika:saniyeye çevir, yaklaşık 2 saniyelik aralıkla gerçek olayı kapsa ve round süresini aşma. Zaman uydurma. Bütün round'ları tamamladıktan sonra kısa takım özeti ekle. Yanıtın tamamı Türkçe olsun."
@@ -339,9 +341,9 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      personalityMode:selectedPersonalityMode==="professional"?"professional":"friendly",
      analysisLogId:vrfLogId,vrfMatchReview:true
     },148000);
-    const report=String(matchResult.text||"").trim();
+    report=String(matchResult.text||"").trim();
     if(!report)throw new Error(lang==="tr"?"Maç analizi boş yanıt döndürdü.":"The match analysis returned an empty reply.");
-    const reportParts=rounds.map(round=>{
+    reportParts=rounds.map(round=>{
      const heading=new RegExp("^#{1,4}\\s*(?:Round|Raunt)\\s*"+Number(round.number)+"\\b[^\\n]*\\n?","im");
      const match=report.match(heading);
      if(!match)return "";
