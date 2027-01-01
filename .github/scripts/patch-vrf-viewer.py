@@ -25,6 +25,16 @@ if "export type Language = 'en' | 'tr'" not in i18n:
     raise SystemExit("Could not convert viewer language system to English/Turkish")
 lang.write_text(i18n)
 
+# Keep all viewer modules on the same English/Turkish language union.
+for relative in ("assets.ts", "coaching/strings.ts", "main.ts"):
+    module = Path("third_party/vrfview/src") / relative
+    module_source = module.read_text()
+    module_source = module_source.replace("this.lang === 'ko'", "this.lang === 'tr'")
+    module_source = module_source.replace("lang === 'ko'", "lang === 'tr'")
+    module_source = module_source.replace("language === 'ko'", "language === 'tr'")
+    module_source = module_source.replace("'ko' : 'en'", "'tr' : 'en'")
+    module.write_text(module_source)
+
 main = Path("third_party/vrfview/src/main.ts")
 main_source = main.read_text().replace(" + ' · vrfview'", " + ' · VANTAGE'")
 main.write_text(main_source)
