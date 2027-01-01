@@ -1586,3 +1586,123 @@ if old_late_update in roster_src:
 elif "label.replaceChildren(namePart)" not in roster_src:
     raise SystemExit("Could not preserve name/tag styling after Riot ID resolution")
 roster.write_text(roster_src)
+
+
+# VANTAGE_DRAW_HITTEST_BRIDGE_AND_TAG_GREY_20270102
+# The visible dock button can sit above nested canvas/panel layers. Route the
+# Draw action from the document capture phase by both event path and exact
+# button geometry; this also reveals whether a click reaches the viewer at all.
+main = Path("third_party/vrfview/src/main.ts")
+main_src = main.read_text()
+main_src = re.sub(
+    r"(?ms)^// VANTAGE_DRAW_DIRECT_BUTTON_HANDLER\nconst drawControl = button\('draw'\).*?^\}, true\)\n?",
+    "",
+    main_src,
+    count=1
+)
+# Remove the upstream no-op placeholder as well; there must be one Draw router.
+main_src = re.sub(r"(?m)^button\('draw'\)\.onclick = .*$\n?", "", main_src, count=1)
+if "VANTAGE_DRAW_DOCUMENT_ROUTER" not in main_src:
+    anchor = "button('help').onclick = help"
+    router = """button('help').onclick = help
+// VANTAGE_DRAW_DOCUMENT_ROUTER
+const drawControl = button('draw')
+drawControl.type = 'button'
+drawControl.onclick = null
+let drawSuppressClickUntil = 0
+function vantageDrawActivate(source: string) {
+  try {
+    const toolsPanel = el('tools')
+    const shouldOpen = toolsPanel.hidden || toolsPanel.hasAttribute('hidden') ||
+      getComputedStyle(toolsPanel).display === 'none'
+    console.info('[VANTAGE DRAW] activation received', { source, shouldOpen, board: !!board, pointer: !!pointer, maps: !!maps })
+    drawing(shouldOpen, false)
+    const visible = !toolsPanel.hidden && getComputedStyle(toolsPanel).display !== 'none'
+    drawControl.classList.toggle('active', visible)
+    drawControl.setAttribute('aria-expanded', String(visible))
+    console.info('[VANTAGE DRAW] state after activation', { visible, tool: board?.sketch?.tool })
+    if (shouldOpen && !visible) {
+      toolsPanel.hidden = false
+      toolsPanel.style.setProperty('display', 'flex', 'important')
+      toolsPanel.style.setProperty('visibility', 'visible', 'important')
+    }
+  } catch (reason) {
+    console.error('[VANTAGE DRAW] activation failed', reason)
+    const toast = el('toast')
+    toast.hidden = false
+    toast.textContent = 'Draw error: ' + (reason instanceof Error ? reason.message : String(reason))
+  }
+}
+function vantageDrawHit(event: Event) {
+  const path = typeof event.composedPath === 'function' ? event.composedPath() : []
+  if (path.includes(drawControl) || (event.target instanceof Element && event.target.closest('#draw') === drawControl)) return true
+  if (!('clientX' in event) || !('clientY' in event)) return false
+  const pointerEvent = event as MouseEvent
+  const rect = drawControl.getBoundingClientRect()
+  return pointerEvent.clientX >= rect.left && pointerEvent.clientX <= rect.right &&
+    pointerEvent.clientY >= rect.top && pointerEvent.clientY <= rect.bottom
+}
+document.addEventListener('pointerup', event => {
+  if (!vantageDrawHit(event)) return
+  console.info('[VANTAGE DRAW] pointerup reached Draw hit area', { target: event.target })
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  drawSuppressClickUntil = Date.now() + 650
+  vantageDrawActivate('pointerup')
+}, true)
+document.addEventListener('click', event => {
+  if (!vantageDrawHit(event)) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  if (Date.now() < drawSuppressClickUntil) {
+    drawSuppressClickUntil = 0
+    return
+  }
+  console.info('[VANTAGE DRAW] click reached Draw hit area', { target: event.target })
+  vantageDrawActivate('click')
+}, true)"""
+    if anchor not in main_src:
+        raise SystemExit("Could not find the Draw document router insertion point")
+    main_src = main_src.replace(anchor, router, 1)
+main.write_text(main_src)
+
+# The Riot tag is intentionally secondary metadata: grey, not red.
+viewer_html = Path("third_party/vrfview/web/index.html")
+html = viewer_html.read_text()
+html = re.sub(
+    r"(\.riot-tag\s*\{[^}]*?color:)\s*#[0-9a-fA-F]{3,8}",
+    r"\1 #9299a3",
+    html,
+    count=1,
+    flags=re.S
+)
+# Widen both team rails and cards horizontally while preserving compact card height.
+html = re.sub(
+    r"#workspace\s*\{\s*grid-template-columns:minmax\(178px,min\(20vw,240px\)\) minmax\(0,1fr\) minmax\(178px,min\(20vw,240px\)) !important;\s*\}",
+    "#workspace { grid-template-columns:minmax(205px,min(24vw,300px)) minmax(0,1fr) minmax(205px,min(24vw,300px)) !important; }",
+    html,
+    count=1
+)
+html = html.replace(
+    "width:calc(100% - 8px) !important;\n  max-width:232px !important;",
+    "width:100% !important;\n  max-width:none !important;",
+    1
+)
+html = html.replace(
+    "#workspace { grid-template-columns:minmax(145px,20vw) minmax(0,1fr) minmax(145px,20vw) !important; }",
+    "#workspace { grid-template-columns:minmax(165px,23vw) minmax(0,1fr) minmax(165px,23vw) !important; }",
+    1
+)
+html = html.replace(
+    ".player { max-width:210px !important; min-height:56px !important; max-height:68px !important; }",
+    ".player { max-width:none !important; width:100% !important; min-height:56px !important; max-height:68px !important; }",
+    1
+)
+# Keep the mobile team rails balanced; desktop horizontal expansion is the target.
+# Make the Draw hit area explicit above any dock decoration.
+html = html.replace(
+    "#draw { z-index:2147483000 !important; pointer-events:auto !important; touch-action:manipulation !important; }",
+    "#draw { position:relative !important; z-index:2147483000 !important; pointer-events:auto !important; touch-action:manipulation !important; }\n#draw *,#draw i,#draw span { pointer-events:none !important; }\n.dock { pointer-events:auto !important; isolation:isolate !important; }\nfooter { position:relative !important; z-index:80 !important; }",
+    1
+)
+viewer_html.write_text(html)
