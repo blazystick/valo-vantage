@@ -1901,3 +1901,83 @@ effects.write_text(effect_src)
 
 # Keep the upstream typed kill marker renderer unchanged; its ReplayEvent
 # model does not expose a position field in this pinned viewer revision.
+
+
+# VANTAGE_DRAW_CLEAN_REWRITE_20270102
+# Discard every experimental Draw router/parent hit-test bridge above. Use one
+# native button handler and the viewer's existing BoardInput/Sketch APIs.
+draw_main = Path("third_party/vrfview/src/main.ts")
+draw_src = draw_main.read_text()
+clean_drawing = """function drawing(show: boolean, moveFocus = false) {
+  const tools = el('tools')
+  const control = button('draw')
+  if (show && (!board || !transport || !pointer || !maps)) {
+    message('loadFirst')
+    return
+  }
+  if (show && maps.calibrating) {
+    maps.cancel(false)
+    syncLayers()
+  }
+  if (show) {
+    transport.play(false)
+    inspector.show()
+    showStage()
+  }
+  tools.hidden = !show
+  control.setAttribute('aria-expanded', String(show))
+  control.classList.toggle('active', show)
+  setTool(show ? 'pen' : 'pan')
+  if (moveFocus) {
+    if (show) focusDrawingTool()
+    else control.focus({ preventScroll: true })
+  }
+}"""
+draw_src, drawing_count = re.subn(
+    r"function drawing\\(show: boolean, moveFocus = false\\) \\{.*?^\\}",
+    clean_drawing,
+    draw_src,
+    count=1,
+    flags=re.S | re.M
+)
+if drawing_count != 1:
+    raise SystemExit("Could not replace the Draw state function cleanly")
+draw_src = re.sub(
+    r"// VANTAGE_DRAW_REBUILT_20270102.*?requestAnimationFrame\\(vantageDrawPublishRect\\)\\n?",
+    "",
+    draw_src,
+    count=1,
+    flags=re.S
+)
+draw_anchor = "button('help').onclick = help"
+clean_handler = """button('help').onclick = help
+// VANTAGE_DRAW_CLEAN_BUTTON_20270102
+button('draw').type = 'button'
+button('draw').onclick = event => {
+  event.preventDefault()
+  drawing(el('tools').hidden, true)
+}"""
+if "VANTAGE_DRAW_CLEAN_BUTTON_20270102" not in draw_src:
+    if draw_anchor not in draw_src:
+        raise SystemExit("Could not find the Draw button insertion point")
+    draw_src = draw_src.replace(draw_anchor, clean_handler, 1)
+draw_main.write_text(draw_src)
+
+# Remove the parent-page pointer interception and its iframe rectangle protocol.
+parent_file = Path("js/vrf-lab.js")
+parent_src = parent_file.read_text()
+parent_src = re.sub(
+    r"\\s*// VANTAGE_DRAW_PARENT_BRIDGE_20270102.*?\\}, true\\);\\n?",
+    "\\n",
+    parent_src,
+    count=1,
+    flags=re.S
+)
+parent_src = re.sub(
+    r"\\s*if\\(event\\.source===frame\\.contentWindow&&event\\.origin===location\\.origin&&event\\.data\\?\\.type===\\"vantage-vrf-draw-rect\\"\\)\\{.*?return;\\}",
+    "",
+    parent_src,
+    count=1,
+    flags=re.S
+)
+parent_file.write_text(parent_src)
