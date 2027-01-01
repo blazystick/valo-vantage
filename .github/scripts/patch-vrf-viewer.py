@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 reader = Path("third_party/vrfview/src/reader.ts")
 source = reader.read_text()
