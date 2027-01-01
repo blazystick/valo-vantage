@@ -324,6 +324,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(progress){progress.hidden=false;progress.classList.remove("is-error");progress.textContent=lang==="tr"?"Tüm round verileri tek istekte analiz ediliyor…":"Analyzing the complete match in one request…";}
    let report="";
    let reportParts=[];
+   let matchSummary="";
    try{
     const matchQuestion=lang==="tr"
      ? "Bu VRF maçının TAMAMINI tek bir bütün olarak analiz et. Aşağıdaki rounds dizisindeki HER round'u numara sırasıyla ayrı başlık altında incele; hiçbir round'u atlama veya birleştirme. Her round için başlığı tam olarak `### Raunt N` biçiminde yaz (N yerine gerçek round numarası); altında önce **HATALAR**, sonra **DOĞRULAR** olsun. Her bulgu ayrı madde; seçili oyuncunun (kullanıcının) kararlarına odaklan ve doğrudan 'sen' diye hitap et. Oyuncu ID'si, Player 1/2 gibi adlar, ham JSON, tuple veya teknik kayıt yazma; ajan adlarını kullan, aynı ajandan birden fazla varsa takım/rol ya da 'takım arkadaşın/rakibin' de. Events kayıtları [round içi saniye, tür, oyuncu, hedef, silah, konum, sonuç, asistler] şeklindedir; kill'de oyuncu öldüren, hedef öldürülendir. 'shot' isabet/hasar kanıtı değildir. Takım ilişkisini roster'dan doğrula. Yalnızca verinin desteklediği olayları değerlendir; eksik veriyi hata/başarı sayma. Aim, ses veya iletişim çıkarımı yapma. Trade, spacing, rotasyon, giriş/retake, site ve Spike kararlarına odaklan. Her bulgunun sonuna tıklanabilir zaman ekle: Round N · 00:59–01:01; round içi saniyeyi doğru dakika:saniyeye çevir, yaklaşık 2 saniyelik aralıkla gerçek olayı kapsa ve round süresini aşma. Zaman uydurma. Bütün round'ları tamamladıktan sonra kısa takım özeti ekle. Yanıtın tamamı Türkçe olsun."
@@ -353,11 +354,13 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
     });
     const lastRoundHeading=new RegExp("^#{1,4}\\s*(?:Round|Raunt)\\s*"+Number(rounds[rounds.length-1]?.number||rounds.length)+"\\b[^\\n]*\\n?","im");
     const lastRoundMatch=report.match(lastRoundHeading);
-    let matchSummary="";
     if(lastRoundMatch){
      const afterLastRound=report.slice(lastRoundMatch.index+lastRoundMatch[0].length);
      const summaryHeading=afterLastRound.search(/^(?:#{1,4}\\s*)?(?:Takım Özeti|Maç Özeti|Team Summary|Match Summary|Özet)\\b/im);
-     if(summaryHeading>=0)matchSummary=afterLastRound.slice(summaryHeading).trim();
+     if(summaryHeading>=0){
+      matchSummary=afterLastRound.slice(summaryHeading).trim();
+      reportParts[reportParts.length-1]=String(reportParts[reportParts.length-1]||"").slice(0,summaryHeading).trim();
+     }
     }
     if(reportParts.every(part=>!part)) {
      throw new Error(lang==="tr"?"Gemini round başlıklarını oluşturamadı; analiz güvenli şekilde kaydedilmedi.":"Gemini did not return round headings; the report was not saved.");
