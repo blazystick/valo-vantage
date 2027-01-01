@@ -1706,3 +1706,225 @@ html = html.replace(
     1
 )
 viewer_html.write_text(html)
+
+
+# VANTAGE_DRAW_REBUILT_PARENT_BRIDGE_AND_WIDE_TEAMS_20270102
+# Rebuild Draw as one explicit state machine. The parent page measures the
+# actual button in the iframe and forwards only pointer releases inside it.
+viewer_root = Path("third_party/vrfview")
+main = viewer_root / "src/main.ts"
+src = main.read_text()
+start = src.find("// VANTAGE_DRAW_DOCUMENT_ROUTER")
+if start < 0:
+    raise SystemExit("Missing previous Draw router; refusing to layer another handler")
+end_marker = "}, true)"
+end = src.find(end_marker, start)
+if end < 0:
+    raise SystemExit("Could not locate the end of the previous Draw router")
+end += len(end_marker)
+rebuilt = """// VANTAGE_DRAW_REBUILT_20270102
+const drawControl = button('draw')
+const drawPanel = el('tools')
+drawControl.type = 'button'
+let vantageDrawOpen = false
+let vantageDrawRectKey = ''
+function vantageDrawPublishRect() {
+  const rect = drawControl.getBoundingClientRect()
+  const next = [rect.left, rect.top, rect.width, rect.height].map(value => Math.round(value * 10) / 10).join(',')
+  if (next === vantageDrawRectKey) return
+  vantageDrawRectKey = next
+  window.parent.postMessage({
+    type: 'vantage-vrf-draw-rect',
+    rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
+  }, location.origin)
+}
+function vantageDrawSet(open: boolean, source: string, focus = false) {
+  try {
+    if (!board || !transport || !pointer || !maps) {
+      console.warn('[VANTAGE DRAW] replay input stack is not ready', { source, board: !!board, transport: !!transport, pointer: !!pointer, maps: !!maps })
+      return
+    }
+    if (open && maps.calibrating) {
+      maps.cancel(false)
+      syncLayers()
+    }
+    if (open) {
+      transport.play(false)
+      inspector.show()
+      showStage()
+    }
+    vantageDrawOpen = open
+    drawPanel.hidden = !open
+    drawPanel.toggleAttribute('hidden', !open)
+    drawPanel.style.setProperty('display', open ? 'flex' : 'none', 'important')
+    drawPanel.style.setProperty('visibility', open ? 'visible' : 'hidden', 'important')
+    drawPanel.style.setProperty('pointer-events', open ? 'auto' : 'none', 'important')
+    drawControl.classList.toggle('active', open)
+    drawControl.setAttribute('aria-expanded', String(open))
+    setTool(open ? 'pen' : 'pan')
+    console.info('[VANTAGE DRAW] state', { source, open, tool: board.sketch.tool, panelDisplay: getComputedStyle(drawPanel).display })
+    if (focus) {
+      if (open) focusDrawingTool()
+      else drawControl.focus({ preventScroll: true })
+    }
+    requestAnimationFrame(vantageDrawPublishRect)
+  } catch (error) {
+    console.error('[VANTAGE DRAW] failed', { source, error })
+    const toast = el('toast')
+    toast.hidden = false
+    toast.textContent = 'Draw error: ' + (error instanceof Error ? error.message : String(error))
+  }
+}
+function vantageDrawToggle(source: string) {
+  vantageDrawSet(!vantageDrawOpen, source)
+}
+drawControl.addEventListener('click', event => {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  vantageDrawToggle('button-click')
+}, true)
+window.addEventListener('message', event => {
+  if (event.source !== window.parent || event.origin !== location.origin) return
+  if (event.data?.type === 'vantage-vrf-draw-toggle') vantageDrawToggle('parent-iframe-bridge')
+})
+const vantageDrawObserver = new ResizeObserver(vantageDrawPublishRect)
+vantageDrawObserver.observe(drawControl)
+window.addEventListener('resize', vantageDrawPublishRect, { passive: true })
+requestAnimationFrame(vantageDrawPublishRect)"""
+src = src.slice(0, start) + rebuilt + src.slice(end)
+main.write_text(src)
+
+# Give the parent page an exact hit target for the Draw button inside the iframe.
+parent = Path("js/vrf-lab.js")
+parent_src = parent.read_text()
+anchor = '  window.addEventListener("message",event=>{'
+bridge = """  let drawButtonRect = null;
+  let drawBridgeLast = 0;
+  document.addEventListener("pointerup", event => {
+    if (!document.body.classList.contains("vrf-lab-mode") || !drawButtonRect) return;
+    const frameRect = frame.getBoundingClientRect();
+    if (event.clientX < frameRect.left || event.clientX > frameRect.right ||
+        event.clientY < frameRect.top || event.clientY > frameRect.bottom) return;
+    const x = event.clientX - frameRect.left;
+    const y = event.clientY - frameRect.top;
+    const r = drawButtonRect;
+    if (x < r.x || x > r.x + r.width || y < r.y || y > r.y + r.height) return;
+    const now = performance.now();
+    if (now - drawBridgeLast < 450) return;
+    drawBridgeLast = now;
+    frame.contentWindow?.postMessage({type:"vantage-vrf-draw-toggle"},location.origin);
+    console.info("[VANTAGE DRAW BRIDGE] parent forwarded Draw activation");
+  }, true);
+"""
+if "VANTAGE_DRAW_PARENT_BRIDGE_20270102" not in parent_src:
+    bridge = "  // VANTAGE_DRAW_PARENT_BRIDGE_20270102\n" + bridge
+    if anchor not in parent_src:
+        raise SystemExit("Could not find parent message listener for Draw bridge")
+    parent_src = parent_src.replace(anchor, """  window.addEventListener("message",event=>{
+    if(event.source===frame.contentWindow&&event.origin===location.origin&&event.data?.type==="vantage-vrf-draw-rect"){
+      const r=event.data.rect;
+      drawButtonRect=r&&[r.x,r.y,r.width,r.height].every(Number.isFinite)?r:null;
+      return;
+    }
+    if(event.source!==frame.contentWindow||event.origin!==location.origin)return;""", 1)
+    # Insert the parent pointer bridge immediately before the message listener.
+    parent_src = parent_src.replace('  window.addEventListener("message",event=>{', bridge + '  window.addEventListener("message",event=>{', 1)
+parent.write_text(parent_src)
+
+# The team rails now take substantially more of the viewport; cards use the
+# complete rail width. Keep a sensible center map and collapse only on mobile.
+viewer_html = viewer_root / "web/index.html"
+html = viewer_html.read_text()
+html += """
+<style id="vantage-extra-wide-team-rails">
+#workspace {
+  grid-template-columns:minmax(280px,min(30vw,440px)) minmax(360px,1fr) minmax(280px,min(30vw,440px)) !important;
+}
+.team,.players { min-width:0 !important; }
+.players { padding:10px 12px !important; gap:8px !important; }
+.players .player {
+  width:100% !important; max-width:none !important; min-width:0 !important;
+  min-height:66px !important; max-height:82px !important;
+  padding:6px 12px !important;
+  grid-template-columns:42px minmax(0,1fr) auto !important;
+  gap:3px 12px !important;
+}
+.players .badge { width:36px !important; height:36px !important; }
+.players .player-name { font-size:13px !important; gap:6px !important; }
+.players .riot-tag { color:#9299a3 !important; font-size:10px !important; }
+.players .player-top .agent { font-size:10px !important; }
+.players .player-line { font-size:10px !important; gap:8px !important; }
+.players .player-line .weapon-image { max-width:36px !important; max-height:18px !important; }
+.players .vitals { font-size:9px !important; gap:7px !important; }
+#draw { position:relative !important; z-index:2147483000 !important; pointer-events:auto !important; }
+#tools:not([hidden]) { display:flex !important; pointer-events:auto !important; }
+@media(max-width:1100px) {
+ #workspace { grid-template-columns:minmax(190px,25vw) minmax(250px,1fr) minmax(190px,25vw) !important; }
+ .players { padding:6px 5px !important; gap:5px !important; }
+ .players .player { padding:4px 6px !important; gap:2px 6px !important; }
+}
+@media(max-width:700px) {
+ #workspace { grid-template-columns:minmax(115px,1fr) minmax(0,1.25fr) minmax(115px,1fr) !important; }
+ .players { padding:4px 2px !important; gap:4px !important; }
+ .players .player { min-height:48px !important; max-height:58px !important; padding:3px !important; }
+}
+</style>
+"""
+viewer_html.write_text(html)
+
+# Add more readable, replay-synchronised combat/ability motion. Canvas redraws
+# already follow replay time, so pulses stay deterministic when scrubbing.
+effects = viewer_root / "src/effects.ts"
+effect_src = effects.read_text()
+if "VANTAGE_ABILITY_TRAIL_CORE_20270102" not in effect_src:
+    old = """    if (!ended && !board.reduceMotion && visible(board.camera, head, 22)) {
+      const phase = ((frame.t - e.t) % 860) / 860
+      ctx.save()
+      ctx.globalAlpha = .38 * (1 - phase)
+      ring(ctx, head, 4 + phase * 10, 1, tint, 1.35)
+      ctx.globalAlpha = .92
+      disc(ctx, head, 2.2, tint, '#0b1320', 1)
+      ctx.restore()
+    }"""
+    new = """    // VANTAGE_ABILITY_TRAIL_CORE_20270102
+    if (!ended && !board.reduceMotion && visible(board.camera, head, 30)) {
+      const phase = ((frame.t - e.t) % 760) / 760
+      const wave = .5 + .5 * Math.sin(phase * Math.PI * 2)
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = .13 + wave * .16
+      ring(ctx, head, 7 + phase * 15, 2, tint, 2.2)
+      ctx.globalAlpha = .58
+      ring(ctx, head, 3 + wave * 2, 1, tint, 1.2)
+      ctx.globalAlpha = .95
+      disc(ctx, head, 2.8 + wave * .7, tint, '#0b1320', 1)
+      ctx.restore()
+    }"""
+    if old in effect_src:
+      effect_src = effect_src.replace(old, new, 1)
+    elif "VANTAGE_ABILITY_TRAIL_CORE_20270102" not in effect_src:
+      raise SystemExit("Could not locate the current ability trail pulse for enhancement")
+effects.write_text(effect_src)
+
+# Layer additional impact rings on top of the existing kill pulse renderer.
+markers = viewer_root / "src/markers.ts"
+marker_src = markers.read_text()
+if "VANTAGE_KILL_IMPACT_RINGS_20270102" not in marker_src:
+    needle = "const pulse = board.reduceMotion ? 0 : (elapsed % 900) / 900"
+    if needle not in marker_src:
+      needle = "const pulse = (elapsed % 900) / 900"
+    if needle not in marker_src:
+      raise SystemExit("Could not locate the replay-synchronised kill pulse")
+    marker_src = marker_src.replace(needle, needle + """
+  // VANTAGE_KILL_IMPACT_RINGS_20270102
+  if (!board.reduceMotion && elapsed >= 0 && elapsed < 1450) {
+    const impact = Math.min(1, elapsed / 1450)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = (1 - impact) * .52
+    ring(ctx, event.position, 7 + impact * 24, 2, '#ff5263', 2.1)
+    ctx.globalAlpha = (1 - impact) * .24
+    ring(ctx, event.position, 13 + impact * 34, 1, '#f3f6ff', 1.2)
+    ctx.restore()
+  }""", 1)
+markers.write_text(marker_src)
