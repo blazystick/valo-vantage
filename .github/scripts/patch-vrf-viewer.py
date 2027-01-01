@@ -244,11 +244,13 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
     if(button) button.textContent=t.feed;
     const toggle=$("#language");
     if(toggle) {
-      const activeLanguage=document.documentElement.lang==="tr"?"tr":lang;
-      const label=activeLanguage==="tr"?"TR / EN":"EN / TR";
-      if(toggle.textContent.trim()!==label) toggle.textContent=label;
-      toggle.title=activeLanguage==="tr"?"Dili değiştir":"Switch language";
-      toggle.setAttribute("aria-label",label);
+      // Keep the upstream language spans intact: its CSS highlights the active locale.
+      const trLabel=toggle.querySelector('[lang="tr"]');
+      const enLabel=toggle.querySelector('[lang="en"]');
+      if(trLabel) trLabel.textContent="TR";
+      if(enLabel) enLabel.textContent="EN";
+      toggle.title=lang==="tr"?"Dili değiştir":"Switch language";
+      toggle.setAttribute("aria-label",lang==="tr"?"Türkçe / English":"English / Türkçe");
     }
   };
   const setup=()=>{
@@ -299,5 +301,10 @@ ui_patch = ui_patch.replace(
 
 if "</head>" not in html:
     raise SystemExit("Could not find replay viewer head closing tag")
+// Highlight the selected TR/EN label without destroying the native language spans.
+ui_patch = ui_patch.replace(
+    "</style>",
+    'html[lang="tr"] #language [lang="tr"],html[lang="en"] #language [lang="en"]{color:var(--text);font-weight:800}#language span{color:var(--subtle)}\\n</style>'
+)
 html = html.replace("</head>", ui_patch + "\n</head>", 1)
 viewer_html.write_text(html)
