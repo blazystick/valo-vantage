@@ -351,6 +351,14 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
      const next=report.slice(begin).search(/^#{1,4}\\s*(?:Round|Raunt)\\s*\\d+\\b/m);
      return report.slice(begin,next>=0?begin+next:report.length).trim();
     });
+    const lastRoundHeading=new RegExp("^#{1,4}\\s*(?:Round|Raunt)\\s*"+Number(rounds[rounds.length-1]?.number||rounds.length)+"\\b[^\\n]*\\n?","im");
+    const lastRoundMatch=report.match(lastRoundHeading);
+    let matchSummary="";
+    if(lastRoundMatch){
+     const afterLastRound=report.slice(lastRoundMatch.index+lastRoundMatch[0].length);
+     const summaryHeading=afterLastRound.search(/^(?:#{1,4}\\s*)?(?:Takım Özeti|Maç Özeti|Team Summary|Match Summary|Özet)\\b/im);
+     if(summaryHeading>=0)matchSummary=afterLastRound.slice(summaryHeading).trim();
+    }
     if(reportParts.every(part=>!part)) {
      throw new Error(lang==="tr"?"Gemini round başlıklarını oluşturamadı; analiz güvenli şekilde kaydedilmedi.":"Gemini did not return round headings; the report was not saved.");
     }
@@ -363,7 +371,7 @@ function formatClock(seconds){const s=Math.max(0,Math.floor(Number(seconds)||0))
    if(!session)throw new Error(lang==="tr"?"VRF sohbeti oluşturulamadı.":"Could not open the shared chat.");
    session.title=title;
    session.videoName="VRF";
-   session.analysis={summary:lang==="tr"?"VRF maç analizi tamamlandı. İncelemek istediğin round'u aç.":"VRF match analysis is complete. Open a round to inspect it.",coachMessage:"",rounds,vrfRoundReports:reportParts,vrfReplay:true,mapName:bundle.map?.name||"unknown",roundCount:rounds.length};
+   session.analysis={summary:lang==="tr"?"VRF maç analizi tamamlandı. İncelemek istediğin round'u aç.":"VRF match analysis is complete. Open a round to inspect it.",coachMessage:matchSummary,rounds,vrfRoundReports:reportParts,vrfReplay:true,mapName:bundle.map?.name||"unknown",roundCount:rounds.length};
    session.messages.push({role:"model",text:lang==="tr"?"Maç analizi tamamlandı. Hata ve doğru kararları görmek için aşağıdaki round'lara tıkla.":"Match analysis complete. Click a round below to inspect mistakes and good decisions.",at:new Date().toISOString()});
    session.personalityMode=selectedPersonalityMode;
    activeChatId=id;currentVideoChatId=id;latestAnalysisResult=session.analysis;analysisReady=true;
@@ -1455,6 +1463,17 @@ function focusCoachRound(roundNumber){
    list.append(details);
   });
   content.append(list);
+  if(analysis.coachMessage){
+   const teamSummary=document.createElement("section");
+   teamSummary.className="vrf-match-summary";
+   const heading=document.createElement("h3");
+   heading.textContent=lang==="tr"?"TAKIM ÖZETİ":"TEAM SUMMARY";
+   const body=document.createElement("div");
+   body.innerHTML=renderMarkdown(String(analysis.coachMessage));
+   linkVrfTimeRanges(body,session);
+   teamSummary.append(heading,body);
+   content.append(teamSummary);
+  }
   return true;
 }
 function addChatMessage(role,message,save=true,showVideoSource=false,animate=false){
