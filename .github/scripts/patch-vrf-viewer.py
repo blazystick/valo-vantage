@@ -161,8 +161,8 @@ html = viewer_html.read_text()
 ui_patch = r"""
 <style id="vantage-fixed-replay-ui">
 :root{--v-bg:#090d13;--v-panel:#101720;--v-line:#273343;--v-red:#ff4655;--v-blue:#56b4ef;font-family:Inter,"Segoe UI",Arial,sans-serif}
-html,body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--v-bg)}\nhtml{height:100dvh} body{height:100dvh;min-height:0;grid-template-rows:58px 44px minmax(0,1fr) 82px}
-body{display:grid;grid-template-rows:58px 44px minmax(0,1fr) 70px}
+html,body{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--v-bg)}
+body{display:grid;height:100dvh;grid-template-rows:58px 44px minmax(0,1fr) 110px}
 .match{position:relative;height:58px;min-width:0;padding:0 16px;background:#101720;border-bottom:1px solid var(--v-line)}
 .identity h1{font-size:18px;font-weight:850;letter-spacing:.07em}
 .identity h1:before{content:"V";display:inline-grid;place-items:center;width:25px;height:25px;margin-right:8px;border:1px solid var(--v-red);color:var(--v-red)}
