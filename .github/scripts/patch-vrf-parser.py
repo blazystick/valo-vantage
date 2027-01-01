@@ -289,3 +289,9 @@ if ui_controller.exists():
     ui = ui_controller.read_text()
     ui = ui.replace("    const dock=document.querySelector('footer .dock');if(dock)dock.remove();\n", "")
     ui_controller.write_text(ui)
+
+# Allow the Kill Feed events drawer to open when its dock shortcut is pressed.
+viewer_html = Path("web/index.html")
+html = viewer_html.read_text()
+html = html.replace("</head>", '<style>#inspector:not([hidden]){display:flex!important;z-index:30}</style>\n</head>', 1)
+viewer_html.write_text(html)
