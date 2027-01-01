@@ -266,7 +266,8 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
         });
       }
       const draw=$("#draw");
-      if(draw && draw.parentElement===nav){
+      if(draw){
+        // Always insert directly after Draw, even if the upstream viewer changes its wrappers.
         if(draw.nextElementSibling!==b) draw.insertAdjacentElement("afterend",b);
       } else if(b.parentElement!==nav) {
         nav.appendChild(b);
