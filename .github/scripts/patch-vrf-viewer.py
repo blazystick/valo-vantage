@@ -755,3 +755,162 @@ final_controls_script = r"""
 if 'id="vantage-final-round-draw-script"' not in final_ui_html:
     final_ui_html = final_ui_html.replace("</body>", final_controls_script + "\n</body>", 1)
 viewer_html.write_text(final_ui_html)
+
+
+# VANTAGE_INTERACTION_AND_MOTION_20270101
+# Patch the actual viewer modules before bundling: click handling must call the
+# existing Transport/drawing functions, not rely on CSS or synthetic DOM tricks.
+viewer_root = Path("third_party/vrfview")
+main_ts = viewer_root / "src/main.ts"
+main_src = main_ts.read_text()
+old_draw = "button('draw').onclick = e => drawing(el('tools').hidden, e.detail === 0)"
+if old_draw not in main_src:
+    raise SystemExit("Could not locate the upstream Draw handler")
+main_src = main_src.replace(
+    old_draw,
+    "button('draw').onclick = e => drawing(el('tools').hidden, e.detail === 0)",
+    1
+)
+anchor = "document.addEventListener('click', event => {"
+if anchor not in main_src:
+    raise SystemExit("Could not locate the replay click dispatcher")
+capture = r"""
+// VANTAGE: route round and Draw actions directly before other UI layers can swallow them.
+document.addEventListener('click', event => {
+  const target = event.target instanceof Element ? event.target : undefined
+  if (!target) return
+  const draw = target.closest<HTMLButtonElement>('#draw')
+  if (draw) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    drawing(el('tools').hidden, true)
+    return
+  }
+  const round = target.closest<HTMLButtonElement>('#strip button[data-round]')
+  if (round) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    const index = Number(round.dataset.round)
+    if (Number.isInteger(index)) transport.round(index)
+  }
+}, true)
+
+"""
+if "VANTAGE: route round and Draw actions directly" not in main_src:
+    main_src = main_src.replace(anchor, capture + anchor, 1)
+main_ts.write_text(main_src)
+
+# Death transitions are driven by the replay's actual dead class on each roster card.
+styles = viewer_root / "web/style.css"
+css = styles.read_text()
+css += r"""
+/* VANTAGE motion pass: restrained broadcast-style UI, no neon blue/green panels. */
+:root {
+  --panel: #101010 !important;
+  --panel-raised: #171717 !important;
+  --panel-border: #343434 !important;
+  --text-muted: #a7a7a7 !important;
+  --accent: #dedede !important;
+}
+.match, .rounds, footer, #inspector, .panel, .floating, #tools,
+#zoom, #heat-legend, #player-choices, .dock, #transport, #jump-controls {
+  background-color: #101010 !important;
+  border-color: #333 !important;
+  color: #ededed !important;
+}
+button, select, input, .rounds #strip button, .dock button,
+#transport button, #jump-controls button {
+  background-color: #191919 !important;
+  border-color: #383838 !important;
+  color: #e8e8e8 !important;
+}
+button:hover, select:hover, .rounds #strip button:hover {
+  background-color: #292929 !important;
+  border-color: #777 !important;
+}
+button.active, .dock button.active, #tools button.active,
+.rounds #strip button.current, .rounds #strip button[aria-current="true"] {
+  background: #303030 !important;
+  border-color: #d0d0d0 !important;
+  color: #fff !important;
+  box-shadow: inset 0 -2px #bdbdbd !important;
+}
+#transport #play { background:#e5e5e5!important; color:#101010!important; border-color:#fff!important; }
+#tools:not([hidden]) { background:#0c0c0c!important; border-color:#555!important; }
+#stage { background:#080808!important; border-color:#333!important; }
+#board { filter: saturate(.92) contrast(1.035); }
+.players .player {
+  transform: translateZ(0);
+  transition: filter .52s cubic-bezier(.2,.75,.25,1),
+    opacity .52s ease, background-color .42s ease,
+    border-color .42s ease, box-shadow .42s ease !important;
+  will-change: filter, opacity;
+}
+.players .player.dead {
+  filter: grayscale(1) brightness(.43) saturate(0) !important;
+  opacity: .76 !important;
+  background: linear-gradient(110deg,#101010,#171717 54%,#0b0b0b) !important;
+  border-color: #292929 !important;
+  box-shadow: inset 3px 0 0 #555, 0 3px 12px rgba(0,0,0,.3) !important;
+}
+.players .player.dead .badge,
+.players .player.dead .portrait-image,
+.players .player.dead .agent,
+.players .player.dead .player-line,
+.players .player.dead .vitals {
+  filter: grayscale(1) brightness(.62) !important;
+}
+.players .player.dead .badge { position:relative; }
+.players .player.dead .badge::after {
+  content:""; position:absolute; inset:-3px; border:1px solid #777;
+  border-radius:50%; opacity:0; animation:vantage-death-ring .72s ease-out 1;
+}
+.players .player.dead .player-top strong { color:#999!important; }
+.players .player.selected:not(.dead) {
+  border-color:#eee!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 16px rgba(255,255,255,.09)!important;
+  animation:vantage-select-in .34s cubic-bezier(.2,.8,.2,1) both;
+}
+#spotlight:not([hidden]) { animation:vantage-panel-in .28s cubic-bezier(.2,.8,.2,1) both; }
+#tools:not([hidden]) { animation:vantage-panel-in .2s cubic-bezier(.2,.8,.2,1) both; transform-origin:bottom right; }
+#player-choices:not([hidden]) { animation:vantage-panel-in .22s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vantage-death-ring {
+  0% { opacity:.75; transform:scale(.62); }
+  100% { opacity:0; transform:scale(1.65); }
+}
+@keyframes vantage-select-in {
+  0% { transform:translateY(3px) scale(.985); }
+  100% { transform:translateY(0) scale(1); }
+}
+@keyframes vantage-panel-in {
+  0% { opacity:0; transform:translateY(7px) scale(.985); }
+  100% { opacity:1; transform:translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .players .player, #spotlight, #tools, #player-choices { animation:none!important; transition:none!important; }
+}
+"""
+styles.write_text(css)
+
+# Add an animated impact ripple to the actual canvas kill marker. It is keyed to
+# replay time, so it remains deterministic while scrubbing and when paused.
+markers = viewer_root / "src/markers.ts"
+marker_src = markers.read_text()
+old = """        disc(ctx, hit, 11, '#141820', color(victim), 1.7)
+        text(ctx, '×', ...hit, 17, '#ffede5')
+        sideCue(ctx, victim, [hit[0] + 8, hit[1] - 8], 4)"""
+new = """        const pulse = board.reduceMotion ? 0 : (elapsed % 760) / 760
+        if (pulse > 0) {
+          ctx.save()
+          ctx.globalAlpha = (1 - pulse) * .42
+          ring(ctx, hit, 12 + pulse * 17, 1, '#f0f0f0', 1.35)
+          ctx.restore()
+        }
+        disc(ctx, hit, 11, '#141414', color(victim), 1.7)
+        text(ctx, '×', ...hit, 17, '#fff')
+        sideCue(ctx, victim, [hit[0] + 8, hit[1] - 8], 4)"""
+if old not in marker_src:
+    raise SystemExit("Could not locate the upstream kill marker drawing block")
+if "const pulse = board.reduceMotion ? 0 : (elapsed % 760) / 760" not in marker_src:
+    marker_src = marker_src.replace(old, new, 1)
+markers.write_text(marker_src)
