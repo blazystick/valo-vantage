@@ -24,7 +24,7 @@ for old, new in replacements.items():
 # The embedded replay viewer is English-only. Do not expose or retain a locale switch.
 i18n = i18n.replace("export type Language = 'en' | 'tr'", "export type Language = 'en'")
 i18n = i18n.replace("export const locales = { en: 'en-US', tr: 'tr-TR' } as const", "export const locales = { en: 'en-US' } as const")
-i18n = re.sub(r'export function chooseLanguage\\(.*?\\n}\\n', "export function chooseLanguage(_query?: string | null, _saved?: string | null, _browser?: string): Language {\\n  return 'en'\\n}\\n", i18n, count=1, flags=re.S)
+i18n = re.sub(r'export function chooseLanguage\(.*?\n}\n', "export function chooseLanguage(_query?: string | null, _saved?: string | null, _browser?: string): Language {\n  return 'en'\n}\n", i18n, count=1, flags=re.S)
 i18n = i18n.replace("export const localized = (pair: Pair, lang = language) => pair[lang === 'tr' ? 1 : 0]", "export const localized = (pair: Pair, _lang = language) => pair[0]")
 i18n = i18n.replace("language: ['Switch to Turkish', 'Türkçeye geç']", "language: ['Language switching is disabled', '']")
 i18n = i18n.replace("lang === 'tr' ? 1 : 0", "0")
@@ -62,7 +62,7 @@ main.write_text(main_source)
 viewer_html = Path("third_party/vrfview/web/index.html")
 html_source = viewer_html.read_text()
 import re
-html_source = re.sub(r'\\s*<button id="language"[^>]*>.*?</button>', '', html_source, count=1, flags=re.S)
+html_source = re.sub(r'\s*<button id="language"[^>]*>.*?</button>', '', html_source, count=1, flags=re.S)
 if '한국어' in html_source or '<span lang="ko">' in html_source:
     raise SystemExit("Could not replace the Korean language switch label")
 viewer_html.write_text(html_source)
