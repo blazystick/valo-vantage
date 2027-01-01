@@ -21,8 +21,16 @@ replacements = {
 }
 for old, new in replacements.items():
     i18n = i18n.replace(old, new)
-if "export type Language = 'en' | 'tr'" not in i18n:
-    raise SystemExit("Could not convert viewer language system to English/Turkish")
+# The embedded replay viewer is English-only. Do not expose or retain a locale switch.
+i18n = i18n.replace("export type Language = 'en' | 'tr'", "export type Language = 'en'")
+i18n = i18n.replace("export const locales = { en: 'en-US', tr: 'tr-TR' } as const", "export const locales = { en: 'en-US' } as const")
+i18n = re.sub(r'export function chooseLanguage\\(.*?\\n}\\n', "export function chooseLanguage(_query?: string | null, _saved?: string | null, _browser?: string): Language {\\n  return 'en'\\n}\\n", i18n, count=1, flags=re.S)
+i18n = i18n.replace("export const localized = (pair: Pair, lang = language) => pair[lang === 'tr' ? 1 : 0]", "export const localized = (pair: Pair, _lang = language) => pair[0]")
+i18n = i18n.replace("language: ['Switch to Turkish', 'Türkçeye geç']", "language: ['Language switching is disabled', '']")
+i18n = i18n.replace("lang === 'tr' ? 1 : 0", "0")
+lang.write_text(i18n)
+if "export type Language = 'en'" not in i18n:
+    raise SystemExit("Could not lock the VRF viewer to English-only mode")
 lang.write_text(i18n)
 
 # Keep all viewer modules on the same English/Turkish language union.
@@ -31,6 +39,8 @@ names_module = Path("third_party/vrfview/src/names.ts")
 names_source = names_module.read_text()
 names_source = names_source.replace("lang: 'ko' | 'en' = 'en'", "lang: 'tr' | 'en' = 'en'")
 names_source = names_source.replace("lang === 'ko'", "lang === 'tr'")
+names_source = names_source.replace("lang: 'tr' | 'en' = 'en'", "lang: 'en' = 'en'")
+names_source = names_source.replace("lang === 'tr' ? 1 : 0", "0")
 names_module.write_text(names_source)
 
 for relative in ("assets.ts", "coaching/strings.ts", "main.ts"):
@@ -51,7 +61,8 @@ main.write_text(main_source)
 # Replace the upstream hard-coded Korean language label in the actual HTML.
 viewer_html = Path("third_party/vrfview/web/index.html")
 html_source = viewer_html.read_text()
-html_source = html_source.replace('<span lang="ko">한국어</span><span aria-hidden="true">/</span><span lang="en">EN</span>', '<span lang="tr">TR</span><span aria-hidden="true">/</span><span lang="en">EN</span>')
+import re
+html_source = re.sub(r'\\s*<button id="language"[^>]*>.*?</button>', '', html_source, count=1, flags=re.S)
 if '한국어' in html_source or '<span lang="ko">' in html_source:
     raise SystemExit("Could not replace the Korean language switch label")
 viewer_html.write_text(html_source)
@@ -181,7 +192,7 @@ body{display:grid;height:100dvh;grid-template-rows:58px 44px minmax(0,1fr) 110px
 .score b{font-size:24px}
 .actions{gap:7px}
 #demo,#help{display:none!important}
-#language{min-width:86px;border:1px solid #344253;border-radius:5px}
+#language{display:none!important}
 .rounds{height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:#111923;border-bottom:1px solid var(--v-line)}
 .rounds>strong{display:none!important}
 .rounds #strip{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;max-width:100%;overflow:hidden}
@@ -223,7 +234,7 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
 .dock{display:flex;align-items:center;gap:6px}
 .dock .heat-toggle,.dock button[data-panel="layers"],.dock #map-settings,.dock button[data-panel="events"]{display:none!important}
 #live,#first-hit,#lead-in,#next-kill{display:none!important}
-#vantage-kill-feed{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #3b4b5e;border-radius:5px;background:#182331;color:#e9f0f7;font-weight:700}
+.dock{display:flex!important;align-items:center;gap:8px}#draw{order:1!important}#vantage-kill-feed{order:2!important;display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #3b4b5e;border-radius:5px;background:#182331;color:#e9f0f7;font-weight:700}
 #inspector:not([hidden]){display:flex!important;z-index:30}
 #compact,.heat-toggle,#heat,#heat-settings,#heat-panel,#layers-panel,#map-panel,#review{display:none!important}
 @media(max-width:900px){body{grid-template-rows:54px 40px minmax(0,1fr) 120px}footer{height:120px;min-height:120px;grid-template-columns:1fr;grid-template-rows:36px 42px 30px;gap:3px}#transport{justify-content:center}#jump-controls{justify-content:center;flex-wrap:wrap}.dock{justify-content:center}.match{height:54px;padding-inline:8px}.scoreboard{gap:8px}.score b{font-size:19px}#workspace{grid-template-columns:minmax(155px,25vw) minmax(0,1fr) minmax(155px,25vw)}.player{grid-template-columns:30px minmax(0,1fr);padding:3px 5px;gap:1px 5px}.badge{width:28px;height:28px}.player-top strong{font-size:10px}.player-top .agent,.player-line{font-size:9px}.credits{display:none!important}}
@@ -232,42 +243,31 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
 <script>
 (() => {
   const $ = (sel, root=document) => root.querySelector(sel);
-  const translations = {
-    en: {feed:"Kill Feed", attack:"ATTACKERS", defend:"DEFENDERS"},
-    tr: {feed:"Öldürme Akışı", attack:"SALDIRANLAR", defend:"SAVUNANLAR"}
-  };
-  let lang = new URLSearchParams(location.search).get("lang") === "tr" ? "tr" : "en";
-  const applyLanguage = () => {
-    const t=translations[lang];
-    const attack=$("#attack-title"), defend=$("#defend-title"), button=$("#vantage-kill-feed");
-    if(attack) attack.textContent=t.attack;
-    if(defend) defend.textContent=t.defend;
-    if(button) button.textContent=t.feed;
-    const toggle=$("#language");
-    if(toggle) {
-      // Keep the upstream language spans intact: its CSS highlights the active locale.
-      const trLabel=toggle.querySelector('[lang="tr"]');
-      const enLabel=toggle.querySelector('[lang="en"]');
-      if(trLabel) trLabel.textContent="TR";
-      if(enLabel) enLabel.textContent="EN";
-      toggle.title=lang==="tr"?"Dili değiştir":"Switch language";
-      toggle.setAttribute("aria-label",lang==="tr"?"Türkçe / English":"English / Türkçe");
-    }
-  };
   const setup=()=>{
     const languageButton=$("#language");
-    if(languageButton && !languageButton.dataset.vantageLabelBound){
-      languageButton.dataset.vantageLabelBound="1";
-      languageButton.addEventListener("click",()=>{setTimeout(()=>{lang=document.documentElement.lang==="tr"?"tr":"en";applyLanguage();},0);});
-    }
+    if(languageButton) languageButton.remove();
     const nav=$(".dock");
-    if(nav && !$("#vantage-kill-feed")){
-      const b=document.createElement("button");
-      b.id="vantage-kill-feed"; b.type="button"; b.textContent="Kill Feed";
-      b.addEventListener("click",()=>{const original=$('button[data-panel="events"]');if(original)original.click();const filter=$("#event-filter");if(filter){const option=[...filter.options].find(o=>o.value==="kill"||/kill/i.test(o.textContent||""));if(option){filter.value=option.value;filter.dispatchEvent(new Event("change",{bubbles:true}));}}});
+    if(nav){
+      let b=$("#vantage-kill-feed");
+      if(!b){
+        b=document.createElement("button");
+        b.id="vantage-kill-feed"; b.type="button"; b.textContent="Kill Feed";
+        b.addEventListener("click",()=>{
+          const original=$('button[data-panel="events"]');
+          if(original) original.click();
+          const filter=$("#event-filter");
+          if(filter){
+            const option=[...filter.options].find(o=>o.value==="kill"||/kill/i.test(o.textContent||""));
+            if(option){filter.value=option.value;filter.dispatchEvent(new Event("change",{bubbles:true}));}
+          }
+        });
+      }
       const draw=$("#draw");
-      if(draw) draw.insertAdjacentElement("afterend",b);
-      else nav.appendChild(b);
+      if(draw && draw.parentElement===nav){
+        if(draw.nextElementSibling!==b) draw.insertAdjacentElement("afterend",b);
+      } else if(b.parentElement!==nav) {
+        nav.appendChild(b);
+      }
     }
     const defaults=()=>{
       const set=(id,value)=>{const e=$("#"+id);if(e){e.checked=value;e.disabled=true;e.dispatchEvent(new Event("change",{bubbles:true}));}};
@@ -282,12 +282,12 @@ footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;g
       });
       const assets=$("#assets");if(assets){assets.checked=true;assets.disabled=true;assets.dispatchEvent(new Event("change",{bubbles:true}));}
     };
-    defaults(); applyLanguage();
+    defaults();
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",setup,{once:true});else setup();
   const observer=new MutationObserver(()=>{setup();});
   observer.observe(document.documentElement,{subtree:true,childList:true});
-  setTimeout(()=>observer.disconnect(),12000);
+  // Keep watching: the upstream viewer can rebuild the dock after initialization.
 })();
 </script>
 """
