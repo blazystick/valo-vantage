@@ -1809,7 +1809,7 @@ bridge = """  let drawButtonRect = null;
     console.info("[VANTAGE DRAW BRIDGE] parent forwarded Draw activation");
   }, true);
 """
-if "VANTAGE_DRAW_PARENT_BRIDGE_20270102" not in parent_src:
+if False:  # Parent hit-testing bridge removed; Draw now handles its own native button.
     bridge = "  // VANTAGE_DRAW_PARENT_BRIDGE_20270102\n" + bridge
     if anchor not in parent_src:
         raise SystemExit("Could not find parent message listener for Draw bridge")
@@ -1967,7 +1967,7 @@ parent_file = Path("js/vrf-lab.js")
 parent_src = parent_file.read_text()
 parent_src = re.sub(
     r"\s*// VANTAGE_DRAW_PARENT_BRIDGE_20270102.*?\}, true\);\n?",
-    "\\n",
+    "\n",
     parent_src,
     count=1,
     flags=re.S
