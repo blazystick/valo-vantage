@@ -1276,7 +1276,7 @@ elif "A stale map-calibration state must not silently swallow the Draw action." 
 
 # Use a dedicated capture listener on the Draw button only. This avoids the
 # page-wide capture interception that previously broke other viewer controls.
-main_src = re.sub(r"^button\('draw'\)\.onclick = .*?\\n", "", main_src, count=1, flags=re.M)
+main_src = re.sub(r"^button\('draw'\)\.onclick = .*$", "", main_src, count=1, flags=re.M)
 if "VANTAGE_DRAW_DIRECT_BUTTON_HANDLER" not in main_src:
     draw_anchor = "button('help').onclick = help"
     direct_handler = """button('help').onclick = help
@@ -1544,5 +1544,5 @@ precision_style = r"""
 </style>
 """
 html = re.sub(r'<style id="vantage-precision-identity-motion">.*?</style>', '', html, count=1, flags=re.S)
-html = html.replace("</head>", precision_style + "\\n</head>", 1)
+html = html.replace("</head>", precision_style + "\n</head>", 1)
 viewer_html.write_text(html)
