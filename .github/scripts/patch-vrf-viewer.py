@@ -116,3 +116,126 @@ styles.write_text(styles.read_text() + """
 }
 .players .player.vantage-coach-selected::after { display: none !important; }
 """)
+
+
+# VANTAGE_FIXED_REPLAY_UI: presentation-only changes. Preserve upstream DOM nodes.
+from pathlib import Path
+viewer_html = Path("third_party/vrfview/web/index.html")
+html = viewer_html.read_text()
+ui_patch = r"""
+<style id="vantage-fixed-replay-ui">
+:root{--v-bg:#090d13;--v-panel:#101720;--v-line:#273343;--v-red:#ff4655;--v-blue:#56b4ef;font-family:Inter,"Segoe UI",Arial,sans-serif}
+html,body{width:100%;height:100%;min-width:0;overflow:hidden;background:var(--v-bg)}
+body{display:grid;grid-template-rows:58px 44px minmax(0,1fr) 70px}
+.match{height:58px;min-width:0;padding:0 16px;background:#101720;border-bottom:1px solid var(--v-line)}
+.identity h1{font-size:18px;font-weight:850;letter-spacing:.07em}
+.identity h1:before{content:"V";display:inline-grid;place-items:center;width:25px;height:25px;margin-right:8px;border:1px solid var(--v-red);color:var(--v-red)}
+.identity h1 span{color:var(--v-red)}
+#source,.clock,#round-number,#clock,#phase{display:none!important}
+.scoreboard{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:24px}
+.score b{font-size:24px}
+.actions{gap:7px}
+#demo,#help{display:none!important}
+#language{min-width:86px;border:1px solid #344253;border-radius:5px}
+.rounds{height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:#111923;border-bottom:1px solid var(--v-line)}
+.rounds>strong{display:none!important}
+.rounds #strip{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;max-width:100%;overflow:hidden}
+.rounds #strip button{min-width:32px;height:30px;border-radius:5px}
+#round-buy,#round-trades{display:none!important}
+#workspace{display:grid!important;grid-template-columns:minmax(210px,min(24vw,300px)) minmax(300px,1fr) minmax(210px,min(24vw,300px));grid-template-rows:minmax(0,1fr);gap:0;min-width:0;min-height:0;overflow:hidden;background:#080b10}
+.team{display:flex!important;flex-direction:column!important;min-width:0;min-height:0;overflow:hidden;background:#0c121a}
+.team.attack{grid-column:3;grid-row:1}.team.defend{grid-column:1;grid-row:1}
+.team-title{height:38px;min-height:38px;display:flex;align-items:center;justify-content:center;padding:0 10px;background:#121b26;border-bottom:1px solid var(--v-line)}
+.team-title h2{font-size:12px;letter-spacing:.1em;font-weight:850}
+.team.attack .team-title h2{color:var(--v-red)}.team.defend .team-title h2{color:var(--v-blue)}
+.team-title>span,.team-buy,.team-bottom,.spike-card,#objective,#feed,#all-kills{display:none!important}
+.players{display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:6px;min-width:0;min-height:0;overflow:hidden;padding:8px;background:#0a1017}
+.player{display:grid;grid-template-columns:42px minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 17px 5px;align-items:center;gap:2px 8px;min-width:0;min-height:0;width:100%;padding:5px 8px;border:1px solid #2b3949;border-radius:6px;background:#151e29}
+.team.defend .player{border-left:3px solid var(--v-blue)}.team.attack .player{border-left:3px solid var(--v-red)}
+.badge{grid-area:1/1/3;width:38px;height:38px;border-radius:50%;overflow:visible}
+.player-top{grid-area:1/2;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.player-top strong{max-width:100%;font-size:12px;font-weight:750;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-top .agent{font-size:10px;color:#aab8c8}
+.player-line{grid-area:2/2;display:flex;align-items:center;gap:6px;min-width:0;font-size:10px}
+.weapon-image{max-width:34px;max-height:20px;object-fit:contain}
+.gun-name{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ammo,.credits{font-size:9px;color:#aab6c4;white-space:nowrap}
+.credits{grid-column:3;grid-row:2}
+.vitals{grid-area:3/2/4/4;display:flex;align-items:center;gap:6px;min-width:0;margin:0;font-size:9px}
+.hp{height:4px;flex:1;max-width:none;border-radius:2px}.hp i{border-radius:2px}
+.armor,.kda{white-space:nowrap}
+#stage{grid-column:2;grid-row:1;min-width:0;min-height:0;margin:8px;border:1px solid var(--v-line);border-radius:6px;overflow:hidden}
+#board{width:100%;height:100%;display:block}
+footer{height:70px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:7px 12px;background:#101720;border-top:1px solid var(--v-line);min-width:0}
+#transport{display:flex;align-items:center;gap:7px}
+#transport button{height:38px;min-width:42px;border-radius:5px}
+#back,#forward,#loop{display:none!important}
+#speeds{height:36px;min-width:68px}
+.timeline-stack{min-width:0;width:100%}
+.track-wrap{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:7px}
+#scrubber{height:28px;min-width:0}#scrubber canvas{width:100%;height:100%}#seek{width:100%}
+#jump-controls{display:none!important}
+.dock{display:flex;align-items:center;gap:6px}
+.dock #draw,.dock .heat-toggle,.dock button[data-panel="layers"],.dock #map-settings,.dock button[data-panel="events"]{display:none!important}
+#vantage-kill-feed{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #3b4b5e;border-radius:5px;background:#182331;color:#e9f0f7;font-weight:700}
+#inspector:not([hidden]){display:flex!important;z-index:30}
+#compact,.heat-toggle,#heat,#heat-settings,#heat-panel,#layers-panel,#map-panel,#review{display:none!important}
+@media(max-width:900px){body{grid-template-rows:54px 40px minmax(0,1fr) 64px}.match{height:54px;padding-inline:8px}.scoreboard{gap:8px}.score b{font-size:19px}#workspace{grid-template-columns:minmax(155px,25vw) minmax(0,1fr) minmax(155px,25vw)}.player{grid-template-columns:30px minmax(0,1fr);padding:3px 5px;gap:1px 5px}.badge{width:28px;height:28px}.player-top strong{font-size:10px}.player-top .agent,.player-line{font-size:9px}.credits{display:none!important}}
+@media(max-width:640px){body{grid-template-rows:50px 36px minmax(0,1fr) 58px}.match{height:50px}.identity .match-name{display:none}.scoreboard{position:static;transform:none;margin-left:auto}.score b{font-size:16px}#workspace{grid-template-columns:minmax(112px,1fr) minmax(0,1.5fr) minmax(112px,1fr)}.team-title{height:28px;min-height:28px;padding:0 3px}.team-title h2{font-size:9px}.players{padding:4px 3px;gap:4px}.player{grid-template-columns:1fr;grid-template-rows:22px 15px 4px;padding:3px;gap:1px}.badge,.ult,.credits{display:none!important}.player-top{grid-area:1/1}.player-top strong{font-size:9px}.player-top .agent{font-size:8px}.player-line{grid-area:2/1}.vitals{grid-area:3/1}.armor,.kda{display:none!important}footer{height:58px;padding:4px 6px;gap:5px}#transport button{min-width:34px;height:32px}#speeds{min-width:54px;height:32px}.track-wrap{grid-template-columns:28px minmax(0,1fr) 28px;gap:4px}}
+</style>
+<script>
+(() => {
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const translations = {
+    en: {feed:"Kill Feed", attack:"ATTACKERS", defend:"DEFENDERS"},
+    tr: {feed:"Öldürme Akışı", attack:"SALDIRANLAR", defend:"SAVUNANLAR"}
+  };
+  let lang = "en";
+  const applyLanguage = () => {
+    const t=translations[lang];
+    const attack=$("#attack-title"), defend=$("#defend-title"), button=$("#vantage-kill-feed");
+    if(attack) attack.textContent=t.attack;
+    if(defend) defend.textContent=t.defend;
+    if(button) button.textContent=t.feed;
+    const toggle=$("#language");
+    if(toggle) { toggle.textContent=lang==="en"?"EN / TR":"TR / EN"; toggle.title=lang==="en"?"Switch language":"Dili değiştir"; }
+  };
+  const setup=()=>{
+    const nav=$(".dock");
+    if(nav && !$("#vantage-kill-feed")){
+      const b=document.createElement("button");
+      b.id="vantage-kill-feed"; b.type="button"; b.textContent="Kill Feed";
+      b.addEventListener("click",()=>{const original=$('button[data-panel="events"]');if(original)original.click();});
+      nav.appendChild(b);
+    }
+    const language=$("#language");
+    if(language && !language.dataset.vantageBound){
+      language.dataset.vantageBound="1";
+      language.addEventListener("click",()=>{lang=lang==="en"?"tr":"en";applyLanguage();});
+    }
+    const defaults=()=>{
+      const set=(id,value)=>{const e=$("#"+id);if(e){e.checked=value;e.disabled=true;e.dispatchEvent(new Event("change",{bubbles:true}));}};
+      set("skip-buy",false);
+      set("hide-results",false);
+      set("assets",true);
+      const trail=$("#trail");if(trail){trail.value="3";trail.disabled=true;trail.dispatchEvent(new Event("change",{bubbles:true}));}
+      $("#layer-options")?.querySelectorAll('input[type="checkbox"][data-layer]').forEach(e=>{
+        const label=((e.dataset.layer||"")+" "+(e.closest("label")?.innerText||"")).toLowerCase();
+        const off=/high.?contrast|elevation.?arrows/.test(label);
+        e.checked=!off;e.disabled=true;e.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      const assets=$("#assets");if(assets){assets.checked=true;assets.disabled=true;assets.dispatchEvent(new Event("change",{bubbles:true}));}
+    };
+    defaults(); applyLanguage();
+  };
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",setup,{once:true});else setup();
+  const observer=new MutationObserver(()=>{setup();});
+  observer.observe(document.documentElement,{subtree:true,childList:true});
+  setTimeout(()=>observer.disconnect(),12000);
+})();
+</script>
+"""
+if "</head>" not in html:
+    raise SystemExit("Could not find replay viewer head closing tag")
+html = html.replace("</head>", ui_patch + "\n</head>", 1)
+viewer_html.write_text(html)
