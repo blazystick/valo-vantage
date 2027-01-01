@@ -158,6 +158,7 @@ from pathlib import Path
 import re
 viewer_html = Path("web/index.html")
 html = viewer_html.read_text()
+original_html = html
 html = html.replace('<strong data-i18n="rounds"></strong>', '')
 html = re.sub(r'\s*<button id="round-buy".*?</button>', '', html, count=1)
 html = re.sub(r'\s*<button id="round-trades".*?</button>', '', html, count=1)
@@ -181,6 +182,9 @@ html = html.replace('<span id="attack-alive"></span>', '', 1).replace('<span id=
 html = html.replace('<small id="attack-count"></small>', '', 1).replace('<small id="defend-count"></small>', '', 1)
 html = html.replace('<button id="back" data-title="back" data-label="back"><span data-i18n="back5"></span></button>', '', 1)
 html = html.replace('<button id="forward" data-title="forward" data-label="forward"><span data-i18n="forward5"></span></button>', '', 1)
+
+# Preserve every upstream DOM node: the viewer controller and HUD require them at runtime.
+html = original_html
 
 injected = r"""
 <style>
@@ -240,7 +244,7 @@ footer{height:76px;display:grid;grid-template-columns:auto minmax(0,1fr);align-i
   const $ = id => document.getElementById(id);
   const force = () => {
     const setCheck=(id,value)=>{const n=$(id);if(n&&n.checked!==value){n.checked=value;n.dispatchEvent(new Event('change',{bubbles:true}));}};
-    setCheck('skip-buy',true);setCheck('hide-results',true);setCheck('assets',true);
+    setCheck('skip-buy',false);setCheck('hide-results',false);setCheck('assets',true);
     const trail=$('trail');if(trail&&trail.value!=='3'){trail.value='3';trail.dispatchEvent(new Event('change',{bubbles:true}));}
     document.querySelectorAll('#layer-options input[type=checkbox][data-layer]').forEach(box=>{
       const text=((box.dataset.layer||'')+' '+(box.closest('label')?.innerText||'')).toLowerCase();
@@ -248,16 +252,7 @@ footer{height:76px;display:grid;grid-template-columns:auto minmax(0,1fr);align-i
       if(box.checked===off){box.checked=!off;box.dispatchEvent(new Event('change',{bubbles:true}));}
     });
   };
-  const trim=()=>{
-    ['round-buy','round-trades','demo','help','loop','review','heat','heat-settings','map-settings','attack-alive','defend-alive','attack-count','defend-count','round-number','clock','objective','feed','all-kills'].forEach(id=>{const n=$(id);if(n)n.remove();});
-    const rounds=document.querySelector('.rounds>strong');if(rounds)rounds.remove();
-    const partial=[...document.querySelectorAll('*')].find(n=>n.children.length===0&&/partial replay/i.test(n.textContent||''));if(partial)partial.remove();
-    const jumps=$('jump-controls');if(jumps)jumps.remove();
-    const dock=document.querySelector('footer .dock');if(dock)dock.remove();
-    const spike=document.querySelector('.spike-card');if(spike)spike.remove();
-    const bottom=document.querySelector('.team.defend .team-bottom');if(bottom)bottom.remove();
-    const lang=$('language');if(lang){lang.innerHTML='EN / TR';lang.title='English / Türkçe';}
-  };
+  const trim=()=>{};
   const init=()=>{trim();force();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
   const observer=new MutationObserver(()=>{trim();force();});observer.observe(document.documentElement,{subtree:true,childList:true});setTimeout(()=>observer.disconnect(),10000);
