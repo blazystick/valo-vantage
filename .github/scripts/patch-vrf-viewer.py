@@ -1904,16 +1904,39 @@ effects.write_text(effect_src)
 
 
 # VANTAGE_DRAW_CLEAN_REWRITE_20270102
-# Discard every experimental Draw router/parent hit-test bridge above. Use one
-# native button handler and the viewer's existing BoardInput/Sketch APIs.
+# Remove every historical Draw router before installing one native button handler.
 draw_main = Path("third_party/vrfview/src/main.ts")
 draw_src = draw_main.read_text()
+
+draw_src = re.sub(
+    r"(?ms)^// VANTAGE_DRAW_DIRECT_BUTTON_HANDLER\n.*?^\}, true\)\n?",
+    "",
+    draw_src,
+    count=1
+)
+
+router_start = draw_src.find("// VANTAGE_DRAW_DOCUMENT_ROUTER")
+if router_start >= 0:
+    router_end = draw_src.find("document.addEventListener('click'", router_start)
+    if router_end < 0:
+        raise SystemExit("Could not find the legacy Draw router click handler")
+    router_end = draw_src.find("}, true)", router_end)
+    if router_end < 0:
+        raise SystemExit("Could not find the end of the legacy Draw router")
+    router_end += len("}, true)")
+    draw_src = draw_src[:router_start] + draw_src[router_end:]
+
+draw_src = re.sub(
+    r"(?ms)^// VANTAGE_DRAW_REBUILT_20270102\n.*?^requestAnimationFrame\(vantageDrawPublishRect\)\n?",
+    "",
+    draw_src,
+    count=1
+)
+
 clean_drawing = """function drawing(show: boolean, moveFocus = false) {
   const tools = el('tools')
   const control = button('draw')
-  if (show && (!board || !transport || !pointer || !maps)) {
-    return
-  }
+  if (show && (!board || !transport || !pointer || !maps)) return
   if (show && maps.calibrating) {
     maps.cancel(false)
     syncLayers()
@@ -1933,21 +1956,15 @@ clean_drawing = """function drawing(show: boolean, moveFocus = false) {
   }
 }"""
 draw_src, drawing_count = re.subn(
-    r"function drawing\(show: boolean, moveFocus = false\) \{.*?^\}",
+    r"(?ms)^function drawing\(show: boolean, moveFocus = false\) \{.*?^\}",
     clean_drawing,
     draw_src,
-    count=1,
-    flags=re.S | re.M
+    count=1
 )
 if drawing_count != 1:
     raise SystemExit("Could not replace the Draw state function cleanly")
-draw_src = re.sub(
-    r"// VANTAGE_DRAW_REBUILT_20270102.*?requestAnimationFrame\(vantageDrawPublishRect\)\n?",
-    "",
-    draw_src,
-    count=1,
-    flags=re.S
-)
+
+draw_src = re.sub(r"(?m)^button\('draw'\)\.onclick = .*?\n", "", draw_src)
 draw_anchor = "button('help').onclick = help"
 clean_handler = """button('help').onclick = help
 // VANTAGE_DRAW_CLEAN_BUTTON_20270102
@@ -1958,25 +1975,32 @@ button('draw').onclick = event => {
 }"""
 if "VANTAGE_DRAW_CLEAN_BUTTON_20270102" not in draw_src:
     if draw_anchor not in draw_src:
-        raise SystemExit("Could not find the Draw button insertion point")
+        raise SystemExit("Could not find the native Draw button insertion point")
     draw_src = draw_src.replace(draw_anchor, clean_handler, 1)
+
+if any(marker in draw_src for marker in (
+    "VANTAGE_DRAW_DOCUMENT_ROUTER",
+    "VANTAGE_DRAW_REBUILT_20270102",
+    "VANTAGE_DRAW_DIRECT_BUTTON_HANDLER",
+    "vantageDrawPublishRect",
+    "vantageDrawSet",
+    "vantageDrawToggle",
+)):
+    raise SystemExit("A legacy Draw router remains after cleanup")
 draw_main.write_text(draw_src)
 
-# Remove the parent-page pointer interception and its iframe rectangle protocol.
 parent_file = Path("js/vrf-lab.js")
 parent_src = parent_file.read_text()
 parent_src = re.sub(
-    r"\s*// VANTAGE_DRAW_PARENT_BRIDGE_20270102.*?\}, true\);\n?",
-    "\n",
-    parent_src,
-    count=1,
-    flags=re.S
-)
-parent_src = re.sub(
-    r"\s*if\(event\.source===frame\.contentWindow&&event\.origin===location\.origin&&event\.data\?\.type===\"vantage-vrf-draw-rect\"\)\{.*?return;\}",
+    r"(?s)\s*// VANTAGE_DRAW_PARENT_BRIDGE_20270102.*?\}, true\);",
     "",
     parent_src,
-    count=1,
-    flags=re.S
+    count=1
+)
+parent_src = re.sub(
+    r"(?s)\s*if\(event\.source===frame\.contentWindow&&event\.origin===location\.origin&&event\.data\?\.type===\"vantage-vrf-draw-rect\"\)\{.*?return;\}",
+    "",
+    parent_src,
+    count=1
 )
 parent_file.write_text(parent_src)
