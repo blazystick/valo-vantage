@@ -1555,8 +1555,8 @@ viewer_html.write_text(html)
 roster = Path("third_party/vrfview/src/roster.ts")
 roster_src = roster.read_text()
 if 'class="player-name"' not in roster_src:
-    old_markup = "<strong>\${esc(label)}</strong>"
-    new_markup = """<strong class="player-name"><span class="riot-name">\${esc(label)}</span>\${tag ? '<span class="riot-tag">#' + esc(tag) + '</span>' : ''}</strong>"""
+    old_markup = "<strong>${esc(label)}</strong>"
+    new_markup = """<strong class="player-name"><span class="riot-name">${esc(label)}</span>${tag ? '<span class="riot-tag">#' + esc(tag) + '</span>' : ''}</strong>"""
     if old_markup not in roster_src:
         raise SystemExit("Could not locate the final player-name markup")
     roster_src = roster_src.replace(old_markup, new_markup, 1)
