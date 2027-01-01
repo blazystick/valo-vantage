@@ -266,3 +266,10 @@ footer{height:76px;display:grid;grid-template-columns:auto minmax(0,1fr);align-i
 """
 html = html.replace('</head>', injected + '\n</head>', 1)
 viewer_html.write_text(html)
+
+# Keep the footer Kill Feed shortcut visible in place of Heatmap/Display/More.
+
+viewer_html = Path("web/index.html")
+html = viewer_html.read_text()
+html = html.replace("</head>", "\n<style id=\"vantage-footer-patch\">\nfooter{grid-template-columns:auto minmax(0,1fr) auto!important}\nfooter .dock{display:flex!important;align-items:center;justify-content:flex-end}\nfooter .dock>*:not(#vantage-kill-feed){display:none!important}\n#vantage-kill-feed{display:inline-flex!important;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid #344253;border-radius:5px;background:#151d28;color:#f4f6f8;font-weight:700}\n</style>\n" + "\n</head>", 1)
+viewer_html.write_text(html)
