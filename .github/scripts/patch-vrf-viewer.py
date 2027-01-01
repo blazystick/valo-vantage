@@ -26,6 +26,13 @@ if "export type Language = 'en' | 'tr'" not in i18n:
 lang.write_text(i18n)
 
 # Keep all viewer modules on the same English/Turkish language union.
+# Update the shared catalogue label helper's language type as well.
+names_module = Path("third_party/vrfview/src/names.ts")
+names_source = names_module.read_text()
+names_source = names_source.replace("lang: 'ko' | 'en' = 'en'", "lang: 'tr' | 'en' = 'en'")
+names_source = names_source.replace("lang === 'ko'", "lang === 'tr'")
+names_module.write_text(names_source)
+
 for relative in ("assets.ts", "coaching/strings.ts", "main.ts"):
     module = Path("third_party/vrfview/src") / relative
     module_source = module.read_text()
@@ -33,6 +40,7 @@ for relative in ("assets.ts", "coaching/strings.ts", "main.ts"):
     module_source = module_source.replace("lang === 'ko'", "lang === 'tr'")
     module_source = module_source.replace("language === 'ko'", "language === 'tr'")
     module_source = module_source.replace("'ko' : 'en'", "'tr' : 'en'")
+    module_source = module_source.replace("? 'en' : 'ko'", "? 'en' : 'tr'")
     module.write_text(module_source)
 
 main = Path("third_party/vrfview/src/main.ts")
