@@ -628,7 +628,7 @@ body.admin-panel-open #adminPanel .admin-head,body.admin-panel-open #adminPanel 
 
 /* Management is a standalone page: move the panel to body and hide every site surface. */
 body.admin-panel-open{overflow:hidden!important;background:#111213!important}
-body.admin-panel-open> :not(header):not(#adminPanel){display:none!important}
+body.admin-panel-open>main,body.admin-panel-open>#siteAnnouncementBar,body.admin-panel-open>#authGateScreen,body.admin-panel-open>#maintenanceScreen,body.admin-panel-open>#accountBanScreen{display:none!important}
 body.admin-panel-open>header.topbar{position:fixed;inset:0 0 auto;z-index:1200}
 body.admin-panel-open>header.topbar .brand,body.admin-panel-open>header.topbar .language-label,body.admin-panel-open>header.topbar #languageSelect,body.admin-panel-open>header.topbar #accountWrap,body.admin-panel-open>header.topbar #logoutButton{display:none!important}
 body.admin-panel-open>header.topbar .top-actions{margin-left:auto}
@@ -655,3 +655,11 @@ body.admin-panel-open>#adminPanel .admin-head,body.admin-panel-open>#adminPanel 
 .vrf-round-content ul,.vrf-round-content ol{padding-left:19px}
 .vrf-round-content p{margin:7px 0}
 @media(max-width:600px){.vrf-round-heading{padding:10px}.vrf-round-meta{font-size:10px}.vrf-round-content{padding:3px 10px 11px}}
+
+
+/* Admin overlays must live above the standalone management workspace, never behind it. */
+body.admin-panel-open>#adminActionModal,body.admin-panel-open>.admin-modal-bg{z-index:5000!important;display:grid!important;}
+body.admin-panel-open>#adminActionModal[hidden],body.admin-panel-open>.admin-modal-bg[hidden]{display:none!important;}
+body.admin-panel-open>#siteAnnouncementModal{z-index:4900!important;}
+body.admin-panel-open .admin-modal-bg{position:fixed!important;inset:0!important;isolation:isolate!important;}
+body.admin-panel-open .admin-modal{position:relative!important;z-index:1!important;max-height:calc(100dvh - 36px)!important;overflow:auto!important;}
