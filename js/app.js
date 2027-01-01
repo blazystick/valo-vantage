@@ -958,9 +958,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   const box=$("#analysisResults");box.hidden=true;box.replaceChildren();
   const track=$("#timelineTrack");track.classList.remove("is-uploading");track.replaceChildren();
   const events=[];
-  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Çatışma "+(index+1)),importance:event.importance,kind:"combat"}));
-  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Hata "+(index+1)),importance:event.importance,kind:"mistake"}));
-  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,startSec:Number(round.startSeconds),endSec:Number(round.endSeconds),title:"Round "+round.number,importance:"low",kind:"round"}));
+  (Array.isArray(result.combatEncounters)?result.combatEncounters:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Çatışma "+(index+1)),importance:event.importance,kind:"combat",roundNumber:event.roundNumber??event.round}));
+  (Array.isArray(result.mistakes)?result.mistakes:[]).forEach((event,index)=>events.push({sec:Number(event.timestampSeconds)||0,startSec:Number(event.startSeconds),endSec:Number(event.endSeconds),title:event.title||("Hata "+(index+1)),importance:event.importance,kind:"mistake",roundNumber:event.roundNumber??event.round}));
+  (Array.isArray(result.rounds)?result.rounds:[]).forEach(round=>events.push({sec:Number(round.startSeconds)||0,startSec:Number(round.startSeconds),endSec:Number(round.endSeconds),title:"Round "+round.number,importance:"low",kind:"round",roundNumber:round.number}));
   const duration=Math.max(1,$("#videoPreview").duration||1);
   const placed=[];
   const priority=event=>event.kind==="mistake"?4:event.kind==="combat"?3:1;
@@ -977,9 +977,10 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    const range=document.createElement("button");range.type="button";range.className="timeline-range importance-"+level;
    const left=Math.max(0,Math.min(100,start/duration*100)),width=Math.max(1.8,Math.min(100-left,(end-start)/duration*100));
    range.style.left=left+"%";range.style.width=width+"%";range.style.top=(2+lane*9)+"px";range.style.transform="none";
+    if(Number.isFinite(Number(event.roundNumber)))range.dataset.roundNumber=String(event.roundNumber);
    const timeRange=formatClock(start)+" – "+formatClock(end),eventLabel=event.title;range.title=timeRange+" — "+eventLabel;range.setAttribute("aria-label",timeRange+" — "+eventLabel);
    const rangeLabel=document.createElement("span");rangeLabel.className="timeline-range-label";rangeLabel.textContent=event.title;range.append(rangeLabel);
-   range.addEventListener("click",()=>{activeTimelineEnd=end;seekVideoTo(start);$("#videoPreview").play().catch(()=>{});});track.append(range);
+   range.addEventListener("click",()=>{activeTimelineEnd=end;seekVideoTo(start);if(Number.isFinite(Number(event.roundNumber)))focusCoachRound(event.roundNumber);$("#videoPreview").play().catch(()=>{});});track.append(range);
   });
   track.style.height=Math.max(14,placed.reduce((max,item)=>Math.max(max,item.lane+1),1)*9+3)+"px";
   if(!events.length){track.innerHTML="<span class='timeline-empty'>"+t("noPins")+"</span>";}
@@ -1309,6 +1310,7 @@ async function savePendingVRFAnalysis(bundle,selectedPlayerId,key,analysisLogId=
   const chatBox=$("#chatMessages");
   element.classList.add("is-typing");
   element.innerHTML=renderMarkdown(fullText);
+   linkVrfTimeRanges(element,activeChat());
   const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
   const nodes=[];let node;
   while((node=walker.nextNode())){if(node.nodeValue)nodes.push({node,text:node.nodeValue});}
@@ -1332,7 +1334,7 @@ async function savePendingVRFAnalysis(bundle,selectedPlayerId,key,analysisLogId=
  }
  function linkVrfTimeRanges(content,session){
   const analysis=session?.analysis;
-  if(!analysis?.vrfReplay||!Array.isArray(analysis.rounds))return;
+  if(!analysis?.vrfReplay||!Array.isArray(analysis.rounds)){linkCoachTimeReferences(content,session);return;}
   const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT,{acceptNode(node){
     const parent=node.parentElement;
     return parent&&!parent.closest("code,pre,a,button")?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
@@ -1358,7 +1360,58 @@ async function savePendingVRFAnalysis(bundle,selectedPlayerId,key,analysisLogId=
     if(found){if(last<value.length)fragment.append(document.createTextNode(value.slice(last)));node.parentNode?.replaceChild(fragment,node);}
   }
 }
-function renderVrfRoundReport(content,session){
+function focusCoachRound(roundNumber){
+  if(!Number.isFinite(Number(roundNumber)))return;
+  const track=$("#timelineTrack");if(!track)return;
+  track.querySelectorAll(".timeline-range.is-current-round").forEach(node=>node.classList.remove("is-current-round"));
+  const marker=[...track.querySelectorAll(".timeline-range[data-round-number]")].find(node=>Number(node.dataset.roundNumber)===Number(roundNumber));
+  if(marker){marker.classList.add("is-current-round");marker.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});}
+ }
+ function linkCoachTimeReferences(content,session){
+  const analysis=session?.analysis;
+  if(!analysis||analysis.vrfReplay)return;
+  const rounds=Array.isArray(analysis.rounds)?analysis.rounds:[];
+  const toSeconds=value=>{const normalized=String(value||"").replace(",",".");const parts=normalized.split(":");return parts.length===2?Number(parts[0])*60+Number(parts[1]):Number(normalized);};
+  const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT,{acceptNode(node){
+   const parent=node.parentElement;
+   return parent&&!parent.closest("code,pre,a,button")?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+  }});
+  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  const pattern=/\b(?:(?:Round|Raunt)\s*(\d+)\s*[·:]\s*)?(\d{1,2}:\d{2}(?:[.,]\d+)?)(?:\s*(?:–|—|-)\s*(\d{1,2}:\d{2}(?:[.,]\d+)?))?/gi;
+  for(const node of nodes){
+   const value=node.nodeValue||"";pattern.lastIndex=0;let match,last=0,found=false;
+   const fragment=document.createDocumentFragment();
+   while((match=pattern.exec(value))){
+    const explicitRound=match[1]?rounds.find(item=>Number(item.number)===Number(match[1])):null;
+    const relativeStart=toSeconds(match[2]),relativeEnd=match[3]?toSeconds(match[3]):relativeStart+2;
+    if(!Number.isFinite(relativeStart)||relativeStart<0||!Number.isFinite(relativeEnd)||relativeEnd<relativeStart)continue;
+    let targetStart=relativeStart,targetEnd=relativeEnd,round=explicitRound;
+    if(explicitRound){
+     const roundStart=Number(explicitRound.startSeconds),roundEnd=Number(explicitRound.endSeconds);
+     const roundDuration=Number.isFinite(roundStart)&&Number.isFinite(roundEnd)?Math.max(0,roundEnd-roundStart):0;
+     const isRoundRelative=roundDuration>0&&relativeStart<=roundDuration+0.5&&relativeEnd<=roundDuration+1;
+     if(isRoundRelative){targetStart=roundStart+relativeStart;targetEnd=roundStart+relativeEnd;}
+    }else{
+     round=rounds.find(item=>Number.isFinite(Number(item.startSeconds))&&Number.isFinite(Number(item.endSeconds))&&targetStart>=Number(item.startSeconds)&&targetStart<=Number(item.endSeconds));
+    }
+    if(match.index>last)fragment.append(document.createTextNode(value.slice(last,match.index)));
+    const button=document.createElement("button");button.type="button";button.className="coach-time-link";button.textContent=match[0];
+    const roundLabel=round?.number?((lang==="tr"?"Raunt ":"Round ")+round.number+" · "):"";
+    button.title=lang==="tr"?"Videoda "+roundLabel+formatClock(targetStart)+" anına git":"Jump to "+roundLabel+formatClock(targetStart);
+    button.addEventListener("click",()=>{
+     const video=$("#videoPreview");
+     if(!video||!Number.isFinite(Number(video.duration))||Number(video.duration)<=0)return;
+     activeTimelineEnd=match[3]?Math.min(Number(video.duration),targetEnd):null;
+     seekVideoTo(targetStart);
+     if(round?.number)focusCoachRound(round.number);
+     video.play().catch(()=>{});
+    });
+    fragment.append(button);last=pattern.lastIndex;found=true;
+   }
+   if(found){if(last<value.length)fragment.append(document.createTextNode(value.slice(last)));node.parentNode?.replaceChild(fragment,node);}
+  }
+ }
+ function renderVrfRoundReport(content,session){
   const analysis=session?.analysis;
   if(!analysis?.vrfReplay||!Array.isArray(analysis.vrfRoundReports))return false;
   const intro=document.createElement("p");
