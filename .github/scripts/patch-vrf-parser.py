@@ -282,3 +282,10 @@ if controller:
     Path("web/vantage-ui.js").write_text(controller.group(1) + "\n")
     html = html[:controller.start()] + '<script src="./vantage-ui.js" defer></script>' + html[controller.end():]
     viewer_html.write_text(html)
+
+# Preserve the single Kill Feed dock item; other dock controls are hidden by the compact skin.
+ui_controller = Path("web/vantage-ui.js")
+if ui_controller.exists():
+    ui = ui_controller.read_text()
+    ui = ui.replace("    const dock=document.querySelector('footer .dock');if(dock)dock.remove();\n", "")
+    ui_controller.write_text(ui)
