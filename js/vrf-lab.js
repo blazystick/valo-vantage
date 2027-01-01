@@ -113,27 +113,6 @@
     analyzeButton.disabled=!(bundle?.players?.length);
     toolbar.hidden=true;
   }
-  // VANTAGE_DRAW_PARENT_BRIDGE_20270102
-  let drawButtonRect = null;
-  let drawBridgeLast = 0;
-  window.addEventListener("message", event => {
-    if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
-    if (event.data?.type !== "vantage-vrf-draw-rect") return;
-    const r = event.data.rect;
-    drawButtonRect = r && [r.x,r.y,r.width,r.height].every(Number.isFinite) ? r : null;
-  });
-  document.addEventListener("pointerup", event => {
-    if (!document.body.classList.contains("vrf-lab-mode") || !drawButtonRect) return;
-    const fr = frame.getBoundingClientRect();
-    if (event.clientX < fr.left || event.clientX > fr.right || event.clientY < fr.top || event.clientY > fr.bottom) return;
-    const x = event.clientX - fr.left, y = event.clientY - fr.top, r = drawButtonRect;
-    if (x < r.x || x > r.x + r.width || y < r.y || y > r.y + r.height) return;
-    const now = performance.now();
-    if (now - drawBridgeLast < 450) return;
-    drawBridgeLast = now;
-    frame.contentWindow?.postMessage({type:"vantage-vrf-draw-toggle"},location.origin);
-    console.info("[VANTAGE DRAW BRIDGE] parent forwarded Draw activation");
-  }, true);
   window.addEventListener("message",event=>{
     if(event.source!==frame.contentWindow||event.origin!==location.origin)return;
     if(event.data?.type==="vantage-vrf-file-drop"&&event.data.file){acceptVrfFile(event.data.file);return;}
