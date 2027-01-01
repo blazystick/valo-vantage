@@ -47,6 +47,14 @@ main = Path("third_party/vrfview/src/main.ts")
 main_source = main.read_text().replace(" + ' · vrfview'", " + ' · VANTAGE'")
 main_source = main_source.replace("language === 'ko' ? 'en' : 'ko'", "language === 'tr' ? 'en' : 'tr'")
 main.write_text(main_source)
+
+# Replace the upstream hard-coded Korean language label in the actual HTML.
+viewer_html = Path("third_party/vrfview/web/index.html")
+html_source = viewer_html.read_text()
+html_source = html_source.replace('<span lang="ko">한국어</span><span aria-hidden="true">/</span><span lang="en">EN</span>', '<span lang="tr">TR</span><span aria-hidden="true">/</span><span lang="en">EN</span>')
+if '한국어' in html_source or '<span lang="ko">' in html_source:
+    raise SystemExit("Could not replace the Korean language switch label")
+viewer_html.write_text(html_source)
 styles = Path("third_party/vrfview/web/style.css")
 styles.write_text(styles.read_text() + """
 .player.vantage-coach-selected,
