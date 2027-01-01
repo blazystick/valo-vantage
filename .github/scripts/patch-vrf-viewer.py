@@ -202,7 +202,7 @@ body{display:grid;grid-template-rows:58px 44px minmax(0,1fr) 70px}
 .armor,.kda{white-space:nowrap}
 #stage{grid-column:2;grid-row:1;min-width:0;min-height:0;margin:8px;border:1px solid var(--v-line);border-radius:6px;overflow:hidden}
 #board{width:100%;height:100%;display:block}
-footer{height:82px;min-height:82px;position:relative;z-index:20;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:7px 12px;background:#101720;border-top:1px solid var(--v-line);min-width:0}
+footer{height:110px;min-height:110px;position:relative;z-index:20;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:7px 12px;background:#101720;border-top:1px solid var(--v-line);min-width:0}
 #transport{display:flex;align-items:center;gap:7px}
 #transport button{height:38px;min-width:42px;border-radius:5px}
 #loop{display:none!important}
@@ -216,8 +216,8 @@ footer{height:82px;min-height:82px;position:relative;z-index:20;display:grid;gri
 #vantage-kill-feed{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #3b4b5e;border-radius:5px;background:#182331;color:#e9f0f7;font-weight:700}
 #inspector:not([hidden]){display:flex!important;z-index:30}
 #compact,.heat-toggle,#heat,#heat-settings,#heat-panel,#layers-panel,#map-panel,#review{display:none!important}
-@media(max-width:900px){body{grid-template-rows:54px 40px minmax(0,1fr) 76px}.match{height:54px;padding-inline:8px}.scoreboard{gap:8px}.score b{font-size:19px}#workspace{grid-template-columns:minmax(155px,25vw) minmax(0,1fr) minmax(155px,25vw)}.player{grid-template-columns:30px minmax(0,1fr);padding:3px 5px;gap:1px 5px}.badge{width:28px;height:28px}.player-top strong{font-size:10px}.player-top .agent,.player-line{font-size:9px}.credits{display:none!important}}
-@media(max-width:640px){body{grid-template-rows:50px 36px minmax(0,1fr) 58px}.match{height:50px}.identity .match-name{display:none}.scoreboard{position:static;transform:none;margin-left:auto}.score b{font-size:16px}#workspace{grid-template-columns:minmax(112px,1fr) minmax(0,1.5fr) minmax(112px,1fr)}.team-title{height:28px;min-height:28px;padding:0 3px}.team-title h2{font-size:9px}.players{padding:4px 3px;gap:4px}.player{grid-template-columns:1fr;grid-template-rows:22px 15px 4px;padding:3px;gap:1px}.badge,.ult,.credits{display:none!important}.player-top{grid-area:1/1}.player-top strong{font-size:9px}.player-top .agent{font-size:8px}.player-line{grid-area:2/1}.vitals{grid-area:3/1}.armor,.kda{display:none!important}footer{height:76px;min-height:76px;padding:5px 6px;gap:5px}#transport button{min-width:34px;height:32px}#speeds{min-width:54px;height:32px}.track-wrap{grid-template-columns:28px minmax(0,1fr) 28px;gap:4px}}
+@media(max-width:900px){body{grid-template-rows:54px 40px minmax(0,1fr) 100px}.match{height:54px;padding-inline:8px}.scoreboard{gap:8px}.score b{font-size:19px}#workspace{grid-template-columns:minmax(155px,25vw) minmax(0,1fr) minmax(155px,25vw)}.player{grid-template-columns:30px minmax(0,1fr);padding:3px 5px;gap:1px 5px}.badge{width:28px;height:28px}.player-top strong{font-size:10px}.player-top .agent,.player-line{font-size:9px}.credits{display:none!important}}
+@media(max-width:640px){body{grid-template-rows:50px 36px minmax(0,1fr) 58px}.match{height:50px}.identity .match-name{display:none}.scoreboard{position:static;transform:none;margin-left:auto}.score b{font-size:16px}#workspace{grid-template-columns:minmax(112px,1fr) minmax(0,1.5fr) minmax(112px,1fr)}.team-title{height:28px;min-height:28px;padding:0 3px}.team-title h2{font-size:9px}.players{padding:4px 3px;gap:4px}.player{grid-template-columns:1fr;grid-template-rows:22px 15px 4px;padding:3px;gap:1px}.badge,.ult,.credits{display:none!important}.player-top{grid-area:1/1}.player-top strong{font-size:9px}.player-top .agent{font-size:8px}.player-line{grid-area:2/1}.vitals{grid-area:3/1}.armor,.kda{display:none!important}footer{height:90px;min-height:90px;padding:5px 6px;gap:5px}#transport button{min-width:34px;height:32px}#speeds{min-width:54px;height:32px}.track-wrap{grid-template-columns:28px minmax(0,1fr) 28px;gap:4px}}
 </style>
 <script>
 (() => {
@@ -226,7 +226,7 @@ footer{height:82px;min-height:82px;position:relative;z-index:20;display:grid;gri
     en: {feed:"Kill Feed", attack:"ATTACKERS", defend:"DEFENDERS"},
     tr: {feed:"Öldürme Akışı", attack:"SALDIRANLAR", defend:"SAVUNANLAR"}
   };
-  let lang = "en";
+  let lang = new URLSearchParams(location.search).get("lang") === "tr" ? "tr" : "en";
   const applyLanguage = () => {
     const t=translations[lang];
     const attack=$("#attack-title"), defend=$("#defend-title"), button=$("#vantage-kill-feed");
