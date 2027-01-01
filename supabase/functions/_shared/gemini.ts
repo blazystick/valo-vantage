@@ -20,14 +20,19 @@ export type GeminiFallbackResult = {
 
 export function detectGeminiQuotaType(data: any): GeminiQuotaPeriod {
   const details = Array.isArray(data?.error?.details) ? data.error.details : [];
-  const quotaText = details.map((item: any) => [
+  const detailText = details.map((item: any) => [
     item?.quotaId,
     item?.quotaMetric,
     item?.quotaDimensions,
     item?.subject,
     item?.description,
     item?.message,
-  ].map((value) => typeof value === "string" ? value : JSON.stringify(value ?? "")).join(" ")).join(" ").toLowerCase();
+  ].map((value) => typeof value === "string" ? value : JSON.stringify(value ?? "")).join(" ")).join(" ");
+  // Google sometimes puts the quota metric only in error.message, not details.
+  const quotaText = [data?.error?.message, data?.message, detailText]
+    .filter((value) => typeof value === "string")
+    .join(" ")
+    .toLowerCase();
 
   if (/per.?day|per.?24.?hour|daily|requestsperday|tokensperday/.test(quotaText)) return "daily";
   if (/per.?minute|per.?min|rpm|tpm|requestsperminute|tokensperminute/.test(quotaText)) return "minute";
