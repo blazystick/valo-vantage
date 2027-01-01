@@ -551,3 +551,104 @@ styles.write_text(styles.read_text() + """
     0 0 12px rgba(220, 241, 255, .2) !important;
 }
 """)
+
+
+# VANTAGE_UI_TRIM_20270101: keep only Draw + one Kill Feed action in the dock.
+viewer_html = Path("third_party/vrfview/web/index.html")
+trim_html = viewer_html.read_text()
+trim_script = r"""
+<script id="vantage-ui-trim">
+(() => {
+  const norm = value => String(value || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+  const hiddenWords = /^(heat ?map|more|display|events|live|first ?hit|3s? before|next ?kill|loop|spike|kill ?feed)$/i;
+  const hide = el => {
+    if (!el || el.id === 'vantage-kill-feed' || el.dataset.vantageKeep === 'true') return;
+    el.style.setProperty('display', 'none', 'important');
+    el.setAttribute('aria-hidden', 'true');
+  };
+  const setup = () => {
+    const dock = document.querySelector('.dock');
+    if (!dock) return;
+    // Remove every restored dock action except Draw. The single Kill Feed
+    // button below proxies the original Events action without showing it.
+    const originalEvents = [...dock.querySelectorAll('button')].find(button =>
+      /events/i.test([button.textContent, button.title, button.getAttribute('aria-label'), button.dataset.panel].join(' '))
+    );
+    dock.querySelectorAll('button').forEach(button => {
+      if (button.id === 'draw' || button.id === 'vantage-kill-feed') return;
+      const label = norm([button.textContent, button.title, button.getAttribute('aria-label'), button.dataset.panel].join(' '));
+      if (hiddenWords.test(label) || /heat|layer|event|display|more|loop/i.test(label)) hide(button);
+    });
+    let kill = document.getElementById('vantage-kill-feed');
+    if (!kill) {
+      kill = document.createElement('button');
+      kill.id = 'vantage-kill-feed';
+      kill.type = 'button';
+      kill.textContent = 'KILL FEED';
+      kill.addEventListener('click', () => {
+        if (originalEvents) originalEvents.click();
+        const filter = document.querySelector('#event-filter');
+        if (filter) {
+          const option = [...filter.options].find(item => /kill/i.test(item.textContent || item.value));
+          if (option) {
+            filter.value = option.value;
+            filter.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+      });
+    }
+    const draw = dock.querySelector('#draw');
+    if (draw) draw.insertAdjacentElement('afterend', kill);
+    else dock.appendChild(kill);
+
+    // Remove the unwanted transport shortcuts and loop control.
+    ['#live', '#first-hit', '#lead-in', '#next-kill', '#loop'].forEach(selector => {
+      document.querySelectorAll(selector).forEach(hide);
+    });
+    document.querySelectorAll('#transport button, #jump-controls button, footer button').forEach(button => {
+      if (button.id === 'draw' || button.id === 'vantage-kill-feed') return;
+      const label = norm([button.textContent, button.title, button.getAttribute('aria-label'), button.id].join(' '));
+      if (/^(live|first ?hit|3s? before|next ?kill|loop)$/.test(label)) hide(button);
+    });
+
+    // Strip the Spike and embedded Kill Feed blocks from player cards.
+    document.querySelectorAll('.players .player').forEach(card => {
+      card.querySelectorAll('*').forEach(node => {
+        if (node.children.length) return;
+        if (/^(spike|kill ?feed)$/i.test(norm(node.textContent))) {
+          hide(node.closest('.spike-card, .feed, .team-bottom, .player-extra, .player-bottom, .objective') || node);
+        }
+      });
+    });
+    document.querySelectorAll('.team-buy,.team-bottom,.spike-card,#objective,#feed,#all-kills,[class*="spike-card"],[id*="spike-card"],[class*="player-kill-feed"],[id*="player-kill-feed"]').forEach(hide);
+    // Hide any restored Events/Heatmap/More/Display dock item by its visible label.
+    dock.querySelectorAll('button,[role="button"]').forEach(button => {
+      const label = norm([button.textContent, button.title, button.getAttribute('aria-label')].join(' '));
+      if (/^(heat ?map|more|display|events|loop)$/.test(label)) hide(button);
+    });
+  };
+  setup();
+  const observer = new MutationObserver(setup);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+"""
+if 'id="vantage-ui-trim"' in trim_html:
+    trim_html = re.sub(r'<script id="vantage-ui-trim">.*?</script>', lambda _: trim_script, trim_html, count=1, flags=re.S)
+elif "</body>" in trim_html:
+    trim_html = trim_html.replace("</body>", trim_script + "\\n</body>", 1)
+else:
+    trim_html += trim_script
+trim_html = trim_html.replace("</head>", """
+<style id="vantage-ui-trim-css">
+#loop,#live,#first-hit,#lead-in,#next-kill,
+#team-buy,.team-buy,.team-bottom,.spike-card,#objective,#feed,#all-kills,
+.dock button[data-panel="layers"],.dock button[data-panel="events"],
+.dock .heat-toggle,.dock #map-settings { display:none!important; }
+#vantage-kill-feed { display:inline-flex!important; align-items:center; justify-content:center;
+  min-height:34px; padding:0 13px; border:1px solid #3b4b5e; border-radius:5px;
+  background:#182331; color:#e9f0f7; font-size:10px; font-weight:800; letter-spacing:.1em; }
+</style>
+</head>
+""", 1)
+viewer_html.write_text(trim_html)
