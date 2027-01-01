@@ -42,7 +42,7 @@
     analyzeButton.textContent=t.analyze;startButton.textContent=t.record;stopButton.textContent=t.stop;
     if(!recorder||recorder.state!=="recording")status.textContent=loaded?(bundle?t.ready:t.notReady):t.loading;
   }
-  function loadViewer(){if(frame.getAttribute("src"))return;frame.src=new URL("vrf-viewer/index.html?assets=on&build=20270102-draw-identity-motion-10&lang="+language,document.baseURI).href;status.hidden=false;status.textContent=strings[language].loading;}
+  function loadViewer(){if(frame.getAttribute("src"))return;frame.src=new URL("vrf-viewer/index.html?assets=on&build=20270102-draw-tag-fix-11&lang="+language,document.baseURI).href;status.hidden=false;status.textContent=strings[language].loading;}
   function setCategory(category){
     const isVrf=category==="vrf";document.body.classList.toggle("vrf-lab-mode",isVrf);
     for(const button of categorySwitch.querySelectorAll("button")){const active=button.dataset.category===category;button.classList.toggle("is-active",active);button.setAttribute("aria-pressed",String(active));}
