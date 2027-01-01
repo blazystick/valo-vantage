@@ -1338,7 +1338,7 @@ async function savePendingVRFAnalysis(bundle,selectedPlayerId,key,analysisLogId=
   element.querySelectorAll("li").forEach(li=>li.classList.add("has-typed-content"));
   element.classList.remove("is-typing");
  }
- function linkVrfTimeRanges(content,session){
+ function linkVrfTimeRanges(content,session,contextRoundNumber=null){
   const analysis=session?.analysis;
   if(!analysis?.vrfReplay||!Array.isArray(analysis.rounds)){linkCoachTimeReferences(content,session);return;}
   const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT,{acceptNode(node){
@@ -1346,20 +1346,38 @@ async function savePendingVRFAnalysis(bundle,selectedPlayerId,key,analysisLogId=
     return parent&&!parent.closest("code,pre,a,button")?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
   }});
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  const pattern=/\b(?:R|Round)\s*(\d+)\s*[·:]\s*((?:\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?))\s*(?:–|—|-)\s*((?:\d{1,2}:\d{2}(?:[.,]\d+)?|\d+(?:[.,]\d+)?))\s*(?:sn|saniye|sec(?:onds?)?|s)?/gi;
-  const toSeconds=value=>{const normalized=String(value).replace(",",".");if(normalized.includes(":")){const parts=normalized.split(":");return Number(parts[0])*60+Number(parts[1]);}return Number(normalized);};
+  // Supports explicit "Round 4 · 00:59", plain timestamps inside a round panel,
+  // and ranges. A single timestamp seeks a short 2-second preview window.
+  const pattern=/\\b(?:(?:R|Round|Raunt)\\s*(\\d+)\\s*[·:]\\s*)?(\\d{1,2}:\\d{2}(?:[.,]\\d+)?)(?:\\s*(?:–|—|-)\\s*(\\d{1,2}:\\d{2}(?:[.,]\\d+)?))?/gi;
+  const toSeconds=value=>{const normalized=String(value).replace(",",".");const parts=normalized.split(":");return parts.length===2?Number(parts[0])*60+Number(parts[1]):Number(normalized);};
   for(const node of nodes){
     const value=node.nodeValue||"";pattern.lastIndex=0;let match,last=0,found=false;
     const fragment=document.createDocumentFragment();
     while((match=pattern.exec(value))){
-      const roundNumber=Number(match[1]),start=toSeconds(match[2]),end=toSeconds(match[3]);
-      if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
-      found=true;if(match.index>last)fragment.append(document.createTextNode(value.slice(last,match.index)));
+      const roundNumber=Number(match[1]||contextRoundNumber||0);
+      const round=analysis.rounds.find(item=>Number(item.number)===roundNumber);
+      if(!round)continue;
+      const startSeconds=toSeconds(match[2]);
+      const endSeconds=match[3]?toSeconds(match[3]):startSeconds+2;
+      if(!Number.isFinite(startSeconds)||startSeconds<0||!Number.isFinite(endSeconds)||endSeconds<=startSeconds)continue;
+      const roundStart=Number(round.startSeconds),roundEnd=Number(round.endSeconds);
+      const roundDuration=Number.isFinite(roundStart)&&Number.isFinite(roundEnd)?Math.max(0,roundEnd-roundStart):0;
+      if(roundDuration>0&&(startSeconds>roundDuration+1||endSeconds>roundDuration+2))continue;
+      found=true;
+      if(match.index>last)fragment.append(document.createTextNode(value.slice(last,match.index)));
       const button=document.createElement("button");button.type="button";button.className="vrf-time-range-link";
-      button.textContent=match[0];button.title=lang==="tr"?"Round "+roundNumber+" · "+match[2]+"–"+match[3]+" aralığına git":"Jump to Round "+roundNumber+" · "+match[2]+"–"+match[3];
+      button.textContent=match[0];
+      button.dataset.roundNumber=String(roundNumber);
+      button.dataset.roundSeconds=String(startSeconds);
+      button.title=lang==="tr"?"Raunt "+roundNumber+" · "+formatClock(startSeconds)+" saniyesine git":"Jump to Round "+roundNumber+" at "+formatClock(startSeconds);
+      button.setAttribute("aria-label",button.title);
       button.addEventListener("click",()=>{
-        if(typeof window.VantageSeekVRFRange!=="function")return;
-        window.VantageSeekVRFRange(roundNumber,start,end,analysis.mapName||"",Number(analysis.roundCount)||analysis.rounds.length);
+        if(typeof window.VantageSeekVRFRange!=="function"){
+          console.error("[VANTAGE VRF] Time navigation is unavailable.");
+          return;
+        }
+        focusCoachRound(roundNumber);
+        window.VantageSeekVRFRange(roundNumber,startSeconds,endSeconds,analysis.mapName||"",Number(analysis.roundCount)||analysis.rounds.length);
       });
       fragment.append(button);last=pattern.lastIndex;
     }
@@ -1461,7 +1479,7 @@ function focusCoachRound(roundNumber){
    const panel=document.createElement("div");
    panel.className="vrf-round-content";
    panel.innerHTML=renderMarkdown(String(report||""));
-   linkVrfTimeRanges(panel,session);
+   linkVrfTimeRanges(panel,session,meta.number||index+1);
    details.append(summary,panel);
    list.append(details);
   });
