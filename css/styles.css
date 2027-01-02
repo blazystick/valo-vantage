@@ -1346,6 +1346,10 @@ body.account-banned > :not(#accountBanScreen){
 .admin-modal select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #3b464a;border-radius:5px;background:#101617;color:#f1f4f5;color-scheme:dark;font:12px var(--font);outline:none}.admin-modal select:focus,.admin-modal input:focus{border-color:#b84b59;box-shadow:0 0 0 2px #ff465e22}.admin-modal select option{background:#101617;color:#f1f4f5}#accountBanLogin{margin-top:18px}#accountBanLogin[hidden]{display:none!important}
 
 
+/* During session restoration, show only a pure black viewport. */
+body.auth-checking{background:#000!important;overflow:hidden!important}
+body.auth-checking>*{display:none!important;visibility:hidden!important;pointer-events:none!important}
+
 /* Entry gate: the application remains inaccessible until server-side access is verified. */
 body.auth-required{overflow:hidden}
 body.auth-required>:not(#authGateScreen):not(#authModal):not(#usernameSetupModal):not(#accountBanScreen):not(#maintenanceScreen):not(#keyResumeBar):not(#keyResumeModal){display:none!important;visibility:hidden!important;pointer-events:none!important}
