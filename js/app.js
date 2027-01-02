@@ -1460,23 +1460,25 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    if(access?.status==="paused"){
-    // A paused KEY is a sign-out condition, not a blocking screen.
+    // Remember which account was paused so its reactivation notice can be shown after the next login.
+    try{localStorage.setItem("vantage_key_pause_notice",checkUser.id);}catch{}
     clearPersistedAccessLock();
     accountBanActive=false;activeAccountBanData=null;window.__vantageBanLocked=false;
     document.body.classList.remove("account-banned");
     $("#accountBanScreen").hidden=true;
+    setAuthGateRequired(true);
     pendingAuthUser=null;lastKnownAuthUser=null;lastAccessToken="";
     try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
-    setAuthGateRequired(true);
     await supabaseClient.auth.signOut().catch(()=>{});
     return;
    }
    if(access?.status==="resume_required"){
-    // Reactivation is acknowledged silently; the user sees a pinned notice, not a modal.
     const {data:resumeData,error:resumeError}=await supabaseClient.functions.invoke("account-access",{body:{action:"accept-resume"},headers:{Authorization:"Bearer "+lastAccessToken}});
     if(resumeError||resumeData?.accepted!==true){
      debugLog("warn","account-access:auto-resume-ack-failed",{message:resumeError?.message||"Resume acknowledgement rejected"});
      setAuthGateRequired(true);
+     pendingAuthUser=null;lastKnownAuthUser=null;lastAccessToken="";
+     try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
      await supabaseClient.auth.signOut().catch(()=>{});
      return;
     }
@@ -1495,6 +1497,12 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    if(["active","legacy","admin","clear"].includes(access?.status)){
+    let pausedUserId="";try{pausedUserId=localStorage.getItem("vantage_key_pause_notice")||"";}catch{}
+    if(pausedUserId&&pausedUserId===checkUser.id){
+     try{localStorage.removeItem("vantage_key_pause_notice");}catch{}
+     $("#keyResumeBar").hidden=false;
+     $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi":"KEY reactivated";
+    }
     const lock=readPersistedAccessLock();
     if(lock?.type==="key-paused"){
      showKeyResumeLoginGate(checkUser.id);
@@ -2060,8 +2068,12 @@ async function vantageAdminKeyModal(){
    pendingAuthUser=data.session?.user||null;
    refreshSiteStatus();
   });
-  supabaseClient.auth.onAuthStateChange((_event,session)=>{
-   if(session)rememberAccessSession(session);else rememberAccessSession(null);
+  supabaseClient.auth.onAuthStateChange((event,session)=>{
+   if(session)rememberAccessSession(session);
+   else if(event==="SIGNED_OUT"){
+    lastAccessToken="";lastKnownAuthUser=null;pendingAuthUser=null;
+    try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
+   }else rememberAccessSession(null);
    pendingAuthUser=session?.user||null;
    // Defer network calls until the Auth lock has been released.
    setTimeout(()=>refreshSiteStatus(),0);
