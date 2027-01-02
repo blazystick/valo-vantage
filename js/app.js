@@ -2084,8 +2084,8 @@ async function vantageAdminKeyModal(){
  }
  let savedLanguage="en";try{const stored=localStorage.getItem("vantage_language");if(stored==="tr"||stored==="en")savedLanguage=stored;}catch{}setLanguage(savedLanguage);
  const restoredAccessLock=readPersistedAccessLock();
- // Keep the login gate hidden during Supabase session restoration. The access
- // check will show it only when there is genuinely no valid session.
- if(restoredAccessLock)renderAccountBanScreen(restoredAccessLock);else setAuthGateRequired(false);
+ // Keep the login gate visible until Supabase session restoration AND server-side access verification finish.
+ // Never expose the application while authentication is unresolved.
+ if(restoredAccessLock)renderAccountBanScreen(restoredAccessLock);else setAuthGateRequired(true);
 
 })();
