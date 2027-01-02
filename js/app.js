@@ -1526,7 +1526,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    if(accountBanActive)renderAccountBanScreen(activeAccountBanData);else setAuthGateRequired(true);
   }
  }
- async function refreshSiteStatus(){if(!supabaseClient)return;try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);await refreshAccountBanStatus();}catch(error){debugLog("warn","site-status:refresh-failed",{message:String(error?.message||error)});}}
+ async function refreshSiteStatus(){if(!supabaseClient){document.body.classList.remove("auth-checking");return;}try{const {data,error}=await supabaseClient.from("site_settings").select("maintenance_enabled").eq("id","global").maybeSingle();if(!error&&typeof data?.maintenance_enabled==="boolean")await applyMaintenanceStatus(data.maintenance_enabled);await refreshAccountBanStatus();}catch(error){debugLog("warn","site-status:refresh-failed",{message:String(error?.message||error)});}finally{document.body.classList.remove("auth-checking");}}
  function startMaintenanceRealtime(){if(!supabaseClient||window.__vantageMaintenanceChannel)return;window.__vantageMaintenanceChannel=supabaseClient.channel("vantage-global-maintenance").on("postgres_changes",{event:"UPDATE",schema:"public",table:"site_settings",filter:"id=eq.global"},payload=>{const enabled=payload.new?.maintenance_enabled;if(typeof enabled==="boolean")applyMaintenanceStatus(enabled);}).subscribe();}
  async function refreshAdminMaintenance(){
   if(!adminVerified||adminMaintenanceBusy)return;
