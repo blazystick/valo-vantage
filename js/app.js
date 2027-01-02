@@ -900,9 +900,11 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   if(!userId)return;try{const db=await openVideoDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(userId);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(error){debugLog("warn","resume:delete-error",{message:error?.message||String(error)});}
  }
  async function askToResumePendingAnalysis(user){
-  if(!user?.id||analysisBusy||pendingResumePromptActive)return;
+  if(!user?.id||user.id!==currentAuthUser?.id||analysisBusy||pendingResumePromptActive)return;
   pendingResumePromptActive=true;
   const pending=await getPendingAnalysis(user.id);
+  // A delayed callback from a previous login must never prompt another account.
+  if(user.id!==currentAuthUser?.id||pending?.userId!==user.id){pendingResumePromptActive=false;return;}
   if(!pending?.fileBlob||!pending.idempotencyKey){pendingResumePromptActive=false;return;}
   let completedKey=null;try{completedKey=localStorage.getItem("vantage_completed_analysis_"+user.id);}catch{}
   if(completedKey===pending.idempotencyKey){await deletePendingAnalysis(user.id);pendingResumePromptActive=false;return;}
@@ -1281,8 +1283,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
   showKeyResumeLoginGate(activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||"");
  });
  $("#keyResumeBarButton").addEventListener("click",()=>{
-  keyResumePromptActive=true;
-  renderAccountBanScreen({type:"key-resumed",userId:activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||""});
+  $("#keyResumeBar").hidden=true;
+  const lock=readPersistedAccessLock();
+  if(lock?.type==="key-resumed")clearPersistedAccessLock();
  });
  async function acceptKeyResume(){
   if(keyResumeBusy)return;
@@ -1415,8 +1418,11 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
  }
  function showKeyResumeLoginGate(userId){
   const resumed={type:"key-resumed",reason:"",bannedUntil:"",userId:userId||activeAccountBanData?.userId||pendingAuthUser?.id||lastKnownAuthUser?.id||""};
-  keyResumePromptActive=false;renderAccountBanScreen(resumed);
-  document.body.classList.remove("account-banned");accountBanActive=false;window.__vantageBanLocked=false;$("#accountBanScreen").hidden=true;
+  persistAccessLock(resumed,resumed.userId);
+  keyResumePromptActive=false;accountBanActive=false;activeAccountBanData=null;window.__vantageBanLocked=false;
+  document.body.classList.remove("account-banned");$("#accountBanScreen").hidden=true;
+  $("#keyResumeBar").hidden=false;
+  $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi":"KEY reactivated";
   setAuthGateRequired(true);
  }
  async function refreshAccountBanStatus(acceptKeyResume=false){
@@ -1454,12 +1460,30 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
     return;
    }
    if(access?.status==="paused"){
-    if(activeAccountBanData?.type!=="key-paused")renderAccountBanScreen({type:"key-paused",reason:"",bannedUntil:"",userId:checkUser.id});
-    else persistAccessLock({type:"key-paused",userId:checkUser.id},checkUser.id);
+    // A paused KEY is a sign-out condition, not a blocking screen.
+    clearPersistedAccessLock();
+    accountBanActive=false;activeAccountBanData=null;window.__vantageBanLocked=false;
+    document.body.classList.remove("account-banned");
+    $("#accountBanScreen").hidden=true;
+    pendingAuthUser=null;lastKnownAuthUser=null;lastAccessToken="";
+    try{sessionStorage.removeItem("vantage_last_access_token");sessionStorage.removeItem("vantage_last_user_id");sessionStorage.removeItem("vantage_last_username");}catch{}
+    setAuthGateRequired(true);
+    await supabaseClient.auth.signOut().catch(()=>{});
     return;
    }
    if(access?.status==="resume_required"){
-    showKeyResumeLoginGate(checkUser.id);
+    // Reactivation is acknowledged silently; the user sees a pinned notice, not a modal.
+    const {data:resumeData,error:resumeError}=await supabaseClient.functions.invoke("account-access",{body:{action:"accept-resume"},headers:{Authorization:"Bearer "+lastAccessToken}});
+    if(resumeError||resumeData?.accepted!==true){
+     debugLog("warn","account-access:auto-resume-ack-failed",{message:resumeError?.message||"Resume acknowledgement rejected"});
+     setAuthGateRequired(true);
+     await supabaseClient.auth.signOut().catch(()=>{});
+     return;
+    }
+    keyResumePromptActive=false;
+    $("#keyResumeBar").hidden=false;
+    $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi":"KEY reactivated";
+    await refreshAccountBanStatus(true);
     return;
    }
    if(access?.status==="expired"||access?.status==="revoked"){
@@ -1476,10 +1500,9 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
      showKeyResumeLoginGate(checkUser.id);
      return;
     }
-    if(lock?.type==="key-resumed"&&!acceptKeyResume){
-     if(activeAccountBanData?.type!=="key-resumed")keyResumePromptActive=false;
-     renderAccountBanScreen(lock);
-     return;
+    if(lock?.type==="key-resumed"){
+     $("#keyResumeBar").hidden=false;
+     $("#keyResumeBarButton").textContent=lang==="tr"?"KEY yeniden etkinleştirildi":"KEY reactivated";
     }
     if(lock&&lock.userId&&lock.userId!==checkUser.id)clearPersistedAccessLock();
     if(accountBanActive||readPersistedAccessLock())renderAccountBanScreen(null);
