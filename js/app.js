@@ -1344,7 +1344,7 @@ function selectRequestedFrames(allFrames,alreadySent,requests,maxExtra=20){
    const raw=localStorage.getItem(ACCESS_LOCK_STORAGE_KEY)||sessionStorage.getItem(ACCESS_LOCK_STORAGE_KEY);
    if(!raw)return null;
    const value=JSON.parse(raw);
-   return value&&["banned","ip","kicked","membership","key-paused","key-resumed"].includes(value.type)?value:null;
+   return value&&["banned","ip","kicked","membership","key-resumed"].includes(value.type)?value:null;
   }catch{return null;}
  }
  function persistAccessLock(value,userId){
